@@ -11,7 +11,7 @@ test("market and food use a cart grouped per merchant with one checkout", () => 
   assert.match(main, /data-action="cart-step"/);
   assert.match(main, /data-form="cart-checkout"/);
   assert.match(main, /data-cart-merchant/);
-  assert.match(main, /placeCartOrder\(lines, values\.address/);
+  assert.match(main, /placeCartOrder\(lines, addr/);
   assert.match(api, /rpc\/place_cart_order/);
 });
 
