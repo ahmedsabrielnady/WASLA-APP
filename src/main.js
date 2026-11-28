@@ -313,7 +313,7 @@ function sectorView() {
   return `
     <section class="sector-page" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
       <div class="sector-back">
-        <button class="btn btn-outline btn-small" data-action="home">← كل الأقسام</button>
+        <button class="back-link" data-action="home">‹ كل الأقسام</button>
         <h1 class="sr-only">${escapeHTML(sector.title)}</h1>
       </div>
       ${offerBanner}
@@ -1211,7 +1211,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true) {
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const aisleNow = ss?.aisle || "";
   const searchBox = `<div class="store-search store-search-v2">
-        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${category}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="دوّر على منتج... زيت، رز، جبنة"></label>
+        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${category}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : "دوّر على منتج... زيت، رز، جبنة"}"></label>
         <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${category}" ${ss?.loading ? "disabled" : ""}>بحث</button>
         ${category === "market" ? `<input type="hidden" data-store-aisle="${category}" value="${escapeHTML(aisleNow)}">
         <div class="aisle-grid">${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a[0] ? "is-active" : ""}" data-action="store-aisle" data-category="${category}" data-aisle="${a[0]}"><span>${escapeHTML(a[1])}</span></button>`).join("")}</div>` : ""}
@@ -3369,8 +3369,10 @@ root.addEventListener("submit", async (event) => {
         try { state.products = await dataApi.getProducts(); } catch { /* keep current list */ }
         const count = Array.isArray(placed) ? placed.length : 0;
         showToast(`تم استلام ${count} طلب (طلب لكل متجر/صنف). الدفع عند الاستلام.`, "success");
+        state.view = "orders"; state.activeSector = null;
       });
       render();
+      window.scrollTo({ top: 0 });
       return;
     }
     if (form.dataset.form === "store-order") {
