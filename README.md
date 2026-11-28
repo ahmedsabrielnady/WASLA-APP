@@ -119,3 +119,5 @@ python -m http.server 8080
 
 - [أرشيف قصر التسعير على الطلبات الجديدة](supabase/live-patches/20261123_quote_order_only_before_confirmation.sql)
 
+
+TEST preview builds are enabled for test/delivery-dispatch only.
