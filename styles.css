@@ -1562,3 +1562,4 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .stepper b { min-width: 28px; text-align: center; font-size: var(--t-lg); }
 .sector-hero { padding: 18px 20px; }
 .sector-hero h2 { margin: 6px 0; font-size: var(--t-xl); }
+.hdr { z-index: 1200; }
