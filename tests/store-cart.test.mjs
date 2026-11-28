@@ -8,7 +8,7 @@ const provider = read("../src/provider.js");
 const sql = read("../supabase/drafts/20261126000400_store_cart_and_merchant_response.sql");
 
 test("market and food use a cart grouped per merchant with one checkout", () => {
-  assert.match(main, /data-form="cart-add"/);
+  assert.match(main, /data-action="cart-step"/);
   assert.match(main, /data-form="cart-checkout"/);
   assert.match(main, /data-cart-merchant/);
   assert.match(main, /placeCartOrder\(lines, values\.address/);
