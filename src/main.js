@@ -1165,7 +1165,9 @@ function cartPanel(category) {
     <p class="deposit-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
     <div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div>
     <form data-form="cart-checkout" data-category="${category}" novalidate>
-      <label>عنوان التسليم<input name="address" maxlength="255" required></label>
+      <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة"></label>
+      <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
+      ${locationFields("مكان التسليم", "المندوب")}
       <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
       <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
       <button class="btn btn-primary" type="submit" ${disabled}>تأكيد طلب السلة</button>
@@ -1660,6 +1662,25 @@ function providerInviteModal() {
   `;
 }
 
+function locationFields(what, who = "مقدم الخدمة") {
+  const loc = state.pendingLocation;
+  const weak = loc && loc.accuracy > 150;
+  return `<div class="geo-box">
+          <div class="geo-actions">
+            <button class="btn btn-outline location-button" type="button" data-action="get-location" ${state.busy ? "disabled" : ""}>${ICON_SVG.pin} استخدم موقعي الحالي</button>
+            <button class="btn btn-outline" type="button" data-action="pick-on-map" ${state.busy ? "disabled" : ""}>حدد على الخريطة</button>
+          </div>
+          <p class="location-help">${loc
+            ? (loc.accuracy ? `تم تحديد موقعك بدقة تقريبية ${Math.round(loc.accuracy)} متر. اسحب الدبوس أو اضغط على الخريطة لتعديله.` : `اسحب الدبوس أو اضغط على الخريطة لتحديد ${what} بدقة.`)
+            : `اختياري: اضغط "استخدم موقعي الحالي" وسيطلب المتصفح إذنك. لو رفضت، اكتب العنوان بالتفصيل.`}</p>
+          ${weak ? '<p class="geo-warn">دقة الموقع ضعيفة. اكتب العنوان بالتفصيل ولا تعتمد على الدبوس وحده.</p>' : ""}
+          ${loc ? `<div class="geo-map" data-geo-picker aria-label="خريطة تحديد الموقع"></div>
+          <label>علامة مميزة قريبة (اختياري)<input data-geo="landmark" maxlength="200" value="${escapeHTML(state.geoForm.landmark)}" placeholder="مثال: بجوار مسجد الرحمة"></label>
+          <label>رقم موبايل للتواصل مع ${who}<input data-geo="phone" inputmode="tel" maxlength="11" value="${escapeHTML(state.geoForm.phone)}" placeholder="01XXXXXXXXX"></label>
+          <label class="check-row"><input type="checkbox" data-geo="consent" ${state.geoForm.consent ? "checked" : ""}><span>أوافق على مشاركة موقعي الدقيق ورقم موبايلي مع ${who} المسند للطلب فقط أثناء تنفيذه. يُحذف الموقع بعد 30 يومًا من انتهاء الطلب.</span></label>` : ""}
+        </div>`;
+}
+
 function orderModal() {
   const item = state.pendingService;
   if (!item) return "";
@@ -1672,24 +1693,14 @@ function orderModal() {
         <p class="modal-subtitle">السعر المعروض من قاعدة البيانات: <strong>${escapeHTML(formatEGP(item.price_egp))}</strong></p>
         <form data-form="order" novalidate>
           ${item.sector === "clinic" ? '<p class="geo-hint">موقع العيادة يظهر للمريض بعد تأكيد الموعد، والكشف يتم في عيادة الطبيب.</p>' : `
-          <div class="geo-actions">
-            <button class="btn btn-outline location-button" type="button" data-action="get-location" ${state.busy ? "disabled" : ""}>${ICON_SVG.pin} استخدم موقعي الحالي</button>
-            <button class="btn btn-outline" type="button" data-action="pick-on-map" ${state.busy ? "disabled" : ""}>حدد على الخريطة</button>
-          </div>
-          <p class="location-help">${state.pendingLocation
-            ? (state.pendingLocation.accuracy ? `تم تحديد موقعك بدقة تقريبية ${Math.round(state.pendingLocation.accuracy)} متر. اسحب الدبوس أو اضغط على الخريطة لتعديله.` : "اسحب الدبوس أو اضغط على الخريطة لتحديد مكان التنفيذ بدقة.")
-            : "حدد موقع تنفيذ الخدمة على الخريطة ليصل إليك مقدم الخدمة بسهولة."}</p>
-          ${state.pendingLocation ? `<div class="geo-map" data-geo-picker aria-label="خريطة تحديد الموقع"></div>
-          <label>علامة مميزة قريبة (اختياري)<input data-geo="landmark" maxlength="200" value="${escapeHTML(state.geoForm.landmark)}" placeholder="مثال: بجوار مسجد الرحمة"></label>
-          <label>رقم موبايل للتواصل مع مقدم الخدمة<input data-geo="phone" inputmode="tel" maxlength="11" value="${escapeHTML(state.geoForm.phone)}" placeholder="01XXXXXXXXX"></label>
-          <label class="check-row"><input type="checkbox" data-geo="consent" ${state.geoForm.consent ? "checked" : ""}><span>أوافق على مشاركة موقعي الدقيق ورقم موبايلي مع مقدم الخدمة المسند للطلب فقط أثناء تنفيذه. يُحذف الموقع بعد 30 يومًا من انتهاء الطلب.</span></label>` : ""}`}
+          ${locationFields("مكان تنفيذ الخدمة")}`}
           ${item.sector === "car" ? `<fieldset class="vehicle-fields"><legend>بيانات السيارة</legend>
             <label>الماركة<input data-geo="make" maxlength="40" value="${escapeHTML(state.geoForm.make)}" placeholder="تويوتا"></label>
             <label>الموديل<input data-geo="model" maxlength="40" value="${escapeHTML(state.geoForm.model)}" placeholder="كورولا"></label>
             <label>رقم اللوحة<input data-geo="plate" maxlength="20" value="${escapeHTML(state.geoForm.plate)}" placeholder="أ ب ج 1234"></label>
             <label>اللون (اختياري)<input data-geo="color" maxlength="30" value="${escapeHTML(state.geoForm.color)}"></label>
           </fieldset>` : ""}
-          <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || (state.pendingLocation ? "موقعي الحالي" : ""))}" placeholder="الشارع والمنطقة ورقم العقار"></label>
+          <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع والمنطقة ورقم العقار"></label>
           <label>ملاحظات إضافية<textarea name="notes" maxlength="500" rows="3" placeholder="تفاصيل تساعد مقدم الخدمة"></textarea></label>
           <div class="consent-panel">
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
@@ -2335,9 +2346,8 @@ async function captureDeviceLocation() {
     lng: longitude,
     accuracy: Number.isFinite(accuracy) ? accuracy : 0
   };
-  if (!state.pendingAddress.trim()) state.pendingAddress = "موقعي الحالي";
   render();
-  showToast("تم تحديد موقعك. راجع العنوان قبل إرسال الطلب.", "success");
+  showToast("تم تحديد موقعك. اكتب عنوانك بالتفصيل واراجع الدبوس قبل التأكيد.", "success");
 }
 
 async function submitOrder(form) {
@@ -3332,11 +3342,30 @@ root.addEventListener("submit", async (event) => {
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
       const lines = (state.carts[category] || []).map((line) => ({ product: line.id, qty: line.qty }));
       if (!lines.length) throw new Error("السلة فارغة.");
+      const addr = String(values.address ?? "").trim();
+      if (addr.length < 5 || /^موقعي( الحالي)?$/.test(addr)) throw new Error("اكتب عنوان التسليم بالتفصيل: الشارع ورقم العقار والدور.");
+      syncGeoForm(form);
+      const geo = state.geoForm;
+      const point = state.pendingLocation;
+      if (point) {
+        if (!isValidPoint(point.lat, point.lng)) throw new Error("موقع الخريطة غير صالح.");
+        if (!geo.consent) throw new Error("وافق على مشاركة موقعك مع المندوب أو امسح الموقع المحدد.");
+        if (geo.phone && !isValidEgyptPhone(geo.phone)) throw new Error("رقم الموبايل غير صحيح. اكتب 11 رقمًا يبدأ بـ 01.");
+      }
+      const courierNote = String(values.courier_note ?? "").trim().slice(0, 120);
       let placed = [];
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
-        placed = await dataApi.placeCartOrder(lines, values.address, null);
+        placed = await dataApi.placeCartOrder(lines, addr, courierNote ? `ملاحظة للمندوب: ${courierNote}` : null);
+        if (point) {
+          let failed = 0;
+          for (const row of (Array.isArray(placed) ? placed : [])) {
+            try { await dataApi.saveOrderLocation(row.out_order_id, { lat: point.lat, lng: point.lng, accuracy: point.accuracy || null, landmark: geo.landmark, contactPhone: geo.phone, consent: true }); } catch { failed += 1; }
+          }
+          if (failed) showToast("اتسجل الطلب لكن تعذر حفظ الموقع. المندوب هيعتمد على العنوان المكتوب.", "info");
+        }
+        state.pendingLocation = null; state.pendingAddress = ""; state.courierNote = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
         state.carts[category] = [];
         persistCart(category);
         try { state.myOrders = await dataApi.getMyOrders(state.user.id); } catch { /* refreshed on next load */ }
@@ -3788,6 +3817,10 @@ root.addEventListener("input", (event) => {
   }
   if (event.target.matches('input[name="address"]')) {
     state.pendingAddress = event.target.value;
+    return;
+  }
+  if (event.target.matches('input[name="courier_note"]')) {
+    state.courierNote = event.target.value;
     return;
   }
   if (event.target.matches?.("[data-ops-q]")) {
