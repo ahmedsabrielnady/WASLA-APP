@@ -1446,3 +1446,8 @@ section[hidden] { display: none !important; }
 .aisle-grid::-webkit-scrollbar { display: none; }
 .aisle-tile { flex: 0 0 78px; }
 .store-panel { padding-bottom: 96px; }
+
+/* Location capture in checkout */
+.geo-box { display: grid; gap: 8px; padding: 12px; border: 1px dashed #c9d6cf; border-radius: 14px; background: #fafcfb; margin: 4px 0; }
+.geo-box .geo-actions { margin: 0; }
+.geo-warn { margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff4e0; color: #7a4b00; font-size: 12px; line-height: 1.7; }
