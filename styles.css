@@ -1542,3 +1542,23 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .site-footer a { color: var(--ds-brand-d); }
 .site-footer small, .site-footer p { color: var(--ds-muted); font-size: var(--t-xs); }
 .sec-wide::after { content: "‹"; margin-inline-start: auto; font-size: 26px; line-height: 1; color: var(--ds-muted); }
+
+/* Checkout and back link polish */
+.back-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--ds-brand-d); font-size: var(--t-sm); font-weight: 700; cursor: pointer; }
+.sector-back { margin: 2px 0 6px; }
+.app-main { padding-bottom: 96px; }
+.geo-box label { font-size: var(--t-sm); font-weight: 700; gap: 6px; }
+.geo-box input:not([type="checkbox"]) { font-size: var(--t-md); min-height: 46px; }
+.geo-box .location-help { font-size: var(--t-xs); line-height: 1.7; margin: 0; color: var(--ds-muted); }
+.geo-box .check-row span { font-size: var(--t-xs); line-height: 1.7; color: var(--ds-muted); }
+.geo-box .geo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.geo-box .geo-actions .btn { min-height: 46px; padding-inline: 8px; font-size: var(--t-sm); }
+.cart-panel .consent-panel, .cart-panel .check-row { font-size: var(--t-xs); }
+.cart-panel .check-row span { font-size: var(--t-xs); line-height: 1.7; }
+.cart-panel form { display: grid; gap: 10px; }
+.cart-panel label { font-size: var(--t-sm); font-weight: 700; }
+.cart-panel input:not([type="checkbox"]) { min-height: 46px; font-size: var(--t-md); }
+.cart-line .btn-small { min-height: 40px; padding-inline: 12px; font-size: var(--t-xs); }
+.stepper b { min-width: 28px; text-align: center; font-size: var(--t-lg); }
+.sector-hero { padding: 18px 20px; }
+.sector-hero h2 { margin: 6px 0; font-size: var(--t-xl); }
