@@ -131,49 +131,46 @@ function canSeeRoadmap() {
 }
 
 function offerTicker() {
-  const hasPublishedOffers = state.offers.length > 0;
-  const messages = hasPublishedOffers
-    ? state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text)
-    : [{ text: "وصلة تجمع خدماتك المحلية في مكان واحد" }, { text: "خدمات شبين القناطر أقرب وأسهل مع وصلة" }];
-
-  const text = messages.map((m) => m.sector
-    ? `<button type="button" class="ticker-offer" data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector)}">${escapeHTML(m.text)} ←</button>`
-    : escapeHTML(m.text)).join("　　•　　");
-  const note = hasPublishedOffers
-    ? "الإعلانات نصوص منشورة من لوحة المنصة؛ لا يُحتسب خصم تلقائي قبل تفعيل محرك العروض."
-    : "لا توجد عروض منشورة حاليًا؛ الرسائل المعروضة تعريفية فقط.";
-  return `
-    <div class="ticker" aria-label="إعلانات المنصة">
-      <div class="ticker-track"><span>${text}</span><span aria-hidden="true">${text}</span></div>
-    </div>
-    <p class="ticker-note">${note}</p>
-  `;
+  const offers = state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text).slice(0, 2);
+  if (!offers.length) return "";
+  return `<div class="ad-row" aria-label="إعلانات">${offers.map((m) => `<button type="button" class="ad-card" data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector || "")}"><span class="ad-tag">إعلان</span><span>${escapeHTML(m.text)}</span></button>`).join("")}</div>`;
 }
 
 function header() {
   const displayName = state.profile?.full_name || state.user?.email || "حسابي";
   const authenticated = Boolean(state.user);
-  const isStaff = ["staff", "admin"].includes(state.profile?.role);
-  const isProvider = ["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role);
-
+  const role = state.profile?.role;
+  const isStaff = ["staff", "admin"].includes(role);
+  const isProvider = ["doctor", "technician", "teacher", "courier", "merchant"].includes(role);
+  const initial = escapeHTML(String(displayName).trim().charAt(0) || "؟");
+  const items = [];
+  if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-invite', "عندي دعوة مقدم خدمة"]);
+  if (isProvider) items.push(['provider', `طلبات مقدم الخدمة${providerAlertCount() ? ` (${providerAlertCount()})` : ""}`]);
+  if (isStaff) items.push(['operations', "التشغيل"], ['crm', "العملاء CRM"]);
+  if (canSeeRoadmap()) items.push(['roadmap', "خطة الإنجاز"]);
+  if (authenticated && shouldShowLinkGoogle({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, user: state.user })) items.push(['link-google', "ربط حساب Google"]);
+  const sheet = authenticated && state.menuOpen ? `<div class="menu-sheet" role="menu">
+      <div class="menu-who"><span class="avatar">${initial}</span><div><strong>${escapeHTML(displayName)}</strong><small>${escapeHTML(roleLabel(role))}</small></div></div>
+      ${items.map(([act, label]) => `<button role="menuitem" data-action="${act}">${label}</button>`).join("")}
+      <button role="menuitem" class="menu-out" data-action="logout">تسجيل الخروج</button></div>` : "";
   return `
-    <header class="topbar">
-      <a class="brand" href="./" data-action="home" aria-label="وصلة - الرئيسية">
-        <span class="brand-mark" aria-hidden="true"><span>W</span></span>
-        <span class="brand-copy"><strong>WASLA</strong><small>وصلة · كل اللي محتاجه، قريب منك.</small></span>
-      </a>
-      <nav class="top-actions" aria-label="القائمة الرئيسية">
-        ${canSeeRoadmap() ? '<button class="nav-link" data-action="roadmap">خطة الإنجاز</button>' : ""}
-        ${authenticated && state.profile?.role === "customer" ? '<button class="nav-link" data-action="orders">سلتي وطلباتي</button>' : ""}
-        ${isStaff ? '<button class="nav-link" data-action="operations">التشغيل</button><button class="nav-link" data-action="crm">CRM</button>' : ""}
-        ${isProvider ? `<button class="nav-link" data-action="provider">طلبات مقدم الخدمة${providerAlertCount() ? ` <span class="badge-count">${providerAlertCount()}</span>` : ""}</button>` : ""}
-        ${authenticated && state.profile?.role === "customer" ? '<button class="nav-link" data-action="provider-invite">لديك دعوة مقدم خدمة؟</button>' : ""}
+    <header class="hdr">
+      <a class="hdr-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">${BRAND_SVG}</a>
+      <div class="hdr-end">
+        ${authenticated && role === "customer" ? `<button class="hdr-icon" data-action="orders" aria-label="سلتي وطلباتي">${icon(ICON_SVG.market)}</button>` : ""}
         ${authenticated
-          ? `<button class="account-chip" data-action="account" title="الحساب">${icon(ICON_SVG.user)}<span>${escapeHTML(displayName)}</span></button>${shouldShowLinkGoogle({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, user: state.user }) ? '<button class="btn btn-outline btn-small" data-action="link-google">ربط حساب Google</button>' : ""}<button class="btn btn-outline btn-small" data-action="logout">خروج</button>`
+          ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
           : `<button class="btn btn-primary btn-small" data-action="auth">${CONFIG.isPublicPreview || CONFIG.isTestBackend ? "تسجيل الدخول" : "دخول / حساب جديد"}</button>`}
-      </nav>
+      </div>
+      ${sheet}
     </header>
   `;
+}
+
+const BRAND_SVG = `<svg class="brand-svg" viewBox="0 0 112 36" role="img" aria-hidden="true" focusable="false"><rect x="76" width="36" height="36" rx="11" fill="#0e7a4a"/><path d="M84.5 11.5l4.2 13 5.3-9.2 5.3 9.2 4.2-13" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="68" y="26" text-anchor="start" font-family="Tajawal, sans-serif" font-size="24" font-weight="800" fill="#101c15">وصلة</text></svg>`;
+
+function roleLabel(role) {
+  return ({ customer: "عميل", doctor: "دكتور", technician: "فني", teacher: "مدرس", courier: "مندوب توصيل", merchant: "تاجر", staff: "فريق التشغيل", admin: "الإدارة" })[role] || "حسابي";
 }
 
 function sectorHasLiveData(code) {
@@ -199,17 +196,17 @@ const SECTOR_BLURB = Object.freeze({
   delivery: "مندوب لأي حاجة"
 });
 
+const WIDE_SECTORS = new Set(["clinic", "delivery"]);
+
 function sectorCards() {
   return SECTORS.map((sector) => {
     const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
     const soon = sector.mode === "order" && !count && !state.user?.id ? false : sector.mode === "order" && !count;
-    const badge = soon ? "قريبًا" : "";
     return `
-      <button class="sector-card tile ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${sector.mode === "order" && !count && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
-        <span class="sector-icon ticon">${sectorIconSvg(sector.code)}</span>
-        <strong>${escapeHTML(sector.title)}</strong>
-        <span class="sector-description">${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</span>
-        ${badge ? `<span class="sector-badge">${badge}</span>` : ""}
+      <button class="sec ${WIDE_SECTORS.has(sector.code) ? "sec-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${sector.mode === "order" && !count && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+        <span class="sec-ico">${sectorIconSvg(sector.code)}</span>
+        <span class="sec-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
+        ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
       </button>
     `;
   }).join("");
@@ -265,13 +262,13 @@ function serviceCards(onlySector = null) {
 
 function homeView() {
   return `
-    <section class="hero hero-v2">
-      <span class="hero-kicker"><span class="hero-monogram">W</span><span class="hero-wordmark">WASLA</span> · شبين القناطر</span>
+    <section class="home-hero">
+      <p class="home-kicker">شبين القناطر</p>
       <h1>كل خدمات مدينتك،<br>في مكان واحد.</h1>
-      <p>دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك، وادفع عند الاستلام.</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#sectors">استكشف الأقسام</a>
-        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-glass" data-action="orders">طلباتي</button>' : ""}
+      <p class="home-sub">دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك وادفع عند الاستلام.</p>
+      <div class="home-actions">
+        <a class="btn btn-light" href="#sectors">استكشف الأقسام</a>
+        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
       </div>
     </section>
 
@@ -279,17 +276,14 @@ function homeView() {
     ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
 
     <section class="section-block" id="sectors">
-      <div class="section-heading">
-        <div><span class="eyebrow">كل احتياجاتك</span><h2>قطاعات وصلة</h2></div>
-        <span class="section-aside">الخدمات تتفعل تدريجيًا</span>
-      </div>
-      <div class="sector-grid">${sectorCards()}</div>
+      <h2 class="sec-title">الأقسام</h2>
+      <div class="sec-grid">${sectorCards()}</div>
     </section>
 
-    <section class="trust-strip">
-      <div><strong>بيانات واضحة</strong><span>لا نعرض مقدم خدمة تجريبيًا كأنه معتمد فعليًا.</span></div>
-      <div><strong>تتبع الطلب</strong><span>سجل الطلبات متاح بعد تسجيل الدخول.</span></div>
-      <div><strong>صلاحيات محمية</strong><span>التحقق من الصلاحيات يتم في قاعدة البيانات.</span></div>
+    <section class="promises">
+      <div><strong>الدفع عند الاستلام</strong><span>مفيش دفع أونلاين دلوقتي.</span></div>
+      <div><strong>تابع طلبك</strong><span>حالة الطلب بتظهر لك خطوة بخطوة.</span></div>
+      <div><strong>خصوصيتك محفوظة</strong><span>موقعك ورقمك بيوصلوا لمقدم الخدمة المسند للطلب بس.</span></div>
     </section>
   `;
 }
@@ -1190,12 +1184,14 @@ function productCard(p, category) {
   const ctrl = inCart
     ? `<div class="stepper"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
     : `<button type="button" class="btn btn-primary btn-small add-btn" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">أضف</button>`;
-  return `<article class="product-card" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
-    <div class="product-art" aria-hidden="true">${icon(ICON_SVG.market)}${p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : ""}</div>
-    <h3>${escapeHTML(p.name)}</h3>
-    <p class="product-meta">${escapeHTML([p.unit, aisle].filter(Boolean).join(" - "))}</p>
-    ${store ? `<p class="product-store">${escapeHTML(store)}</p>` : ""}
-    <div class="product-foot"><span class="product-price"><strong>${escapeHTML(formatEGP(price))}</strong>${was}</span>${ctrl}</div>
+  const low = p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
+  return `<article class="product-card">
+    <div class="pc-main">
+      <h3>${escapeHTML(p.name)}</h3>
+      <p class="product-meta">${escapeHTML([p.unit, aisle, store].filter(Boolean).join(" · "))}</p>
+      ${low}
+    </div>
+    <div class="pc-side"><span class="product-price"><strong>${escapeHTML(formatEGP(price))}</strong>${was}</span>${ctrl}</div>
   </article>`;
 }
 
@@ -1218,7 +1214,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true) {
         <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${category}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="دوّر على منتج... زيت، رز، جبنة"></label>
         <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${category}" ${ss?.loading ? "disabled" : ""}>بحث</button>
         ${category === "market" ? `<input type="hidden" data-store-aisle="${category}" value="${escapeHTML(aisleNow)}">
-        <div class="aisle-grid">${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a[0] ? "is-active" : ""}" data-action="store-aisle" data-category="${category}" data-aisle="${a[0]}"><span class="aisle-ico" data-aisle-ico="${a[0]}">${icon(ICON_SVG.market)}</span><span>${escapeHTML(a[1])}</span></button>`).join("")}</div>` : ""}
+        <div class="aisle-grid">${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a[0] ? "is-active" : ""}" data-action="store-aisle" data-category="${category}" data-aisle="${a[0]}"><span>${escapeHTML(a[1])}</span></button>`).join("")}</div>` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
         ${ss?.ids && !items.length && !ss.loading ? '<p class="tracking-empty">مفيش نتائج. جرّب كلمة تانية أو قسم تاني.</p>' : ""}
@@ -1738,10 +1734,9 @@ function render() {
     ${CONFIG.isTestBackend ? `<div class="preview-banner" role="note">بيئة اختبار: بيانات تجريبية فقط، ولا تدخل أي بيانات حقيقية. ${CONFIG.isPublicPreview ? "الكتابة متوقفة من هذا العنوان." : "الدخول بحسابات الاختبار فقط."}</div>` : CONFIG.isPublicPreview ? '<div class="preview-banner" role="note">نسخة معاينة — يمكنك تصفح الخدمات وتسجيل الدخول للقراءة، لكن إنشاء الحسابات والطلبات وحفظ الموافقات متوقف لحماية قاعدة البيانات الحية.</div>' : ""}
     <main class="app-main">${view}</main>
     <footer class="site-footer">
-      <div class="footer-brand"><span class="brand-mark small" aria-hidden="true"><span>W</span></span><strong>WASLA <span>وصلة</span></strong></div>
-      <p>وصلة مش فاصلة، وصلة شغالة.</p>
+      <div class="footer-brand">${BRAND_SVG}</div>
       <nav class="footer-policy-links" aria-label="السياسات"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
-      <small>نسخة تشغيل أولية · شبين القناطر · ${new Date().getFullYear()}</small>
+      <small>وصلة · شبين القناطر</small>
     </footer>
     ${modalView()}
   `;
@@ -2461,6 +2456,8 @@ root.addEventListener("click", async (event) => {
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
     if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "provider-filter") { state.providerFilter = button.dataset.filter || ""; state.listLimits = { ...(state.listLimits || {}), providerOrders: ORDERS_PAGE_SIZE }; render(); return; }
+    if (action === "menu") { state.menuOpen = !state.menuOpen; render(); return; }
+    if (state.menuOpen) state.menuOpen = false;
     if (action === "auth") openAuth("login");
     else if (action === "get-location") {
       const currentAddress = root.querySelector('input[name="address"]')?.value ?? state.pendingAddress;
