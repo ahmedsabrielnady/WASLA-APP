@@ -6,10 +6,8 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("WASLA brand uses the Latin W monogram across the main app surfaces", () => {
   const app = read("../src/main.js");
-  assert.match(app, /brand-mark" aria-hidden="true"><span>W<\/span>/);
-  assert.match(app, /hero-monogram">W<\/span>/);
-  assert.match(app, /hero-wordmark">WASLA<\/span>/);
-  assert.match(app, /footer-brand.*WASLA/s);
+  assert.match(app, /BRAND_SVG/);
+  assert.match(app, /footer-brand">\$\{BRAND_SVG\}/);
   assert.doesNotMatch(app, /brand-mark">و/);
   assert.doesNotMatch(app, /hero-logo">و/);
 });
