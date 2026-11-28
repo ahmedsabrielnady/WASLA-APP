@@ -1,9 +1,10 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
-import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate } from "./domain.js";
+import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { authApi, dataApi } from "./supabase.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
+import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
@@ -53,8 +54,6 @@ const state = {
   nursingTimeRetry: null,
   changeRequests: [],
   notifications: [],
-  tgLinked: false,
-  tgCode: "",
   opsChangeRequests: [],
   deliveries: null,
   doctors: null,
@@ -62,6 +61,7 @@ const state = {
   enrollments: null,
   teacherSessions: null,
   clinicDoctorId: "",
+  clinicSpec: "",
   clinicDay: "",
   clinicSlots: [],
   products: null,
@@ -85,6 +85,10 @@ const state = {
   providerInviteSaving: false,
   busy: false,
   loadError: "",
+  pageTabs: {},
+  providerFilter: "",
+  edu: { q: "", subject: "", view: "grid" },
+  opsFilter: { status: "", sector: "", q: "" },
   roadmapItems: [],
   roadmapLoaded: false,
   roadmapAudit: [],
@@ -121,9 +125,9 @@ function showToast(message, kind = "info") {
   showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 3600);
 }
 
-// The internal build-progress plan is for the team. Customers and visitors do not see it (product choice, reversible here).
+// The build-progress plan (and its percentages) is founder-only: the admin role. Staff, providers and customers never see it.
 function canSeeRoadmap() {
-  return ["staff", "admin"].includes(state.profile?.role);
+  return state.profile?.role === "admin";
 }
 
 function offerTicker() {
@@ -184,37 +188,28 @@ function sectorHasLiveData(code) {
   return null;
 }
 
+const SECTOR_BLURB = Object.freeze({
+  clinic: "حجز كشف ومتابعة",
+  nursing: "رعاية في البيت",
+  food: "أكل من مطاعم شبين",
+  market: "احتياجات البيت",
+  maintenance: "فنيين لبيتك",
+  education: "مدرسين ودورات",
+  car: "غسيل وبطارية وصيانة",
+  delivery: "مندوب لأي حاجة"
+});
+
 function sectorCards() {
   return SECTORS.map((sector) => {
     const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
-    let badge = "قريبًا";
-    let detail = sector.description;
-
-    if (sector.mode === "order") {
-      badge = count ? `${count} خدمات متاحة للطلب` : "قريبًا";
-      if (!count && sector.code === "car") detail = "نفعّل خدمات السيارات بعد اعتماد مقدم خدمة متخصص";
-    } else {
-      if (sector.mode === "review") {
-        detail = sector.code === "clinic"
-          ? "لن نعرض مواعيد قبل اعتماد جداول العيادات"
-          : sector.code === "nursing"
-            ? "التفعيل بعد مراجعة الخصوصية ومتطلبات التعامل مع البيانات الصحية"
-            : "التوصيل مجاني للعميل ويتم مع طلبات الماركت والمطاعم";
-      }
-      if (!state.user?.id) badge = "سجّل دخولك لمعرفة المتاح";
-      else {
-        const live = sectorHasLiveData(sector.code);
-        badge = live === true ? "افتح القسم" : live === false ? "لا يوجد مقدمو خدمة معتمدون بعد" : "افتح لمعرفة المتاح";
-      }
-    }
-
-    const soonStyle = sector.mode === "order" ? !count : state.user?.id ? sectorHasLiveData(sector.code) === false : true;
+    const soon = sector.mode === "order" && !count && !state.user?.id ? false : sector.mode === "order" && !count;
+    const badge = soon ? "قريبًا" : "";
     return `
-      <button class="sector-card ${soonStyle ? "is-soon" : ""}" ${sector.mode === "order" && !count ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
-        <span class="sector-icon">${sectorIconSvg(sector.code)}</span>
+      <button class="sector-card tile ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${sector.mode === "order" && !count && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+        <span class="sector-icon ticon">${sectorIconSvg(sector.code)}</span>
         <strong>${escapeHTML(sector.title)}</strong>
-        <span class="sector-description">${escapeHTML(detail)}</span>
-        <span class="sector-badge">${escapeHTML(badge)}</span>
+        <span class="sector-description">${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</span>
+        ${badge ? `<span class="sector-badge">${badge}</span>` : ""}
       </button>
     `;
   }).join("");
@@ -270,22 +265,14 @@ function serviceCards(onlySector = null) {
 
 function homeView() {
   return `
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="hero-kicker">وصلة · رفيقك في رحلته</span>
-        <h1>خدمات مدينتك،<br><em>في مكان واحد.</em></h1>
-        <p>ابدأ بالخدمة التي تحتاجها. نعرض الخدمات الفعلية المسجلة، ونوضح ما لم يكتمل تشغيله بعد.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#sectors">استكشف الخدمات <span>←</span></a>
-          ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-glass" data-action="orders">تابع طلباتك</button>' : ""}
-        </div>
+    <section class="hero hero-v2">
+      <span class="hero-kicker"><span class="hero-monogram">W</span><span class="hero-wordmark">WASLA</span> · شبين القناطر</span>
+      <h1>كل خدمات مدينتك،<br>في مكان واحد.</h1>
+      <p>دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك، وادفع عند الاستلام.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#sectors">استكشف الأقسام</a>
+        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-glass" data-action="orders">طلباتي</button>' : ""}
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <div class="hero-logo"><span class="hero-monogram">W</span><span class="hero-wordmark">WASLA</span><span class="hero-arabic">كل اللي محتاجه، قريب منك.</span></div>
-        <span class="float-icon float-one">${ICON_SVG.clinic}</span><span class="float-icon float-two">${ICON_SVG.car}</span><span class="float-icon float-three">${ICON_SVG.maintenance}</span>
-      </div>
-      <div class="hero-location">${ICON_SVG.pin} شبين القناطر · القليوبية</div>
     </section>
 
     ${offerTicker()}
@@ -331,9 +318,9 @@ function sectorView() {
     : "";
   return `
     <section class="sector-page" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
-      <div class="section-heading">
-        <div><span class="eyebrow">قسم</span><h1>${escapeHTML(sector.title)}</h1><p class="section-aside">${escapeHTML(sector.description)}</p></div>
+      <div class="sector-back">
         <button class="btn btn-outline btn-small" data-action="home">← كل الأقسام</button>
+        <h1 class="sr-only">${escapeHTML(sector.title)}</h1>
       </div>
       ${offerBanner}
     </section>
@@ -380,7 +367,7 @@ function orderItemName(order) {
 }
 
 function orderCard(order) {
-  const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر لم يحدد") : formatEGP(order.price_egp);
+  const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر يتحدد بالاتفاق") : formatEGP(order.price_egp);
   return `
     <article class="order-card" id="order-${escapeHTML(order.id)}">
       <div class="order-card-top"><strong>${escapeHTML(order.ref || "طلب وصلة")}</strong><span class="status-pill">${escapeHTML(statusLabel(order.status))}</span></div>
@@ -448,6 +435,39 @@ function appointmentAlert() {
   return `<div class="notice appointment-alert" role="status"><strong>تذكير بموعدك:</strong> ${escapeHTML(formatAppointment(first.scheduled_at))} · ${escapeHTML(statusLabel(first.status))}. هذا تنبيه داخل التطبيق فقط.</div>`;
 }
 
+function clinicHero() {
+  return `
+    <div class="sector-hero" data-theme="clinic">
+      <span class="hero-kicker">وصلة · العيادات</span>
+      <h2>احجز دكتورك،<br>من غير مكالمات.</h2>
+      <p>اختار التخصص والسعر قبل ما تتحرك، والطبيب يأكد ميعادك.</p>
+      <div class="hero-actions"><a class="btn btn-primary" href="#clinic-form">احجز موعد</a></div>
+    </div>`;
+}
+
+function doctorCards() {
+  const docs = state.doctors || [];
+  const specs = [...new Set(docs.map((d) => String(d.specialty || "").trim()).filter(Boolean))];
+  const shown = docs.filter((d) => !state.clinicSpec || String(d.specialty || "").trim() === state.clinicSpec);
+  const chips = specs.length > 1 ? `<div class="chip-filter"><button class="chip ${state.clinicSpec ? "" : "is-active"}" data-action="clinic-spec" data-spec="">الكل</button>${specs.map((sp) => `<button class="chip ${state.clinicSpec === sp ? "is-active" : ""}" data-action="clinic-spec" data-spec="${escapeHTML(sp)}">${escapeHTML(sp)}</button>`).join("")}</div>` : "";
+  const cards = shown.map((d) => {
+    const bookable = Boolean(d.clinic_fee_egp);
+    return `
+      <article class="doctor-card" data-theme="clinic">
+        <div class="doctor-avatar" aria-hidden="true">${icon(ICON_SVG.user)}</div>
+        <div class="doctor-body">
+          <h3>${escapeHTML(d.display_name)}</h3>
+          <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}</p>
+          <div class="doctor-row">
+            <strong class="price">${bookable ? escapeHTML(formatEGP(d.clinic_fee_egp)) : "السعر يتحدد بالاتفاق"}</strong>
+            <button class="btn btn-primary btn-small" data-action="clinic-choose" data-doctor-id="${escapeHTML(d.id)}" ${bookable ? "" : "disabled"}>${bookable ? "احجز ميعادك" : "الحجز غير متاح حاليًا"}</button>
+          </div>
+        </div>
+      </article>`;
+  }).join("");
+  return `<div class="section-heading"><div><h2>دكاترة شبين</h2></div><span class="section-aside">${shown.length} من ${docs.length}</span></div>${chips}<div class="doctor-list">${cards || '<div class="empty-state"><strong>لا يوجد أطباء في هذا التخصص</strong></div>'}</div>`;
+}
+
 function clinicSection() {
   if (!Array.isArray(state.doctors) || !state.doctors.length) return "";
   if (!CONFIG.clinicBookingEnabled) {
@@ -462,15 +482,17 @@ function clinicSection() {
     ? state.clinicSlots.map((slot) => `<option value="${escapeHTML(slot)}">${escapeHTML(formatAppointment(slot))}</option>`).join("")
     : "";
   return `
-    <section class="page-panel clinic-panel" id="clinic">
-      <div class="section-heading"><div><span class="eyebrow">العيادات</span><h2>احجز موعد كشف</h2></div></div>
+    <section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
+      ${clinicHero()}
+      ${doctorCards()}
+      <div class="section-heading" id="clinic-form"><div><span class="eyebrow">العيادات</span><h2>احجز موعد كشف</h2></div></div>
       <p>اختر الطبيب واليوم ثم الموعد. الطبيب يؤكد الموعد، ولا يتم تحصيل أي مبلغ داخل وصلة. لا تكتب بيانات صحية حساسة في الملاحظات.</p>
       <form data-form="clinic-book" novalidate>
         <label>الطبيب<select name="doctor" data-clinic-pick="doctor" required>
           <option value="">اختر الطبيب</option>
-          ${state.doctors.map((d) => `<option value="${escapeHTML(d.id)}" ${d.id === state.clinicDoctorId ? "selected" : ""}>${escapeHTML(d.display_name)}${d.specialty ? " · " + escapeHTML(d.specialty) : ""}${d.clinic_fee_egp ? " · " + escapeHTML(formatEGP(d.clinic_fee_egp)) : ""}</option>`).join("")}
+          ${state.doctors.map((d) => `<option value="${escapeHTML(d.id)}" ${d.id === state.clinicDoctorId ? "selected" : ""}>${escapeHTML(d.display_name)}${d.specialty ? " - " + escapeHTML(d.specialty) : ""}${d.clinic_fee_egp ? " - " + escapeHTML(formatEGP(d.clinic_fee_egp)) : ""}</option>`).join("")}
         </select></label>
-        ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))}. الدفع في العيادة.</p>` : '<p class="geo-hint" data-clinic-fee>سعر الكشف لم يُحدد بعد لهذا الطبيب، والحجز غير متاح حاليًا.</p>'; })()}
+        ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))} (الدفع في العيادة).</p>` : '<p class="geo-hint" data-clinic-fee>سعر الكشف لم يُحدد بعد لهذا الطبيب، والحجز غير متاح حاليًا.</p>'; })()}
         ${state.clinicDoctorId ? clinicLocationInfo(state.clinicDoctorId) : ""}
         <label>اليوم<input type="date" name="day" data-clinic-pick="day" value="${escapeHTML(state.clinicDay)}" min="${cairoDay(0)}" max="${cairoDay(30)}" required></label>
         <label>الموعد<select name="slot" required>
@@ -607,19 +629,6 @@ function providerAlertCount() {
   return (state.notifications || []).filter((n) => n.kind === "provider_new_order" && !n.read_at).length;
 }
 
-function telegramCard() {
-  if (!state.providerRecord?.id) return "";
-  const linked = state.tgLinked === true;
-  const code = state.tgCode;
-  const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
-  const body = linked
-    ? '<p class="muted">تليجرام مربوط. هيوصلك تنبيه لما يتسند لك طلب جديد (من غير أي تفاصيل).</p><button class="btn btn-outline btn-small" data-action="tg-unlink" ' + disabled + '>إلغاء الربط</button>'
-    : (code
-      ? '<p>ابعت الكود ده للبوت <strong>@WASLAA_BOT</strong> على تليجرام خلال 15 دقيقة:</p><p class="tg-code" dir="ltr"><strong>' + escapeHTML(code) + '</strong></p><button class="btn btn-outline btn-small" data-action="tg-refresh">تحديث الحالة</button>'
-      : '<p class="muted">اربط تليجرام عشان يوصلك تنبيه لما يتسند لك طلب جديد. التنبيه بدون أي بيانات للعميل.</p><button class="btn btn-primary btn-small" data-action="tg-link" ' + disabled + '>ربط تليجرام</button>');
-  return '<div class="notifications-box" id="provider-telegram"><div class="section-heading"><div><span class="eyebrow">تنبيهات</span><h2>تنبيه على تليجرام</h2></div></div>' + body + '</div>';
-}
-
 function notificationsSection() {
   const list = (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind]);
   if (!list.length) return "";
@@ -696,34 +705,55 @@ async function loadCourses() {
 }
 
 function courseCard(item, extra = "") {
+  const price = coursePriceLabel(item.price_egp);
   return `
-    <article class="order-card" id="course-${escapeHTML(item.id)}">
-      <div class="order-card-top"><strong>${escapeHTML(item.title)}</strong><span class="status-pill">${escapeHTML(sessionModeLabel(item.mode))}</span></div>
-      <div class="order-name">${escapeHTML(item.subject)}${item.teacher?.display_name ? ` · ${escapeHTML(item.teacher.display_name)}` : ""}</div>
-      ${item.description ? `<p class="deposit-note">${escapeHTML(item.description)}</p>` : ""}
-      <div class="order-meta"><span>${escapeHTML(item.lessons)} حصة</span><strong>${item.price_egp ? escapeHTML(formatEGP(item.price_egp)) : "مجانية"}</strong></div>
-      ${extra}
+    <article class="course-card" id="course-${escapeHTML(item.id)}">
+      <div class="course-card-top">
+        <span class="course-subject">${escapeHTML(item.subject)}</span>
+        ${isNewCourse(item) ? '<span class="course-new">جديد</span>' : ""}
+        <span class="course-mode">${escapeHTML(sessionModeLabel(item.mode))}</span>
+      </div>
+      <h3 class="course-title">${escapeHTML(item.title)}</h3>
+      ${item.teacher?.display_name ? `<div class="course-teacher"><span class="course-avatar" aria-hidden="true">${escapeHTML(String(item.teacher.display_name).replace(/^(د\.|أ\.|م\.)\s*/, "").charAt(0))}</span>${escapeHTML(item.teacher.display_name)}</div>` : ""}
+      ${item.description ? `<p class="course-desc">${escapeHTML(item.description)}</p>` : ""}
+      <div class="course-facts"><span>${escapeHTML(item.lessons)} حصة</span><span>${escapeHTML(item.seats)} مقعد</span></div>
+      <div class="course-foot"><strong class="course-price">${escapeHTML(price)}</strong>${extra}</div>
     </article>`;
 }
 
 function courseEnrollButton(course) {
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const mine = (state.courseEnrollments || []).find((e) => e.course_id === course.id && e.status === "booked");
-  const seats = `<span class="status-pill">${escapeHTML(course.seats)} مقعد</span>`;
-  if (mine) return `<div class="order-card-actions">${seats}<button class="btn btn-outline btn-small" data-action="cancel-course-enrollment" data-enrollment-id="${escapeHTML(mine.id)}" ${disabled}>إلغاء التسجيل</button></div>`;
-  return `<div class="order-card-actions">${seats}<button class="btn btn-primary btn-small" data-action="enroll-course" data-course-id="${escapeHTML(course.id)}" ${disabled}>سجل في الدورة</button></div>`;
+  if (mine) return `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="cancel-course-enrollment" data-enrollment-id="${escapeHTML(mine.id)}" ${disabled}>إلغاء التسجيل</button></div>`;
+  return `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="enroll-course" data-course-id="${escapeHTML(course.id)}" ${disabled}>سجل في الدورة</button></div>`;
 }
 
 function courseCatalogueSection() {
   if (!Array.isArray(state.courses) || !state.courses.length || state.profile?.role === "teacher") return "";
   const booked = (state.courseEnrollments || []).filter((e) => e.status === "booked").length;
   const mineCourses = booked ? `<p class="deposit-note">أنت مسجل في ${escapeHTML(booked)} دورة.</p>` : "";
+  const f = state.edu;
+  const subjects = [...new Set(state.courses.map((c) => c.subject).filter(Boolean))];
+  const shown = filterCourses(state.courses, f);
+  const rows = shown.length
+    ? pagedRows("courses", shown, (c) => courseCard(c, courseEnrollButton(c)))
+    : '<div class="empty-state"><strong>مفيش دورات بالشكل ده</strong><p>جرّب مادة تانية أو امسح البحث.</p></div>';
   return `
-    <section class="page-panel health-panel education-panel" id="course-catalogue">
-      <div class="section-heading"><div><span class="eyebrow">التعليم</span><h2>الدورات المتاحة</h2></div></div>
-      <p class="deposit-note">الاتفاق والدفع مع المدرس مباشرة. لا يتم تحصيل أي مبلغ داخل وصلة.</p>
+    <section class="page-panel education-panel edu-theme" id="course-catalogue">
+      <div class="edu-hero">
+        <span class="edu-kicker">التعليم · شبين القناطر</span>
+        <h2>اتعلم من مدرسين قريبين منك</h2>
+        <p>دورات وحصص حضوري وأونلاين. الاتفاق والدفع مع المدرس مباشرة، ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
+        <div class="edu-ctas"><a class="btn btn-primary" href="#course-list" data-action="edu-jump">تصفح الدورات</a><a class="btn btn-outline" href="#education" data-action="edu-jump">حصصي والحصص القادمة</a></div>
+      </div>
       ${mineCourses}
-      <div class="orders-list">${pagedRows("courses", state.courses, (c) => courseCard(c, courseEnrollButton(c)))}</div>
+      <div class="list-filter edu-filter" id="course-list">
+        <label class="search-box"><span aria-hidden="true">⌕</span><input data-edu-q type="search" value="${escapeHTML(f.q)}" placeholder="ابحث عن دورة أو مدرس..." autocomplete="off"></label>
+        <select data-edu-subject aria-label="المادة"><option value="">كل المواد</option>${subjects.map((x) => `<option value="${escapeHTML(x)}"${f.subject === x ? " selected" : ""}>${escapeHTML(x)}</option>`).join("")}</select>
+        <div class="view-toggle" role="group" aria-label="طريقة العرض"><button type="button" class="${f.view === "grid" ? "is-active" : ""}" data-action="edu-view" data-view="grid" aria-pressed="${f.view === "grid"}">شبكة</button><button type="button" class="${f.view === "list" ? "is-active" : ""}" data-action="edu-view" data-view="list" aria-pressed="${f.view === "list"}">قائمة</button></div>
+        <small class="ops-muted">${shown.length} من ${state.courses.length} دورة</small>
+      </div>
+      <div class="course-grid ${f.view === "list" ? "is-list" : ""}">${rows}</div>
     </section>`;
 }
 
@@ -816,7 +846,7 @@ function merchantProductsSection() {
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const rows = pagedRows("merchantProducts", state.merchantProducts, (p) => `
     <article class="order-card">
-      <div class="order-card-top"><strong>${escapeHTML(p.name)}</strong><span class="status-pill">${p.active ? "ظاهر للعملاء" : "مخفي"}</span></div>
+      <div class="order-card-top"><strong>${escapeHTML(p.name)}</strong><span class="status-pill">${!p.active ? "مخفي" : (Number(p.stock) <= 0 ? "نفد · مخفي عن العملاء" : "ظاهر للعملاء")}</span></div>
       <div class="order-meta"><span>${escapeHTML(PRODUCT_CATEGORY_LABELS[p.category] || p.category)} · المخزون ${escapeHTML(p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}</strong></div>
       <form data-form="product-edit" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>الاسم<input name="name" maxlength="120" value="${escapeHTML(p.name)}" required></label>
@@ -1143,16 +1173,50 @@ function cartPanel(category) {
     </form></div>`;
 }
 
+function storeHero(category, title, intro) {
+  const kick = category === "food" ? "المطاعم" : category === "supplies" ? "مستلزمات طبية" : "الماركت";
+  const head = category === "market" ? "احتياجات بيتك،<br>توصل لبابك." : escapeHTML(title);
+  return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${kick}</span><h2>${head}</h2><p>${escapeHTML(intro)}</p></div>`;
+}
+
+function productCard(p, category) {
+  const price = p.discount_price_egp ?? p.price_egp;
+  const inCart = (state.carts?.[category] || []).find((line) => String(line.id) === String(p.id))?.qty || 0;
+  const store = state.merchantNames?.[p.merchant_id];
+  const aisle = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
+  const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
+  const ctrl = inCart
+    ? `<div class="stepper"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
+    : `<button type="button" class="btn btn-primary btn-small add-btn" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">أضف</button>`;
+  return `<article class="product-card" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
+    <div class="product-art" aria-hidden="true">${icon(ICON_SVG.market)}${p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : ""}</div>
+    <h3>${escapeHTML(p.name)}</h3>
+    <p class="product-meta">${escapeHTML([p.unit, aisle].filter(Boolean).join(" - "))}</p>
+    ${store ? `<p class="product-store">${escapeHTML(store)}</p>` : ""}
+    <div class="product-foot"><span class="product-price"><strong>${escapeHTML(formatEGP(price))}</strong>${was}</span>${ctrl}</div>
+  </article>`;
+}
+
+function cartBar(category) {
+  const lines = cartLines(category);
+  if (!lines.length) return "";
+  const count = lines.reduce((n, l) => n + l.qty, 0);
+  const total = lines.reduce((n, l) => n + l.total, 0);
+  return `<a class="cart-bar" href="#cart-${category}"><span><b>السلة: ${count} قطعة</b><small>الإجمالي ${escapeHTML(formatEGP(total))}، التوصيل مجاني</small></span><strong>إتمام الطلب ←</strong></a>`;
+}
+
 function storePanel(category, eyebrow, title, intro, showCart = true) {
   const all = (state.products || []).filter((p) => (p.category || "market") === category);
   const ss = state.storeSearch?.[category];
   if (!all.length && !ss) return "";
   const items = ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : all.slice(0, 24);
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
-  const searchBox = `<div class="store-search">
-        <label>بحث بالاسم<input type="search" data-store-q="${category}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="اكتب اسم المنتج"></label>
-        ${category === "market" ? `<label>القسم<select data-store-aisle="${category}"><option value="">كل الأقسام</option>${PRODUCT_AISLES.map((a) => `<option value="${a[0]}" ${ss?.aisle === a[0] ? "selected" : ""}>${escapeHTML(a[1])}</option>`).join("")}</select></label>` : ""}
-        <button class="btn btn-outline btn-small" type="button" data-action="store-search" data-category="${category}" ${ss?.loading ? "disabled" : ""}>بحث</button>
+  const aisleNow = ss?.aisle || "";
+  const searchBox = `<div class="store-search store-search-v2">
+        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${category}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="دوّر على منتج... زيت، رز، جبنة"></label>
+        <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${category}" ${ss?.loading ? "disabled" : ""}>بحث</button>
+        ${category === "market" ? `<input type="hidden" data-store-aisle="${category}" value="${escapeHTML(aisleNow)}">
+        <div class="aisle-grid">${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a[0] ? "is-active" : ""}" data-action="store-aisle" data-category="${category}" data-aisle="${a[0]}"><span class="aisle-ico" data-aisle-ico="${a[0]}">${icon(ICON_SVG.market)}</span><span>${escapeHTML(a[1])}</span></button>`).join("")}</div>` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
         ${ss?.ids && !items.length && !ss.loading ? '<p class="tracking-empty">مفيش نتائج. جرّب كلمة تانية أو قسم تاني.</p>' : ""}
@@ -1161,20 +1225,15 @@ function storePanel(category, eyebrow, title, intro, showCart = true) {
   {
     const noun = category === "food" ? "الوجبة" : category === "supplies" ? "المستلزم" : "المنتج";
     return `
-    <section class="page-panel store-panel" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
-      <div class="section-heading"><div><span class="eyebrow">${eyebrow}</span><h2>${title}</h2></div></div>
-      <p>${intro} التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>
+    <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : category}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
+      ${storeHero(category, title, intro)}
+      <p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>
       ${searchBox}
-      <form data-form="cart-add" data-category="${category}" novalidate>
-        <label>${noun}<select name="product" required>
-          <option value="">اختر ${noun}</option>
-          ${items.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} · ${escapeHTML(formatEGP(p.discount_price_egp ?? p.price_egp))} (متوفر ${escapeHTML(p.stock)})</option>`).join("")}
-        </select></label>
-        ${moreBtn}
-        <label>الكمية<input type="number" name="qty" min="1" max="20" value="1" required></label>
-        <button class="btn btn-primary" type="submit" ${disabled}>أضف إلى السلة</button>
-      </form>
+      <div class="results-bar"><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${aisleNow ? `<button type="button" class="link-btn" data-action="store-aisle" data-category="${category}" data-aisle="">كل الأقسام</button>` : ""}</div>
+      <div class="product-grid">${items.map((p) => productCard(p, category)).join("")}</div>
+      ${moreBtn}
       ${cartPanel(category)}
+      ${cartBar(category)}
     </section>`;
   }
 }
@@ -1459,7 +1518,9 @@ function operationsView() {
     preview: CONFIG.isPublicPreview,
     saving: state.operationsSaving,
     approvalDrafts: state.approvalDrafts,
-    offers: state.operationsOffers
+    offers: state.operationsOffers,
+    orderFilter: state.opsFilter,
+    ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
   }) + staffProductImportSection() + notificationsSection() + deliveryQueueSection("staff") + staffDeliveryTools();
 }
 
@@ -1491,8 +1552,9 @@ function providerView() {
     saving: state.providerSaving,
     error: state.providerError,
     geoCards: state.geoCards,
-    clinicDraft: state.clinicDraft
-  }) + notificationsSection() + telegramCard() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection();
+    clinicDraft: state.clinicDraft,
+    orderFilter: state.providerFilter
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection();
 }
 
 function roadmapView() {
@@ -1672,6 +1734,7 @@ function render() {
     </footer>
     ${modalView()}
   `;
+  if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
   mountGeoWidgets();
 }
 
@@ -1968,7 +2031,6 @@ async function refreshProvider() {
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
-    try { state.tgLinked = await dataApi.telegramStatus(); } catch { state.tgLinked = false; }
     await loadClinicDraft();
     state.mySchedule = null;
     if (state.profile?.role === "doctor" && state.providerRecord?.id) {
@@ -2383,6 +2445,12 @@ root.addEventListener("click", async (event) => {
   if (action === "backdrop" && event.target !== button) return;
 
   try {
+    if (action === "page-tab") { state.pageTabs[state.view] = Number(button.dataset.tabIndex) || 0; render(); window.scrollTo({ top: 0 }); return; }
+    if (action === "edu-view") { state.edu = { ...state.edu, view: button.dataset.view === "list" ? "list" : "grid" }; render(); return; }
+    if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
+    if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (action === "provider-filter") { state.providerFilter = button.dataset.filter || ""; state.listLimits = { ...(state.listLimits || {}), providerOrders: ORDERS_PAGE_SIZE }; render(); return; }
     if (action === "auth") openAuth("login");
     else if (action === "get-location") {
       const currentAddress = root.querySelector('input[name="address"]')?.value ?? state.pendingAddress;
@@ -2509,17 +2577,6 @@ root.addEventListener("click", async (event) => {
       const registration = await navigator.serviceWorker.ready;
       await disablePush({ registration, unsubscribeRpc: (e) => dataApi.pushUnsubscribe(e) });
       showToast("تم إيقاف التنبيهات على هذا الجهاز.");
-    } else if (action === "tg-link") {
-      state.tgCode = await dataApi.telegramLinkCode();
-      render();
-    } else if (action === "tg-refresh") {
-      state.tgLinked = await dataApi.telegramStatus();
-      if (state.tgLinked) state.tgCode = "";
-      render();
-    } else if (action === "tg-unlink") {
-      await dataApi.telegramUnlink();
-      state.tgLinked = false; state.tgCode = "";
-      render();
     } else if (action === "mark-notifications-read") {
       await dataApi.markNotificationsRead();
       state.notifications = await dataApi.getMyNotifications();
@@ -2600,6 +2657,32 @@ root.addEventListener("click", async (event) => {
         showToast("تم التحديث.", "success");
       });
       render();
+    } else if (action === "store-aisle") {
+      const category = button.dataset.category;
+      const input = root.querySelector(`[data-store-aisle="${category}"]`);
+      if (input) input.value = button.dataset.aisle || "";
+      await runStoreSearch(category, true);
+    } else if (action === "cart-step") {
+      try {
+        if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+        if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
+        const category = button.dataset.category;
+        if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
+        const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
+        if (!product || (product.category || "market") !== category) throw new Error("المنتج مش متاح.");
+        const delta = Number(button.dataset.delta) < 0 ? -1 : 1;
+        const lines = state.carts[category] || [];
+        const existing = lines.find((line) => String(line.id) === String(product.id));
+        const next = (existing?.qty || 0) + delta;
+        if (next > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
+        if (next > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
+        if (!existing && delta > 0 && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
+        state.carts[category] = next <= 0 ? lines.filter((line) => line !== existing) : existing ? lines.map((line) => (line === existing ? { ...line, qty: next } : line)) : [...lines, { id: product.id, qty: next }];
+        persistCart(category);
+        const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
+        if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
+        render();
+      } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
     } else if (action === "store-search") {
       await runStoreSearch(button.dataset.category, true);
     } else if (action === "store-more") {
@@ -3629,6 +3712,14 @@ root.addEventListener("submit", async (event) => {
 });
 
 root.addEventListener("change", async (event) => {
+  if (event.target.matches?.("[data-edu-subject]")) { state.edu = { ...state.edu, subject: event.target.value }; render(); return; }
+  if (event.target.matches?.("[data-ops-status], [data-ops-sector]")) {
+    const k = event.target.matches("[data-ops-status]") ? "status" : "sector";
+    state.opsFilter = { ...state.opsFilter, [k]: event.target.value };
+    state.listLimits = { ...(state.listLimits || {}), opsOrders: ORDERS_PAGE_SIZE };
+    render();
+    return;
+  }
   const aisleSel = event.target.matches?.("[data-store-aisle]") ? event.target : null;
   if (aisleSel) { await runStoreSearch(aisleSel.dataset.storeAisle, true); return; }
   if (event.target.matches?.("[data-import-round]")) {
@@ -3697,6 +3788,25 @@ root.addEventListener("input", (event) => {
   }
   if (event.target.matches('input[name="address"]')) {
     state.pendingAddress = event.target.value;
+    return;
+  }
+  if (event.target.matches?.("[data-ops-q]")) {
+    const cur = event.target.selectionStart;
+    state.opsFilter = { ...state.opsFilter, q: event.target.value };
+    state.listLimits = { ...(state.listLimits || {}), opsOrders: ORDERS_PAGE_SIZE };
+    render();
+    const n = root.querySelector("[data-ops-q]");
+    n?.focus();
+    if (cur !== null) n?.setSelectionRange(cur, cur);
+    return;
+  }
+  if (event.target.matches?.("[data-edu-q]")) {
+    const cur = event.target.selectionStart;
+    state.edu = { ...state.edu, q: event.target.value };
+    render();
+    const n = root.querySelector("[data-edu-q]");
+    n?.focus();
+    if (cur !== null) n?.setSelectionRange(cur, cur);
     return;
   }
   if (!event.target.matches("[data-search]")) return;
@@ -3789,7 +3899,6 @@ async function init() {
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
-    try { state.tgLinked = await dataApi.telegramStatus(); } catch { state.tgLinked = false; }
     await loadClinicDraft();
   } else if (state.view === "provider") {
     state.view = "home";
