@@ -77,7 +77,7 @@ test("sector and status labels have safe fallbacks", () => {
 });
 
 test("EGP formatter handles absent and numeric values", () => {
-  assert.equal(formatEGP(null), "يتحدد بعد المعاينة");
+  assert.equal(formatEGP(null), "السعر يتحدد بالاتفاق");
   assert.match(formatEGP(150), /١٥٠|150/);
 });
 
