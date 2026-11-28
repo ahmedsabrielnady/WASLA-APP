@@ -55,7 +55,7 @@ export function isValidCoordinates(latitude, longitude) {
 
 export function formatEGP(value) {
   if (value === null || value === undefined || value === "") {
-    return "يتحدد بعد المعاينة";
+    return "السعر يتحدد بالاتفاق";
   }
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "السعر غير محدد";
@@ -281,4 +281,82 @@ export function pageSlice(list, limit = FILE_PAGE_SIZE) {
   const all = Array.isArray(list) ? list : [];
   const n = Math.max(1, Number(limit) || FILE_PAGE_SIZE);
   return { items: all.slice(0, n), remaining: Math.max(0, all.length - n) };
+}
+
+// Staff order list filter: status, sector and free text (ref, address, notes, labels). Pure, so it is unit tested.
+export function filterOrders(orders, filter = {}) {
+  const list = Array.isArray(orders) ? orders : [];
+  const status = String(filter.status || "");
+  const sector = String(filter.sector || "");
+  const q = String(filter.q || "").trim().toLowerCase();
+  return list.filter((o) => {
+    if (status === "active" && ["done", "cancelled"].includes(o.status)) return false;
+    if (status && status !== "active" && o.status !== status) return false;
+    if (sector && o.sector !== sector) return false;
+    if (!q) return true;
+    const hay = [o.ref, o.address, o.notes, sectorLabel(o.sector), statusLabel(o.status)].map((v) => String(v ?? "").toLowerCase()).join(" ");
+    return hay.includes(q);
+  });
+}
+
+// Education catalogue: text + subject filter, and a NEW badge for courses added in the last 14 days.
+export function filterCourses(courses, filter = {}) {
+  const list = Array.isArray(courses) ? courses : [];
+  const subject = String(filter.subject || "");
+  const q = String(filter.q || "").trim().toLowerCase();
+  return list.filter((c) => {
+    if (subject && c.subject !== subject) return false;
+    if (!q) return true;
+    return [c.title, c.subject, c.description, c.teacher?.display_name].map((v) => String(v ?? "").toLowerCase()).join(" ").includes(q);
+  });
+}
+
+export function isNewCourse(course, now = Date.now()) {
+  const t = Date.parse(course?.created_at || "");
+  return Number.isFinite(t) && now - t >= 0 && now - t <= 14 * 86400000;
+}
+
+// One label for course/session prices. Empty (null) is "by agreement", never "free". Only an explicit 0 is free.
+export function coursePriceLabel(price) {
+  if (price === null || price === undefined || price === "") return "السعر يتحدد بالاتفاق";
+  const n = Number(price);
+  if (!Number.isFinite(n)) return "السعر يتحدد بالاتفاق";
+  return n > 0 ? formatEGP(n) : "مجانية";
+}
+
+// Doctor "today" screen: clinic appointments on the current Cairo calendar day, soonest first, cancelled ones excluded.
+export function cairoDateKey(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+export function todaysAppointments(orders, now = Date.now()) {
+  const today = cairoDateKey(now);
+  return (Array.isArray(orders) ? orders : [])
+    .filter((o) => o && o.sector === "clinic" && o.scheduled_at && o.status !== "cancelled" && cairoDateKey(o.scheduled_at) === today)
+    .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
+}
+
+// Provider order list filter. "needs_reply" = new store orders waiting for the merchant to accept or reject.
+export function needsReply(order) {
+  return Boolean(order) && order.sector === "store" && order.product_id != null && order.status === "new";
+}
+
+export function filterProviderOrders(orders, filter = "") {
+  const list = Array.isArray(orders) ? orders : [];
+  if (filter === "needs_reply") return list.filter(needsReply);
+  if (filter === "active") return list.filter((o) => !["done", "cancelled"].includes(o.status));
+  if (filter === "done") return list.filter((o) => o.status === "done");
+  return list;
+}
+
+// Merchant sales summary from the merchant's own visible orders. No commission is applied here:
+// the platform commission is booked by the database when an order is marked done.
+export function merchantSalesSummary(orders) {
+  const store = (Array.isArray(orders) ? orders : []).filter((o) => o && o.sector === "store");
+  const sum = (list) => list.reduce((t, o) => t + (Number(o.price_egp) > 0 ? Number(o.price_egp) : 0), 0);
+  const done = store.filter((o) => o.status === "done");
+  const open = store.filter((o) => ["confirmed", "in_progress", "accepted", "preparing"].includes(o.status));
+  return { doneCount: done.length, doneTotal: sum(done), openCount: open.length, openTotal: sum(open), replyCount: store.filter(needsReply).length };
 }
