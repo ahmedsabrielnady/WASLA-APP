@@ -623,7 +623,7 @@ export const dataApi = {
   async adminGetLoyaltyConfig() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
-    return request("/rest/v1/rpc/admin_get_loyalty_config", { method: "POST", token: session.access_token, body: {} });
+    try { return await request("/rest/v1/rpc/admin_get_loyalty_config", { method: "POST", token: session.access_token, body: {} }); } catch { return null; }
   },
   async adminSetLoyaltyConfig({ pointsPer100, cashbackBp, silver, gold }) {
     const session = await getValidSession();
