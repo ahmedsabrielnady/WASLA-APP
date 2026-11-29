@@ -566,7 +566,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض طلباتك.");
 
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes";
     const build = (select) => new URLSearchParams({
       select,
       customer_id: `eq.${userId}`,
