@@ -96,7 +96,7 @@ test("UI hides clinic and store sections unless the database returns data, and g
   assert.match(js, /if \(!all\.length && !ss\) return ""/);
   assert.match(js, /الحجز متاح لحسابات العملاء فقط/);
   assert.match(js, /الطلب متاح لحسابات العملاء فقط/);
-  assert.match(js, /dataApi\.acceptRequiredConsents\(\);\s*await dataApi\.bookClinicSlot/);
+  assert.match(js, /dataApi\.acceptRequiredConsents\(\);\s*(?:const \w+ = )?await dataApi\.bookClinicSlot/);
   assert.match(js, /تنبيه داخل التطبيق فقط/);
 });
 
