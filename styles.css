@@ -1961,3 +1961,8 @@ label[hidden]{display:none !important}
 .product-card[data-aisle-ico="household"] .product-art { background: #ebe9f5; color: #55509a; }
 .product-card[data-aisle-ico="baby"] .product-art { background: #fde8ef; color: #c0456f; }
 .product-card[data-aisle-ico="other"] .product-art { background: #eef2ee; color: #5d7a69; }
+
+.pending-carts.is-empty { text-align: center; }
+.empty-art { display: inline-grid; place-items: center; width: 76px; height: 76px; margin: 2px auto 6px; border-radius: 24px; background: #e7f4ec; color: #0e7a4a; }
+.empty-art svg { width: 48px; height: 48px; }
+.notifications-box .orders-list { gap: 8px; }
