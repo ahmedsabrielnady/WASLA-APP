@@ -612,6 +612,21 @@ export const dataApi = {
   },
 
   // Requests to change or cancel a confirmed nursing order. A request is not a change: only 'applied' means staff did it.
+  async getMyLoyalty() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try { return await request("/rest/v1/rpc/my_loyalty", { method: "POST", token: session.access_token, body: {} }); } catch { return null; }
+  },
+  async getMyConfirmedOrderIds() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    try { const rows = await request("/rest/v1/rpc/my_confirmed_order_ids", { method: "POST", token: session.access_token, body: {} }); return Array.isArray(rows) ? rows.map((r) => (typeof r === "string" ? r : Object.values(r)[0])) : []; } catch { return []; }
+  },
+  async confirmOrderReceipt(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول الأول.");
+    return request("/rest/v1/rpc/confirm_order_receipt", { method: "POST", token: session.access_token, body: { p_order_id: orderId } });
+  },
   async getMyNotifications() {
     const session = await getValidSession();
     if (!session?.access_token) return [];
