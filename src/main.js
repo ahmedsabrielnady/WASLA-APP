@@ -1446,7 +1446,7 @@ function loyaltyCard() {
   if (!l) return "";
   const n = (v) => new Intl.NumberFormat("ar-EG").format(Number(v) || 0);
   const next = l.next_tier_points ? `<span class="ly-next">باقي ${n(Math.max(0, l.next_tier_points - l.points))} نقطة للمستوى الجاي</span>` : '<span class="ly-next">وصلت لأعلى مستوى</span>';
-  return `<section class="ly-card"><div class="ly-top"><span class="ly-tier ly-${escapeHTML(l.tier)}">${LOYALTY_TIER[l.tier] || "عضو"}</span><strong>مكافآت وصلة</strong></div><div class="ly-nums"><div><b>${n(l.points)}</b><small>نقطة</small></div><div><b>${n(l.cashback_egp)} ج.م</b><small>رصيد كاش باك</small></div><div><b>${n(l.confirmed_orders)}</b><small>طلب مؤكد</small></div></div>${next}<p class="ly-note">النقاط والكاش باك بتتسجل بعد ما تأكد استلام الطلب. الكاش باك خصم على طلب جاي، مفيش سحب نقدي. نسخة تجريبية.</p></section>`;
+  return `<section class="ly-card"><div class="ly-top"><span class="ly-tier ly-${escapeHTML(l.tier)}">${LOYALTY_TIER[l.tier] || "عضو"}</span><strong>مكافآت وصلة</strong></div><div class="ly-nums"><div><b>${n(l.points)}</b><small>نقطة</small></div><div><b>${n(l.cashback_egp)} ج.م</b><small>رصيد تجريبي (غير قابل للصرف)</small></div><div><b>${n(l.confirmed_orders)}</b><small>طلب مؤكد</small></div></div>${next}<p class="ly-note">سجل تجريبي بيتحسب بعد ما تأكد استلام الطلب. الرصيد ده لسه ما ينفعش تستخدمه في الدفع ولا يتسحب نقدا. الخصم هيتفعّل لما نعلن عنه.</p></section>`;
 }
 
 function pendingCartsOverview() {
