@@ -1930,3 +1930,9 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .ps-sheet .btn-cta { width: 100%; }
 .cl-name { display: grid; gap: 2px; }
 .cl-sub { color: var(--ds-muted); font-weight: 400; font-size: 12px; line-height: 1.5; }
+.ps-sheet .ps-chip { border: 1px solid #c9d6d2; background: #fff; border-radius: 999px; padding: 0 16px; text-align: center; }
+.ps-sheet .ps-chip.is-on { background: #e6f4ec; border-color: #0e7a4a; color: #0a5c37; font-weight: 800; box-shadow: inset 0 0 0 1px #0e7a4a; }
+.ps-sheet .ps-qty button { background: #fff; border-radius: 50%; width: 44px; padding: 0; text-align: center; box-shadow: 0 1px 2px rgba(16,28,21,.12); }
+.ps-sheet .btn-cta { background: #0e7a4a; color: #fff; text-align: center; border-radius: 14px; min-height: 52px; font-weight: 800; }
+.ps-sheet .cart-clear-link { background: transparent; text-align: center; min-height: 40px; }
+.ps-sheet .ps-note input { border: 1px solid #c9d6d2; background: #fff; }
