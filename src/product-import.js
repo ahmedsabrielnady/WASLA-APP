@@ -1,7 +1,7 @@
 // Bulk product import helpers: CSV parsing, Arabic template, chunking. Validation is done by the database (dry run first).
 export const PRODUCT_AISLES = [
   ["dairy", "ألبان وأجبان"], ["grains", "أرز ومكرونة"], ["oils", "زيوت وسمن"], ["canned", "معلبات"], ["drinks", "مشروبات"],
-  ["snacks", "سناكس وحلويات"], ["produce", "خضار وفاكهة"], ["meat", "لحوم ودواجن"], ["bakery", "مخبوزات"], ["coffee", "بن وشاي"],
+  ["snacks", "سناكس وحلويات"], ["produce", "خضار"], ["fruit", "فاكهة"], ["meat", "لحوم ودواجن"], ["bakery", "مخبوزات"], ["coffee", "بن وشاي"],
   ["cleaning", "منظفات"], ["personal", "عناية شخصية"], ["household", "أدوات منزلية"], ["baby", "مستلزمات أطفال"], ["clothing", "ملابس"], ["other", "أخرى"]
 ];
 
