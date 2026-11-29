@@ -1642,3 +1642,7 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 [data-theme="food"] { --th: #f2690d; --th-d: #b84a00; } [data-theme="market"] { --th: #17a05d; --th-d: #0d703f; }
 [data-theme="maintenance"] { --th: #c98a0b; --th-d: #8c5d00; } [data-theme="education"] { --th: #6741d9; --th-d: #4429a6; }
 [data-theme="car"] { --th: #0c8599; --th-d: #075a69; } [data-theme="delivery"] { --th: #2f3e9e; --th-d: #1f2a73; }
+.sector-page.has-sh ~ .page-panel > .section-heading:first-child { display: none; }
+.page-panel select, .modal-card select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--ds-line); border-radius: 14px; background: #fff; font: inherit; color: var(--ds-ink); }
+.page-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), .page-panel textarea { border-radius: 14px; }
+.order-detail { margin: 2px 0; font-size: 13px; color: var(--ds-muted); line-height: 1.6; } .order-detail b { color: var(--ds-ink); }
