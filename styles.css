@@ -1947,4 +1947,4 @@ label[hidden]{display:none !important}
 @media (prefers-reduced-motion: reduce) { .pcv2 .stepper.pop { animation: none; } }
 
 .cart-bar { transition: opacity .18s var(--ease), transform .18s var(--ease); }
-.cart-bar.is-hidden { opacity: 0; transform: translateY(16px); pointer-events: none; }
+.cart-bar.is-hidden { animation: none; opacity: 0; transform: translateY(16px); pointer-events: none; }
