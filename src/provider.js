@@ -133,7 +133,7 @@ export function renderProviderView(options = {}) {
   }).join("") + (ordersPage.remaining ? '<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="providerOrders">عرض ' + ordersPage.remaining + ' أخرى</button>' : "");
 
   const theme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[provider.kind] || "maintenance";
-  const chips = [KIND_LABELS[provider.kind] || "مقدم خدمة", provider.specialty || provider.area || "شبين القناطر", "الطلبات المسندة لك فقط"];
+  const chips = [KIND_LABELS[provider.kind] || "مقدم خدمة", [provider.specialty, provider.area].find((x) => x && /[\u0600-\u06FF]/.test(x)) || "شبين القناطر", "الطلبات المسندة لك فقط"];
   return '<section class="page-panel provider-page" data-theme="' + theme + '">' +
     '<div class="sh"><span class="secb-art">' + (options.art || "") + '</span><button class="sh-back" data-action="reload-provider">تحديث الطلبات</button><h1>أهلًا ' + e(provider.display_name) + '</h1><p>مساحة مقدم الخدمة: طلباتك وتنبيهاتك في مكان واحد.</p><div class="sh-chips">' + chips.map((c) => '<span>' + e(c) + '</span>').join("") + '</div></div>' +
     '<div class="geo-card geo-phone"><label>رقم موبايل التواصل (يظهر للعميل أثناء تنفيذ طلبه فقط)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (preview || saving ? " disabled" : "") + '>حفظ الرقم</button></div>' +
