@@ -1868,3 +1868,9 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .course-avatar svg { display: block; }
 .prov-wrap .page-panel, .prov-wrap .notifications-box { border-inline-start-width: 1px; }
 .course-avatar { width: 36px; height: 36px; flex: none; }
+.stats-grid { grid-template-columns: repeat(2, 1fr); margin: 16px 0 24px; }
+.stats-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.page-panel { padding-top: 20px; }
+.page-panel .notifications-box:not(#my-notifications):not(#push-optin) { background: #fff; border: 1px solid var(--ds-line); border-radius: 16px; padding: 16px; margin: 0 0 16px; display: grid; gap: 12px; }
+.page-panel input[type="file"] { width: 100%; font-size: 13.5px; }
+.page-panel input[type="file"]::file-selector-button { min-height: 40px; padding: 0 14px; margin-inline-end: 10px; border: 1px solid var(--ds-line); border-radius: 12px; background: #f4f6f4; font: inherit; font-weight: 600; color: var(--ds-ink); }
