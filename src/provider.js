@@ -56,7 +56,7 @@ function todaySection(orders, disabled, now) {
 
 function salesSection(orders) {
   const m = merchantSalesSummary(orders);
-  return '<section class="ops-section sales-section"><div class="section-heading"><div><span class="eyebrow">المبيعات</span><h2>ملخص المبيعات</h2></div></div>' +
+  return '<section class="ops-section sales-section"><div class="section-heading"><div><span class="eyebrow">حسابك</span><h2>ملخص المبيعات</h2></div></div>' +
     '<div class="stats-grid">' +
     '<div class="stat-card"><span>تحتاج ردك</span><strong>' + m.replyCount + '</strong></div>' +
     '<div class="stat-card"><span>مبيعات مكتملة (' + m.doneCount + ')</span><strong>' + e(formatEGP(m.doneTotal)) + '</strong></div>' +
