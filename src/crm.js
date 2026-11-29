@@ -10,6 +10,7 @@ const TICKET_STATUS_LABELS = Object.freeze({
   closed: "مغلقة"
 });
 const LEAD_STATUS_LABELS = Object.freeze({ new: "جديد", contacted: "تم التواصل", interested: "مهتم", follow_up: "متابعة", converted: "تحول لعميل", not_interested: "غير مهتم", unreachable: "تعذر الوصول" });
+const PROVIDER_KIND_AR = Object.freeze({ lab: "معمل", pharmacy: "صيدلية", doctor: "طبيب", teacher: "مدرس", merchant: "تاجر", courier: "مندوب توصيل", technician: "فني", nurse: "تمريض" });
 const TASK_KIND_LABELS = Object.freeze({
   call_customer: "اتصال بعميل",
   follow_order: "متابعة طلب",
@@ -154,7 +155,7 @@ export function renderCrmView(options) {
     '<section class="crm-panel"><div class="section-heading"><div><span class="eyebrow">Provider CRM</span><h2>مقدمو الخدمة</h2></div><span class="crm-count">' + providers.length + "</span></div>" +
     '<div class="crm-provider-list">' + (providers.length ? providers.map(function (provider) {
       const stateLabel = provider.is_test ? "سجل تجريبي — لا يُستخدم للتعيين" : (!provider.active ? "غير نشط" : (provider.approved ? "معتمد ونشط" : "بانتظار الاعتماد"));
-      return '<div class="crm-provider-row"><div><strong>' + e(provider.display_name) + '</strong><small>' + e(provider.specialty || provider.area || provider.kind) + '</small></div><span>' + e(stateLabel) + "</span></div>";
+      return '<div class="crm-provider-row"><div><strong>' + e(provider.display_name) + '</strong><small>' + e(provider.specialty || provider.area || PROVIDER_KIND_AR[provider.kind] || provider.kind) + '</small></div><span>' + e(stateLabel) + "</span></div>";
     }).join("") : '<p class="crm-muted">لا توجد ملفات مقدمي خدمة.</p>') + "</div></section>" +
     '<div class="crm-main-grid">' +
     '<section class="crm-panel"><div class="section-heading"><div><span class="eyebrow">Customer CRM</span><h2>دليل العملاء</h2></div><span class="crm-count">' + customers.length + "</span></div>" +
