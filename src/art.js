@@ -20,3 +20,4 @@ const ART = {
 };
 export function aisleArt(aisle) { return ART[aisle] || ART.other; }
 export function foodArt() { return S('<path d="M8 24h32a16 16 0 0 1-16 16A16 16 0 0 1 8 24z" fill="currentColor" opacity=".35"/><path d="M14 20c2-3 6-3 8 0s6 3 8 0 4-2 6 0" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".7"/><path d="M20 8c-2 2 2 4 0 7M28 8c-2 2 2 4 0 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>'); }
+export function searchArt() { return S('<circle cx="21" cy="21" r="12" stroke="currentColor" stroke-width="3.5" fill="currentColor" fill-opacity=".12"/><path d="M30 30l11 11" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M16 21h10" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".6"/>'); }
