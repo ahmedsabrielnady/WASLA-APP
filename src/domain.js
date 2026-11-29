@@ -2,7 +2,8 @@ export const SECTORS = Object.freeze([
   { code: "clinic", title: "العيادات", description: "حجز كشف ومتابعة طبية", mode: "review" },
   { code: "nursing", title: "التمريض المنزلي", description: "يُتاح بعد استكمال متطلبات الخصوصية والبيانات الصحية", mode: "review" },
   { code: "food", title: "المطاعم", description: "مطاعم وأكلات محلية", mode: "soon" },
-  { code: "market", title: "الماركت", description: "احتياجات البيت والبقالة", mode: "soon" },
+  { code: "market", title: "سوبر ماركت", description: "بقالة وفاكهة وخضار", mode: "soon" },
+  { code: "shop", title: "تسوق", description: "أدوات منزلية وملابس ومنوعات", mode: "soon" },
   { code: "maintenance", title: "الصيانة المنزلية", description: "سباكة وكهرباء وخدمات منزلية", mode: "order" },
   { code: "education", title: "التعليم", description: "مدرسون ومتابعة تعليمية", mode: "soon" },
   { code: "car", title: "خدمات السيارات", description: "غسيل وبطارية وخدمات للسيارة", mode: "order" },
@@ -229,6 +230,7 @@ export const ICON_SVG = Object.freeze({
   clinic: svg('<path d="M12 6v12M6 12h12"/><rect x="3.5" y="3.5" width="17" height="17" rx="4"/>'),
   nursing: svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6"/><path d="M12 15.5v3M10.5 17h3"/>'),
   food: svg('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2.4 1.6-3.5 4.2-3.5 7.5V14H17"/>'),
+  shop: svg('<path d="M5 8h14l-1.2 11H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'),
   market: svg('<path d="M3 4h2.4l2 10.2h9.4L19 7.5H6.3"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>'),
   maintenance: svg('<path d="M14.5 6.2a4 4 0 0 0 4.8 4.8L11 19.3a2.1 2.1 0 0 1-3-3l8.3-8.3a4 4 0 0 0-1.8-1.8z"/>'),
   education: svg('<path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 12v4.2c1.4 1.3 3.1 2 5 2s3.6-.7 5-2V12"/>'),
@@ -247,6 +249,7 @@ export const SECTOR_ANCHORS = Object.freeze({
   nursing: ["nursing"],
   food: ["food"],
   market: ["store"],
+  shop: ["store"],
   education: ["education", "course-catalogue"],
   delivery: ["delivery-request", "store", "food"]
 });
