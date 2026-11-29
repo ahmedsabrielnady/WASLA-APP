@@ -152,9 +152,9 @@ function header() {
   if (isStaff) items.push(['operations', "التشغيل"], ['crm', "العملاء CRM"]);
   if (canSeeRoadmap()) items.push(['roadmap', "خطة الإنجاز"]);
   if (authenticated && shouldShowLinkGoogle({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, user: state.user })) items.push(['link-google', "ربط حساب Google"]);
-  const sheet = authenticated && state.menuOpen ? `<div class="menu-sheet" role="menu">
+  const sheet = authenticated && state.menuOpen ? `<div class="menu-scrim" data-action="menu"></div><div class="menu-sheet" role="menu"><span class="menu-grab"></span>
       <div class="menu-who"><span class="avatar">${initial}</span><div><strong>${escapeHTML(displayName)}</strong><small>${escapeHTML(roleLabel(role))}</small></div></div>
-      ${items.map(([act, label]) => `<button role="menuitem" data-action="${act}">${label}</button>`).join("")}
+      ${items.map(([act, label]) => `<button role="menuitem" class="${act === "provider-invite" ? "menu-divide" : ""}" data-action="${act}">${label}</button>`).join("")}
       <button role="menuitem" class="menu-out" data-action="logout">تسجيل الخروج</button></div>` : "";
   return `
     <header class="hdr">
@@ -424,13 +424,27 @@ function orderItemName(order) {
   return item?.name ? `${sector} · ${item.name}` : sector;
 }
 
+const AR_SHORT = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+function shortWhen(value) { const d = new Date(value); return Number.isNaN(d.getTime()) ? "" : AR_SHORT.format(d); }
+function orderDayGroup(value) {
+  const d = new Date(value); if (Number.isNaN(d.getTime())) return "أقدم";
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(new Date()) - start(d)) / 86400000);
+  return diff <= 0 ? "اليوم" : diff === 1 ? "أمس" : "أقدم";
+}
+function orderCardsGrouped(items) {
+  let last = ""; let out = "";
+  for (const o of items) { const g = orderDayGroup(o.created_at); if (g !== last) { last = g; out += `<h3 class="oc-group">${g}</h3>`; } out += orderCard(o); }
+  return out;
+}
+
 function orderCard(order) {
   const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر يتحدد بالاتفاق") : formatEGP(order.price_egp);
   return `
     <article class="order-card" id="order-${escapeHTML(order.id)}">
-      <div class="order-card-top"><strong>${escapeHTML(order.ref || "طلب وصلة")}</strong><span class="status-pill">${escapeHTML(statusLabel(order.status))}</span></div>
-      <div class="order-name">${escapeHTML(orderItemName(order))}</div>
-      <div class="order-meta"><span>${escapeHTML(formatDate(order.created_at))}</span><strong>${escapeHTML(price)}</strong></div>
+      <div class="oc-head" data-theme="${escapeHTML(order.sector || "")}"><span class="oc-ico">${icon(sectorIconSvg(order.sector))}</span>
+        <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">#${escapeHTML(String(order.ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}</span></div>
+        <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
       ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
       ${order.scheduled_at ? `<div class="order-meta"><span>الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}</span></div>` : ""}
@@ -1427,7 +1441,7 @@ function ordersView() {
       ${pushSection()}
       ${notificationsSection()}
       ${state.myOrders.length
-        ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${page.items.map(orderCard).join("")}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
+        ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${orderCardsGrouped(page.items)}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
         : '<div class="empty-state"><strong>لا توجد طلبات بعد</strong><p>عندما ترسل أول طلب ستظهر حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'}
     </section>
     ${clinicSection()}
