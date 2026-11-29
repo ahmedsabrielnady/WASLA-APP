@@ -1841,3 +1841,4 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .menu-sheet .menu-out { border-radius: 0; }
 @keyframes sheetup { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+.hdr:has(.menu-sheet) { backdrop-filter: none; -webkit-backdrop-filter: none; }
