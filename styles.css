@@ -1674,3 +1674,4 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .pending-carts.is-empty { border: 1px dashed var(--ds-line); text-align: center; }
 .pending-carts .cart-empty { margin: 4px 0 12px; color: var(--ds-muted); font-size: 14px; }
 .cart-empty-actions { display: flex; gap: 8px; justify-content: center; }
+.cart-panel form input:not([type="checkbox"]):not([type="radio"]) { width: 100%; box-sizing: border-box; }
