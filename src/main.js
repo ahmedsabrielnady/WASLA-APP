@@ -281,7 +281,7 @@ function sectorCardsB() {
     const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
     const soon = sector.mode === "order" && !count;
     return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${soon && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
-      <span class="secb-art">${SEC_ART[sector.code] || ""}</span>
+      <span class="secb-art">${icon(sectorIconSvg(sector.code))}</span>
       <span class="secb-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
       ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
     </button>`;
