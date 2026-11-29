@@ -55,6 +55,7 @@ const state = {
   changeRequests: [],
   notifications: [],
   loyalty: null,
+  loyaltyConfig: null,
   confirmedOrderIds: [],
   opsChangeRequests: [],
   deliveries: null,
@@ -1517,12 +1518,25 @@ function staffDeliveryTools() {
       </form>
       <form data-form="delivery-areas"><p class="muted">المنطقة التي يختارها العميل (أو الموظف لطلبات المتجر) تحدد أجر المندوب: داخل شبين أو خارجها. بدون مناطق لا يمكن تشغيل العرض.</p><label>داخل شبين القناطر (واحدة في كل سطر)<textarea name="inside" rows="3">${escapeHTML((state.deliveryAreas || []).filter((a) => a.zone === "inside").map((a) => a.name).join("\n"))}</textarea></label><label>خارج شبين (واحدة في كل سطر)<textarea name="outside" rows="3">${escapeHTML((state.deliveryAreas || []).filter((a) => a.zone === "outside").map((a) => a.name).join("\n"))}</textarea></label><button class="btn btn-outline" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ المناطق</button></form>
     </section>`;
+  const lc = state.loyaltyConfig;
+  const loyaltyPanel = !isAdmin || !lc ? "" : `
+    <section class="page-panel delivery-panel" id="loyalty-admin">
+      <div class="section-heading"><div><span class="eyebrow">المكافآت</span><h2>إعدادات نقاط وكاش باك العملاء</h2></div></div>
+      <p class="muted">إعدادات فقط. مفيش سحب نقدي ولا دفع. النقاط بتتسجل بعد ما العميل يأكد استلام الطلب.</p>
+      <form data-form="loyalty-config">
+        <label>نقاط لكل 100 جنيه<input name="pointsPer100" type="number" min="0" max="100" value="${num(lc.points_per_100egp)}" required></label>
+        <label>الكاش باك بالنسبة المئوية (بالـ bp: 100 = 1%)<input name="cashbackBp" type="number" min="0" max="1000" value="${num(lc.cashback_bp)}" required></label>
+        <label>حد المستوى الفضي (نقطة)<input name="silver" type="number" min="1" value="${num(lc.silver_points)}" required></label>
+        <label>حد المستوى الذهبي (نقطة)<input name="gold" type="number" min="2" value="${num(lc.gold_points)}" required></label>
+        <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ الإعدادات</button>
+      </form>
+    </section>`;
   const doctors = (state.operationsProviders || []).filter((p) => p.kind === "doctor" && p.approved);
   const feePanel = !isAdmin || !doctors.length ? "" : `
     <section class="page-panel" id="clinic-fees-admin"><div class="section-heading"><div><span class="eyebrow">العيادات</span><h2>سعر الكشف لكل طبيب</h2></div></div>
       ${doctors.map((p) => `<form data-form="clinic-fee" data-provider-id="${escapeHTML(p.id)}"><label>${escapeHTML(p.display_name)}${p.is_test ? " (تجريبي)" : ""}<input name="fee" type="number" min="1" max="100000" value="${num(state.clinicFees[p.id])}" placeholder="غير محدد"></label><button class="btn btn-outline btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ السعر</button></form>`).join("")}
     </section>`;
-  return promoPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">لا توجد طلبات متجر مؤكدة تنتظر مندوبًا.</p>'}</section>` + feePanel;
+  return promoPanel + loyaltyPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">لا توجد طلبات متجر مؤكدة تنتظر مندوبًا.</p>'}</section>` + feePanel;
 }
 
 function clinicIntakeSection() {
@@ -2162,6 +2176,7 @@ async function refreshOperations() {
     try { state.deliveryQueue = await dataApi.getDeliveryQueue(); } catch { state.deliveryQueue = null; }
     await loadCash();
     try { state.promoStatus = state.profile?.role === "admin" ? await dataApi.getDeliveryPromoStatus() : null; } catch { state.promoStatus = null; }
+    try { state.loyaltyConfig = state.profile?.role === "admin" ? await dataApi.adminGetLoyaltyConfig() : null; } catch { state.loyaltyConfig = null; }
     try { state.deliveryAreas = await dataApi.getDeliveryAreas(); } catch { state.deliveryAreas = []; }
     try { state.clinicFees = state.profile?.role === "admin" ? await dataApi.getClinicFees() : {}; } catch { state.clinicFees = {}; }
     state.opsChangeRequests = await dataApi.getMyChangeRequests();
@@ -3845,6 +3860,17 @@ root.addEventListener("submit", async (event) => {
         await dataApi.adminSetDeliveryPromo({ enabled: data.enabled === "on", listFee: data.listFee, payInside: data.payInside, payOutside: data.payOutside, maxFree: data.maxFree, perCustomer: data.perCustomer, budget: data.budget, ends: data.ends ? new Date(data.ends).toISOString() : null });
         state.promoStatus = await dataApi.getDeliveryPromoStatus();
         showToast("تم حفظ عرض التوصيل.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "loyalty-config") {
+      if (state.profile?.role !== "admin") throw new Error("هذه العملية للمؤسس فقط.");
+      const data = Object.fromEntries(new FormData(form).entries());
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.adminSetLoyaltyConfig(data);
+        state.loyaltyConfig = await dataApi.adminGetLoyaltyConfig();
+        showToast("تم حفظ إعدادات المكافآت.", "success");
       });
       render();
     }
