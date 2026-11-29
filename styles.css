@@ -2011,3 +2011,4 @@ body.kb-open .cart-bar { display: none; }
 .support-call bdi{font-weight:800;letter-spacing:.5px}
 .search-empty{display:grid;justify-items:center;gap:4px;text-align:center;padding:18px 12px;margin:10px 0;border:1px dashed #cfe3d6;border-radius:18px;background:#f7fbf8}
 .search-empty strong{font-size:1.02rem}.search-empty p{margin:0;color:var(--muted);font-size:13px}
+.results-bar[hidden]{display:none!important}
