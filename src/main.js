@@ -131,9 +131,12 @@ function canSeeRoadmap() {
 }
 
 function offerTicker() {
-  const offers = state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text).slice(0, 2);
+  const offers = state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text).slice(0, 6);
   if (!offers.length) return "";
-  return `<div class="ad-row" aria-label="إعلانات">${offers.map((m) => `<button type="button" class="ad-card" data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector || "")}"><span class="ad-tag">إعلان</span><span>${escapeHTML(m.text)}</span></button>`).join("")}</div>`;
+  const item = (m, hidden) => `<button type="button" class="ad-card ticker-item" ${hidden ? 'aria-hidden="true" tabindex="-1"' : ""} data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector || "")}"><span class="ad-tag">إعلان</span><span>${escapeHTML(m.text)}</span></button>`;
+  const once = offers.map((m) => item(m, false)).join("");
+  const twice = offers.map((m) => item(m, true)).join("");
+  return `<div class="ad-row ad-ticker" aria-label="إعلانات" style="--ticker-dur:${Math.max(18, offers.length * 9)}s"><div class="ad-track">${once}${twice}</div></div>`;
 }
 
 function header() {
@@ -493,7 +496,13 @@ function clinicSection() {
           <option value="">${state.clinicDoctorId ? (state.clinicSlots.length ? "اختر الموعد" : "لا توجد مواعيد في هذا اليوم") : "اختر الطبيب أولًا"}</option>
           ${slotOptions}
         </select></label>
-        <label>ملاحظات (اختياري)<input name="notes" maxlength="300"></label>
+        <fieldset class="intake-box">
+          <legend>قبل الكشف (اختياري)</legend>
+          <label>اكتب شكواك<textarea name="complaint" rows="3" maxlength="1000" placeholder="مثلًا: ألم في الضهر من أسبوع، وبياخد دوا كذا"></textarea></label>
+          <label>صور أو فحوصات (لحد 3 صور)<input type="file" name="intake_images" accept="image/*" multiple data-intake-files></label>
+          <p class="geo-hint" data-intake-count>الصور بتتصغر تلقائيًا قبل الرفع.</p>
+          <label class="check-row"><input type="checkbox" name="intake_consent"><span>أوافق إن الدكتور اللي حجزت عنده يشوف الشكوى والصور دي، وتتحذف بعد 30 يوم من انتهاء الحجز.</span></label>
+        </fieldset>
         <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
         <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
         <button class="btn btn-primary" type="submit" ${disabled}>احجز الموعد</button>
@@ -1249,7 +1258,8 @@ function nursingSection() {
         <button class="btn btn-primary" type="submit" ${disabled}>احفظ الموعد المقترح</button> <button class="btn btn-outline" type="button" data-action="nursing-time-skip">تخطي</button></form></div>` : ""}
       <form data-form="nursing-request" novalidate ${state.nursingTimeRetry ? 'hidden aria-hidden="true" style="display:none"' : ""}>
         <label>الخدمة<select name="item" required>${options}</select></label>
-        <label>عنوان الزيارة<input name="address" maxlength="300" required></label>
+        <label>عنوان الزيارة<input name="address" maxlength="300" required minlength="8" value="${escapeHTML(state.pendingAddress || "")}"></label>
+        ${locationFields("مكان الزيارة", "الممرض")}
         <label>ملاحظات (اختياري)<input name="notes" maxlength="300"></label>
         <label>الموعد المفضل (اختياري، مقترح فقط ولا يتأكد إلا من فريق وصلة)<input type="datetime-local" name="preferred_at"></label>
         <label class="check-row"><input type="checkbox" name="terms" value="yes"><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a> و<a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
@@ -1407,6 +1417,18 @@ function staffDeliveryTools() {
   return promoPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">لا توجد طلبات متجر مؤكدة تنتظر مندوبًا.</p>'}</section>` + feePanel;
 }
 
+function clinicIntakeSection() {
+  if (state.profile?.role !== "doctor") return "";
+  const rows = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status));
+  if (!rows.length) return "";
+  const cache = state.intakeView || {};
+  return `<section class="page-panel intake-panel"><div class="section-heading"><div><span class="eyebrow">قبل الكشف</span><h2>شكاوى المرضى وصورهم</h2></div></div>
+    <p class="geo-hint">بتظهر لك بس للحجوزات الجاية، وبتتحذف بعد 30 يوم من انتهاء الحجز.</p>
+    ${rows.map((o) => { const v = cache[o.id]; return `<article class="intake-card"><strong>${escapeHTML(o.ref || "")}</strong> <span>${o.scheduled_at ? escapeHTML(formatAppointment(o.scheduled_at)) : ""}</span>
+      ${v === undefined ? `<button class="btn btn-outline btn-small" data-action="open-intake" data-order-id="${escapeHTML(o.id)}">عرض الشكوى</button>` : v === null ? '<p class="geo-hint">المريض ما كتبش شكوى.</p>' : `<p>${escapeHTML(v.complaint)}</p><div class="intake-imgs">${(v.urls || []).map((u) => `<a href="${escapeHTML(u)}" target="_blank" rel="noopener"><img src="${escapeHTML(u)}" alt="صورة من المريض" loading="lazy"></a>`).join("")}</div>`}
+    </article>`; }).join("")}</section>`;
+}
+
 function doctorScheduleSection() {
   if (state.profile?.role !== "doctor" || !state.providerRecord?.id || !Array.isArray(state.mySchedule)) return "";
   const byDay = Object.fromEntries(state.mySchedule.map((r) => [r.weekday, r]));
@@ -1552,7 +1574,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection();
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection();
 }
 
 function roadmapView() {
@@ -2459,6 +2481,14 @@ root.addEventListener("click", async (event) => {
     if (action === "menu") { state.menuOpen = !state.menuOpen; render(); return; }
     if (state.menuOpen) state.menuOpen = false;
     if (action === "auth") openAuth("login");
+    else if (action === "open-intake") {
+      const id = button.dataset.orderId;
+      try {
+        const v = await dataApi.getVisitIntake(id);
+        state.intakeView = { ...(state.intakeView || {}), [id]: v ? { complaint: v.complaint, urls: await Promise.all((v.image_paths || []).map((x) => dataApi.getIntakeImageUrl(x).catch(() => null))).then((a) => a.filter(Boolean)) } : null };
+      } catch (error) { showToast(error.message || "تعذر فتح الشكوى.", "error"); }
+      render();
+    }
     else if (action === "get-location") {
       const currentAddress = root.querySelector('input[name="address"]')?.value ?? state.pendingAddress;
       state.pendingAddress = currentAddress;
@@ -3117,11 +3147,20 @@ root.addEventListener("submit", async (event) => {
       if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
       await runWithBusyState(state, async () => {
         render();
+        const files = Array.from(form.querySelector('input[name="intake_images"]')?.files || []);
+        const complaint = String(values.complaint || "").trim();
+        if (files.length > 3) throw new Error("الحد الأقصى 3 صور.");
+        if ((complaint || files.length) && values.intake_consent !== "on") throw new Error("وافق على مشاركة الشكوى والصور مع الدكتور الأول.");
+        if (files.length && complaint.length < 3) throw new Error("اكتب الشكوى مع الصور.");
         await dataApi.acceptRequiredConsents();
-        await dataApi.bookClinicSlot(values.doctor, values.slot, values.notes);
+        const booked = await dataApi.bookClinicSlot(values.doctor, values.slot, "");
+        const orderId = (Array.isArray(booked) ? booked[0] : booked)?.out_order_id;
+        let intakeFailed = false;
+        if (orderId && complaint) { try { await dataApi.saveVisitIntake(orderId, complaint, files, true); } catch { intakeFailed = true; } }
+        if (intakeFailed) showToast("اتحجز الموعد، لكن تعذر حفظ الشكوى والصور. كلم الدكتور مباشرة.", "info");
         state.myOrders = await dataApi.getMyOrders(state.user.id);
         await loadClinicSlots();
-        showToast("تم حجز الموعد. بانتظار تأكيد الطبيب.", "success");
+        if (!intakeFailed) showToast("تم حجز الموعد. بانتظار تأكيد الطبيب.", "success");
       });
       render();
     }
@@ -3219,10 +3258,19 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "nursing-request") {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+      if (state.pendingLocation && !state.geoForm.consent) throw new Error("وافق على مشاركة موقعك مع الممرض أو احذف الموقع المحدد.");
       const data = new FormData(form);
       await runWithBusyState(state, async () => {
         render();
         const sent = await dataApi.requestNursingVisit({ itemId: data.get("item"), address: data.get("address"), notes: data.get("notes"), consent: data.get("consent") === "yes", terms: data.get("terms") === "yes", preferredAt: data.get("preferred_at") || null });
+        let nurseGeoFailed = false;
+        const nLoc = state.pendingLocation;
+        if (nLoc && sent?.out_order_id) {
+          if (!state.geoForm.consent) nurseGeoFailed = true;
+          else { try { await dataApi.saveOrderLocation(sent.out_order_id, { lat: nLoc.lat, lng: nLoc.lng, accuracy: nLoc.accuracy || null, landmark: state.geoForm.landmark, contactPhone: state.geoForm.phone, consent: true }); } catch { nurseGeoFailed = true; } }
+        }
+        state.pendingLocation = null; state.pendingAddress = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
+        if (nurseGeoFailed) showToast("اتبعت الطلب، لكن الموقع ما اتحفظش. اكتب العنوان للممرض لو سألك.", "info");
         state.myOrders = await dataApi.getMyOrders(state.user?.id);
         if (sent && sent.preferredTimeSaved === false) {
           state.nursingTimeRetry = { orderId: sent.out_order_id, ref: sent.out_ref };
