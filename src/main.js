@@ -10,7 +10,7 @@ import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
-import { PRODUCT_AISLES, STORE_SECTORS, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
+import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 
 const root = document.querySelector("#app");
@@ -49,6 +49,7 @@ const state = {
   staffImportMerchant: "",
   storeSearch: {},
   storeGroup: {},
+  merchantGroup: "",
   deliveryRoutes: {},
   clinicDraft: null,
   locatedOrderIds: [],
@@ -966,13 +967,35 @@ function productImportCard(disabled, scope = "self") {
   </div>`;
 }
 
+// Merchant list grouping: market products sit in the same groups customers see; other categories keep their own label.
+function productGroupKey(p) {
+  if ((p.category || "market") !== "market") return "cat:" + (p.category || "market");
+  const g = groupOfAisle(p.aisle);
+  return g ? g.sector + ":" + g.group : "market:grocery";
+}
+function productGroupLabel(key) {
+  if (key.startsWith("cat:")) return PRODUCT_CATEGORY_LABELS[key.slice(4)] || key.slice(4);
+  const [sec, code] = key.split(":");
+  const g = storeGroup(sec, code);
+  return g ? `${STORE_SECTORS[sec].title} › ${g.label}` : key;
+}
+function merchantGroupBar(list) {
+  const counts = new Map();
+  list.forEach((p) => counts.set(productGroupKey(p), (counts.get(productGroupKey(p)) || 0) + 1));
+  if (counts.size < 2) return "";
+  const now = state.merchantGroup || "";
+  const chip = (key, label, n) => `<button type="button" class="grp-chip ${now === key ? "is-active" : ""}" data-action="merchant-group" data-group="${escapeHTML(key)}">${escapeHTML(label)} (${n})</button>`;
+  return `<div class="grp-bar grp-bar-flat" role="group" aria-label="أقسام منتجاتي">${chip("", "الكل", list.length)}${[...counts.entries()].map(([k, n]) => chip(k, productGroupLabel(k), n)).join("")}</div>`;
+}
+
 function merchantProductsSection() {
   if (!Array.isArray(state.merchantProducts) || state.profile?.role !== "merchant") return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
-  const rows = pagedRows("merchantProducts", state.merchantProducts, (p) => `
+  const shownList = state.merchantGroup ? state.merchantProducts.filter((p) => productGroupKey(p) === state.merchantGroup) : state.merchantProducts;
+  const rows = pagedRows("merchantProducts", shownList, (p) => `
     <article class="order-card">
       <div class="order-card-top"><strong>${escapeHTML(p.name)}</strong><span class="status-pill">${!p.active ? "مخفي" : (Number(p.stock) <= 0 ? "نفد · مخفي عن العملاء" : "ظاهر للعملاء")}</span></div>
-      <div class="order-meta"><span>${escapeHTML(PRODUCT_CATEGORY_LABELS[p.category] || p.category)} · المخزون ${escapeHTML(isWeightProduct(p) ? formatWeight(p.stock) : p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}${isWeightProduct(p) ? " / كجم" : ""}</strong></div>
+      <div class="order-meta"><span>${escapeHTML(productGroupLabel(productGroupKey(p)))} · المخزون ${escapeHTML(isWeightProduct(p) ? formatWeight(p.stock) : p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}${isWeightProduct(p) ? " / كجم" : ""}</strong></div>
       <form data-form="product-edit" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>الاسم<input name="name" maxlength="120" value="${escapeHTML(p.name)}" required></label>
         <label>التصنيف<select name="category">${Object.entries(PRODUCT_CATEGORY_LABELS).map(([k, v]) => `<option value="${k}" ${k === p.category ? "selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -1004,6 +1027,7 @@ function merchantProductsSection() {
         <label>المخزون<input type="number" name="stock" min="0" max="10000" value="1" required></label>
         <button class="btn btn-primary" type="submit" ${disabled}>أضف المنتج</button>
       </form>
+      ${merchantGroupBar(state.merchantProducts)}
       ${rows ? `<div class="orders-list">${rows}</div>` : '<p class="tracking-empty">لا توجد منتجات بعد.</p>'}
     </section>`;
 }
@@ -3072,6 +3096,10 @@ root.addEventListener("click", async (event) => {
       const input = root.querySelector(`[data-store-aisle="${category}"]`);
       if (input) input.value = button.dataset.aisle || "";
       await runStoreSearch(category, true);
+    } else if (action === "merchant-group") {
+      state.merchantGroup = button.dataset.group || "";
+      state.listLimits = { ...(state.listLimits || {}), merchantProducts: ORDERS_PAGE_SIZE };
+      render();
     } else if (action === "store-group") {
       const key = button.dataset.category;
       const code = button.dataset.group || "";
