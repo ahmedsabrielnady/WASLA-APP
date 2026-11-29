@@ -4035,4 +4035,36 @@ async function init() {
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
-    } catch (erro
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  } else if (state.view === "operations") {
+    state.view = "home";
+  } else if (state.view === "crm" && ["staff", "admin"].includes(state.profile?.role)) {
+    await refreshCrm();
+  } else if (state.view === "crm") {
+    state.view = "home";
+  } else if (state.view === "provider" && ["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) {
+    const result = await dataApi.getProviderWorkspace().catch((error) => {
+      state.providerError = error.message || "تعذر تحميل مساحة مقدم الخدمة.";
+      return { provider: null, orders: [] };
+    });
+    state.providerRecord = result.provider || null;
+    state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
+    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    await loadClinicDraft();
+  } else if (state.view === "provider") {
+    state.view = "home";
+  }
+
+  render();
+  prefetchCustomerData();
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      // Offline install is optional; the online app remains usable.
+    });
+  }
+}
+
+init();
