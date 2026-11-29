@@ -916,7 +916,7 @@ async function runImportPreview(raw, round, fileName, scope = "self") {
 function staffProductImportSection() {
   if (!["admin", "staff"].includes(state.profile?.role)) return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
-  return `<section class="page-panel" id="staff-products">${productImportCard(disabled, "staff")}</section>`;
+  return `<section class="page-panel" id="staff-products"><div class="section-heading"><div><span class="eyebrow">رفع بالجملة</span><h2>استيراد منتجات</h2></div></div>${productImportCard(disabled, "staff")}</section>`;
 }
 
 function productImportCard(disabled, scope = "self") {
