@@ -8,6 +8,7 @@ import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
+import { aisleArt, foodArt } from "./art.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
@@ -1320,7 +1321,7 @@ function productCard(p, category) {
   const wk = isWeightProduct(p);
   const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
   return `<article class="product-card pcv2" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
-    <div class="pc-tile product-art">${icon(ICON_SVG.market)}${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}<div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div></div>
+    <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}<div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div></div>
     <h3>${escapeHTML(cleanName)}</h3>
     <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
     <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
