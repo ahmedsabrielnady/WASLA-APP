@@ -13,8 +13,43 @@ const HEADER_MAP = {
   "المخزون": "stock", "الكمية": "stock", stock: "stock",
   "الوحدة": "unit", unit: "unit",
   "الباركود": "barcode", barcode: "barcode", sku: "barcode",
-  "رابط الصورة": "image_url", image_url: "image_url", image: "image_url"
+  "رابط الصورة": "image_url", image_url: "image_url", image: "image_url",
+  "طريقة البيع": "sold_by", sold_by: "sold_by",
+  "خطوة الوزن": "weight_step_g", "خطوة الوزن بالجرام": "weight_step_g", weight_step_g: "weight_step_g",
+  "الخيارات": "options", options: "options"
 };
+
+// Sale method: "وزن" (price per kg, stock in grams) or "وحدة". Anything else is passed through so the database reports it.
+export function normalizeSoldBy(v) {
+  const t = String(v ?? "").trim().toLowerCase();
+  if (["", "وحدة", "قطعة", "unit"].includes(t)) return "unit";
+  if (["وزن", "بالوزن", "كيلو", "كجم", "weight"].includes(t)) return "weight";
+  return t;
+}
+
+// Options text: groups split by ";" or "؛", "الاسم: خيار|خيار +زيادة". A group ending with "؟" is optional.
+// Example: "الحجم: S|M|L ; اللون: أحمر|أزرق +5". Returns an array, or null when the text cannot be read.
+export function parseOptions(text) {
+  const t = arabicDigitsToLatin(text).trim();
+  if (!t) return [];
+  const out = [];
+  for (const part of t.split(/[;؛]/).map((x) => x.trim()).filter(Boolean)) {
+    const i = part.indexOf(":");
+    if (i < 1) return null;
+    let label = part.slice(0, i).trim(); let required = true;
+    if (/[؟?]$/.test(label)) { required = false; label = label.replace(/[؟?]+$/, "").trim(); }
+    const choices = [];
+    for (const c of part.slice(i + 1).split("|").map((x) => x.trim()).filter(Boolean)) {
+      const m = c.match(/^(.*?)\s*\+\s*([0-9]{1,6})$/);
+      const ch = m ? { label: m[1].trim(), delta_egp: Number(m[2]) } : { label: c };
+      if (!ch.label) return null;
+      choices.push(ch);
+    }
+    if (!label || !choices.length) return null;
+    out.push({ label, required, choices });
+  }
+  return out;
+}
 
 export const IMPORT_CHUNK = 1000;
 export const IMPORT_MAX_ROWS = 10000;
@@ -51,18 +86,20 @@ export function rowsFromCsv(text) {
   if (table.length - 1 > IMPORT_MAX_ROWS) return { rows: [], error: `الحد الأقصى ${IMPORT_MAX_ROWS} صف في الملف.` };
   const rows = table.slice(1).map((cells) => {
     const o = {};
-    keys.forEach((k, i) => { if (k) o[k] = ["price", "stock"].includes(k) ? arabicDigitsToLatin(cells[i] ?? "").replace(/[,\s]/g, "") : String(cells[i] ?? "").trim(); });
+    keys.forEach((k, i) => { if (k) o[k] = ["price", "stock", "weight_step_g"].includes(k) ? arabicDigitsToLatin(cells[i] ?? "").replace(/[,\s]/g, "") : String(cells[i] ?? "").trim(); });
+    if ("sold_by" in o) o.sold_by = normalizeSoldBy(o.sold_by);
+    if ("options" in o) { const parsed = parseOptions(o.options); o.options = parsed === null ? "INVALID" : parsed; }
     return o;
   });
   return { rows, error: "" };
 }
 
 export function templateCsv() {
-  const head = ["الاسم", "القسم", "السعر", "المخزون", "الوحدة", "الباركود", "رابط الصورة"];
+  const head = ["الاسم", "القسم", "السعر", "المخزون", "الوحدة", "الباركود", "رابط الصورة", "طريقة البيع", "خطوة الوزن بالجرام", "الخيارات"];
   const sample = [
-    ["لبن كامل الدسم 1 لتر", "ألبان وأجبان", "38", "40", "عبوة", "6221000000011", ""],
-    ["أرز مصري 1 كيلو", "أرز ومكرونة", "32", "100", "كيس", "6221000000028", ""],
-    ["منظف أرضيات 1 لتر", "منظفات", "45", "25", "زجاجة", "", ""]
+    ["لبن كامل الدسم 1 لتر", "ألبان وأجبان", "38", "40", "عبوة", "6221000000011", "", "وحدة", "", ""],
+    ["أرز مصري سايب", "أرز ومكرونة", "32", "20000", "", "", "", "وزن", "250", ""],
+    ["تيشيرت قطن", "ملابس", "250", "30", "قطعة", "", "", "وحدة", "", "المقاس: S|M|L|XL ; اللون: أبيض|أسود"]
   ];
   return "\uFEFF" + [head, ...sample].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n") + "\r\n";
 }
