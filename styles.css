@@ -1941,3 +1941,7 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .cart-line:has(.cl-sub) .cl-price { text-align: end; }
 
 label[hidden]{display:none !important}
+
+@keyframes stepper-pop { from { transform: scale(.55); opacity: .5; } 60% { transform: scale(1.06); opacity: 1; } to { transform: scale(1); } }
+.pcv2 .stepper.pop { transform-origin: 18px 50%; animation: stepper-pop .24s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .pcv2 .stepper.pop { animation: none; } }
