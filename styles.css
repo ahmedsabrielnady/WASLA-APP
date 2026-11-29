@@ -1874,3 +1874,15 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .page-panel .notifications-box:not(#my-notifications):not(#push-optin) { background: #fff; border: 1px solid var(--ds-line); border-radius: 16px; padding: 16px; margin: 0 0 16px; display: grid; gap: 12px; }
 .page-panel input[type="file"] { width: 100%; font-size: 13.5px; }
 .page-panel input[type="file"]::file-selector-button { min-height: 40px; padding: 0 14px; margin-inline-end: 10px; border: 1px solid var(--ds-line); border-radius: 12px; background: #f4f6f4; font: inherit; font-weight: 600; color: var(--ds-ink); }
+.ly-card { background: #fff; border: 1px solid var(--ds-line); border-radius: 16px; padding: 16px; display: grid; gap: 12px; margin: 16px 0; }
+.ly-top { display: flex; align-items: center; justify-content: space-between; }
+.ly-top strong { font-size: 17px; font-weight: 800; }
+.ly-tier { font-size: 12px; font-weight: 800; padding: 4px 12px; border-radius: 999px; background: #eef2ee; color: #33403a; }
+.ly-silver { background: #e8edf2; color: #3b4a5a; }
+.ly-gold { background: #fbefd0; color: #8a5a00; }
+.ly-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.ly-nums div { background: #f4f6f4; border-radius: 14px; padding: 10px 4px; display: grid; gap: 2px; }
+.ly-nums b { font-size: 15.5px; font-weight: 800; }
+.ly-nums small, .ly-next { font-size: 12px; color: #5d6f64; }
+.ly-note { margin: 0; font-size: 12px; color: #6b766f; line-height: 1.7; }
+.recv-ok { color: #0e7a4a; font-weight: 600; font-size: 13.5px; margin: 8px 0 0; }
