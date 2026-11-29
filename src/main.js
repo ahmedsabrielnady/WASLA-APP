@@ -181,7 +181,7 @@ function header() {
     <header class="hdr">
       <a class="hdr-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">${BRAND_SVG}</a>
       <div class="hdr-end">
-        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unreadNotifCount() ? ` (${unreadNotifCount()} جديد)` : ""}">${BELL_SVG}${unreadNotifCount() ? `<b class="hdr-badge is-bell">${unreadNotifCount() > 9 ? "9+" : unreadNotifCount()}</b>` : ""}</button>` : ""}
+        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unreadNotifCount() ? ` (${unreadNotifCount()} جديد)` : ""}">${BELL_SVG}${unreadNotifCount() ? `<b class="hdr-badge is-bell" dir="ltr">${unreadNotifCount() > 9 ? "9+" : unreadNotifCount()}</b>` : ""}</button>` : ""}
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
@@ -2746,7 +2746,7 @@ root.addEventListener("click", async (event) => {
 
   const action = button.dataset.action;
   // The brand link points at "./"; without this a tap reloads the whole page (drops the cart and the open section).
-  if (action === "home" && button.tagName === "A") event.preventDefault();
+  if ((action === "home" || action === "open-cart") && button.tagName === "A") event.preventDefault();
   if (action === "backdrop" && event.target !== button) return;
 
   try {
