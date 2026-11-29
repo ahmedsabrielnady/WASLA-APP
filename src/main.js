@@ -10,7 +10,7 @@ import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
-import { PRODUCT_AISLES, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
+import { PRODUCT_AISLES, STORE_SECTORS, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 
 const root = document.querySelector("#app");
@@ -48,6 +48,7 @@ const state = {
   staffImport: null,
   staffImportMerchant: "",
   storeSearch: {},
+  storeGroup: {},
   deliveryRoutes: {},
   clinicDraft: null,
   locatedOrderIds: [],
@@ -205,7 +206,7 @@ function sectorHasLiveData(code) {
   if (code === "clinic") return has(state.doctors);
   if (code === "nursing") return has(state.nursingItems);
   if (code === "food") return cat("food");
-  if (code === "market") return cat("market");
+  if (code === "market" || code === "shop") return cat("market");
   if (code === "education") return has(state.sessions);
   if (code === "delivery") return cat("market") === null ? null : (cat("market") || cat("food"));
   return null;
@@ -215,7 +216,8 @@ const SECTOR_BLURB = Object.freeze({
   clinic: "حجز كشف ومتابعة",
   nursing: "رعاية في البيت",
   food: "أكل من مطاعم شبين",
-  market: "احتياجات البيت",
+  market: "بقالة وفاكهة وخضار",
+  shop: "أدوات منزلية وملابس",
   maintenance: "فنيين لبيتك",
   education: "مدرسين ودورات",
   car: "غسيل وبطارية وصيانة",
@@ -312,7 +314,7 @@ function sectorCardsB() {
 }
 
 function homeViewB() {
-  const quick = [["food", "أكل"], ["market", "ماركت"], ["clinic", "حجز دكتور"], ["nursing", "تمريض"], ["maintenance", "صيانة"], ["car", "سيارتك"]];
+  const quick = [["food", "أكل"], ["market", "سوبر ماركت"], ["shop", "تسوق"], ["clinic", "حجز دكتور"], ["nursing", "تمريض"], ["maintenance", "صيانة"], ["car", "سيارتك"]];
   return `
     <section class="hb-hero">
       <svg class="hb-skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 90V62h24V44h26v18h18V30h28v32h20V50h24v12h22V36h30v26h20V52h26v10h22V40h28v22h22V56h30v34z" fill="#fff" fill-opacity=".10"/><path d="M0 90V74h40V60h30v14h26V66h34v8h30V58h28v16h32V64h36v10h38V62h26v28z" fill="#fff" fill-opacity=".14"/></svg>
@@ -378,7 +380,8 @@ function sectorPanels(code) {
     case "clinic": return clinicSection() + labPriceSection() + labRequestsSection() + healthTimelineSection() + prescriptionSection() + medicalNotesSection() + storePanel("supplies", "الصحة", "مستلزمات طبية", "كمامات وشاش وأجهزة قياس منزلية.");
     case "nursing": return nursingSection();
     case "food": return storePanel("food", "المطاعم", "اطلب وجبة", "وجبات من مطاعم شبين القناطر.");
-    case "market": return storePanel("market", "الماركت", "اطلب من الماركت", "منتجات البقالة واحتياجات البيت.");
+    case "market": return storePanel("market", "الماركت", "سوبر ماركت", "بقالة وفاكهة وخضار.", true, "market");
+    case "shop": return storePanel("market", "تسوق", "تسوق", "أدوات منزلية وملابس ومنوعات.", true, "shop");
     case "education": return educationSection() + courseCatalogueSection();
     case "delivery": return deliverySection();
     default: return "";
@@ -983,7 +986,7 @@ function merchantProductsSection() {
       <form data-form="product-sale" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>طريقة البيع<select name="soldBy"><option value="unit" ${isWeightProduct(p) ? "" : "selected"}>بالقطعة</option><option value="weight" ${isWeightProduct(p) ? "selected" : ""}>بالوزن (السعر للكيلو)</option></select></label>
         <label class="step-field" ${isWeightProduct(p) ? "" : "hidden"}>خطوة الوزن<select name="stepG">${WEIGHT_STEPS.map((g) => `<option value="${g}" ${Number(p.weight_step_g || 250) === g ? "selected" : ""}>${escapeHTML(formatWeight(g))}</option>`).join("")}</select></label>
-        ${p.category === "market" ? `<label>القسم (الرف)<select name="aisle"><option value="">بدون قسم</option>${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<option value="${a[0]}" ${p.aisle === a[0] ? "selected" : ""}>${escapeHTML(a[1])}</option>`).join("")}</select></label>` : ""}
+        ${p.category === "market" ? `<label>القسم (الرف)<select name="aisle"><option value="">بدون قسم</option>${Object.values(STORE_SECTORS).map((sec) => `<optgroup label="${escapeHTML(sec.title)}">${sec.groups.flatMap((g) => g.aisles.filter((a) => a !== "none").map((a) => `<option value="${a}" ${p.aisle === a ? "selected" : ""}>${escapeHTML(g.label === aisleLabel(a) ? g.label : g.label + " › " + aisleLabel(a))}</option>`)).join("")}</optgroup>`).join("")}</select></label>` : ""}
         <label>خيارات للعميل (سطر لكل مجموعة)<textarea name="options" rows="3" maxlength="600" placeholder="التحميص*: فاتح، وسط، غامق&#10;النوع: سادة، محوج +5">${escapeHTML(optionsToText(p.options))}</textarea></label>
         <p class="muted">النجمة بعد الاسم تعني اختيار إجباري. "+ رقم" بعد الخيار يزود السعر بالجنيه.</p>
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ طريقة البيع</button></div>
@@ -1227,20 +1230,21 @@ function mergeProducts(rows) {
   if (add.length) state.products = [...state.products, ...add];
 }
 
-async function runStoreSearch(category, reset) {
-  const prev = state.storeSearch[category] || {};
-  const q = reset ? String(root.querySelector(`[data-store-q="${category}"]`)?.value || "") : prev.q || "";
-  const aisle = reset ? String(root.querySelector(`[data-store-aisle="${category}"]`)?.value || "") : prev.aisle || "";
+async function runStoreSearch(key, reset, over = {}) {
+  const category = key === "shop" ? "market" : key;
+  const prev = state.storeSearch[key] || {};
+  const q = over.q != null ? over.q : reset ? String(root.querySelector(`[data-store-q="${key}"]`)?.value || "") : prev.q || "";
+  const aisle = over.aisle != null ? over.aisle : reset ? String(root.querySelector(`[data-store-aisle="${key}"]`)?.value || "") : prev.aisle || "";
   const offset = reset ? 0 : prev.offset || 0;
-  state.storeSearch[category] = { ...prev, q, aisle, loading: true, ids: reset ? prev.ids : prev.ids || [] };
+  state.storeSearch[key] = { ...prev, q, aisle, loading: true, ids: reset ? prev.ids : prev.ids || [] };
   render();
   try {
     const { rows, more } = await dataApi.searchProducts({ category, q, aisle, offset, limit: 24 });
     mergeProducts(rows);
     const ids = (reset ? [] : prev.ids || []).concat(rows.map((p) => Number(p.id)));
-    state.storeSearch[category] = { q, aisle, ids, offset: offset + rows.length, more, loading: false };
+    state.storeSearch[key] = { q, aisle, ids, offset: offset + rows.length, more, loading: false };
   } catch (error) {
-    state.storeSearch[category] = { ...prev, q, aisle, loading: false, error: "تعذر البحث. جرّب تاني." };
+    state.storeSearch[key] = { ...prev, q, aisle, loading: false, error: "تعذر البحث. جرّب تاني." };
   }
   render();
 }
@@ -1318,9 +1322,9 @@ function cartPanel(category) {
     </form></div>`;
 }
 
-function storeHero(category, title, intro) {
-  const kick = category === "food" ? "المطاعم" : category === "supplies" ? "مستلزمات طبية" : "الماركت";
-  const head = category === "market" ? "احتياجات بيتك،<br>توصل لبابك." : escapeHTML(title);
+function storeHero(category, title, intro, sectorKey = category) {
+  const kick = category === "food" ? "المطاعم" : category === "supplies" ? "مستلزمات طبية" : sectorKey === "shop" ? "تسوق" : "سوبر ماركت";
+  const head = sectorKey === "shop" ? "تسوق براحتك،<br>توصل لبابك." : category === "market" ? "احتياجات بيتك،<br>توصل لبابك." : escapeHTML(title);
   return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${kick}</span><h2>${head}</h2><p>${escapeHTML(intro)}</p></div>`;
 }
 
@@ -1356,33 +1360,45 @@ function cartBar(category) {
   return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>التوصيل مجاني</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
 }
 
-function storePanel(category, eyebrow, title, intro, showCart = true) {
+function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
   const all = (state.products || []).filter((p) => (p.category || "market") === category);
-  const ss = state.storeSearch?.[category];
+  const ss = state.storeSearch?.[sectorKey];
   if (!all.length && !ss) return "";
-  const items = ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : all.slice(0, 24);
-  const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
+  const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
+  const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
+  const searching = Boolean(ss?.q);
+  const showTiles = Boolean(def) && !group && !searching;
+  const items = ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : def ? [] : all.slice(0, 24);
   const aisleNow = ss?.aisle || "";
+  const groupAisles = group ? group.aisles.join(",") : def ? sectorAisles(sectorKey).join(",") : "";
+  const placeholder = category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : group ? `دوّر في ${group.label}...` : sectorKey === "shop" ? "دوّر على منتج... مقلاة، تيشيرت" : "دوّر على منتج... زيت، رز، جبنة";
+  const groupChips = def && (group || searching) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
+  const aisleChips = group && group.aisles.filter((a) => a !== "none").length > 1 ? `<div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(group.aisles.filter((a) => a !== "none").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div>` : "";
   const searchBox = `<div class="store-search store-search-v2">
-        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${category}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : "دوّر على منتج... زيت، رز، جبنة"}"></label>
-        <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${category}" ${ss?.loading ? "disabled" : ""}>بحث</button>
-        ${category === "market" ? `<input type="hidden" data-store-aisle="${category}" value="${escapeHTML(aisleNow)}">
-        <div class="aisle-grid">${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a[0] ? "is-active" : ""}" data-action="store-aisle" data-category="${category}" data-aisle="${a[0]}"><span>${escapeHTML(a[1])}</span></button>`).join("")}</div>` : ""}
+        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${sectorKey}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${placeholder}"></label>
+        <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${sectorKey}" ${ss?.loading ? "disabled" : ""}>بحث</button>
+        ${def ? `<input type="hidden" data-store-aisle="${sectorKey}" value="${escapeHTML(aisleNow || groupAisles)}">` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
-        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>مفيش نتائج</strong><p>جرّب كلمة تانية أو قسم تاني.</p></div>` : ""}
+        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? "لسه مفيش منتجات هنا" : "مفيش نتائج"}</strong><p>${group && !searching ? "التجار بيضيفوا منتجاتهم تدريجيًا. جرّب قسم تاني." : "جرّب كلمة تانية أو قسم تاني."}</p></div>` : ""}
       </div>`;
-  const moreBtn = ss?.more && !ss.loading ? `<button class="btn btn-outline btn-small" type="button" data-action="store-more" data-category="${category}">عرض المزيد</button>` : "";
+  const tiles = showTiles ? `<div class="grp-grid">${def.groups.map((g) => `<button type="button" class="grp-tile" data-aisle-ico="${escapeHTML(g.aisles[0] === "none" ? "other" : g.aisles[0])}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}"><span class="grp-art product-art">${aisleArt(g.aisles[0] === "none" ? "other" : g.aisles[0])}</span><strong>${escapeHTML(g.label)}</strong>${g.sub ? `<small>${escapeHTML(g.sub)}</small>` : ""}</button>`).join("")}</div>` : "";
+  const head2 = group ? `<div class="grp-head"><button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">› ${escapeHTML(def.back)}</button><h3>${escapeHTML(group.label)}</h3></div>` : "";
+  const moreBtn = ss?.more && !ss.loading ? `<button class="btn btn-outline btn-small" type="button" data-action="store-more" data-category="${sectorKey}">عرض المزيد</button>` : "";
+  const showList = !showTiles;
   {
-    const noun = category === "food" ? "الوجبة" : category === "supplies" ? "المستلزم" : "المنتج";
     return `
-    <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : category}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
-      ${storeHero(category, title, intro)}
+    <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
+      ${storeHero(category, title, intro, sectorKey)}
       <p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>
+      ${head2}
       ${searchBox}
-      <div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${aisleNow ? `<button type="button" class="link-btn" data-action="store-aisle" data-category="${category}" data-aisle="">كل الأقسام</button>` : ""}</div>
+      ${groupChips}
+      ${aisleChips}
+      ${tiles}
+      ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
       <div class="product-grid">${items.map((p) => productCard(p, category)).join("")}</div>
-      ${moreBtn}
+      ${moreBtn}` : ""}
       ${cartBar(category)}
     </section>`;
   }
@@ -3056,6 +3072,14 @@ root.addEventListener("click", async (event) => {
       const input = root.querySelector(`[data-store-aisle="${category}"]`);
       if (input) input.value = button.dataset.aisle || "";
       await runStoreSearch(category, true);
+    } else if (action === "store-group") {
+      const key = button.dataset.category;
+      const code = button.dataset.group || "";
+      state.storeGroup = { ...(state.storeGroup || {}), [key]: code };
+      const g = storeGroup(key, code);
+      if (g) await runStoreSearch(key, true, { q: "", aisle: g.aisles.join(",") });
+      else { state.storeSearch[key] = undefined; render(); }
+      window.scrollTo({ top: 0 });
     } else if (action === "cart-step") {
       try {
         if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
@@ -3472,6 +3496,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "sector" || action === "offer") {
       const code = button.dataset.sector;
       state.activeOffer = action === "offer" ? (state.offers.find((o) => String(o.id) === button.dataset.offerId) || null) : null;
+      if (code === "market" || code === "shop") { state.storeGroup = { ...(state.storeGroup || {}), [code]: "" }; state.storeSearch[code] = undefined; }
       const customer = state.profile?.role === "customer";
       let plan = sectorEntryPlan({ code, signedIn: Boolean(state.user?.id), isCustomer: customer, present: new Set() });
       if (plan.kind === "services") {
