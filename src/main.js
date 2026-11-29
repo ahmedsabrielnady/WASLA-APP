@@ -961,7 +961,8 @@ function merchantProductsSection() {
       </form>
       <form data-form="product-sale" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>طريقة البيع<select name="soldBy"><option value="unit" ${isWeightProduct(p) ? "" : "selected"}>بالقطعة</option><option value="weight" ${isWeightProduct(p) ? "selected" : ""}>بالوزن (السعر للكيلو)</option></select></label>
-        <label>خطوة الوزن<select name="stepG">${WEIGHT_STEPS.map((g) => `<option value="${g}" ${Number(p.weight_step_g || 250) === g ? "selected" : ""}>${escapeHTML(formatWeight(g))}</option>`).join("")}</select></label>
+        <label class="step-field" ${isWeightProduct(p) ? "" : "hidden"}>خطوة الوزن<select name="stepG">${WEIGHT_STEPS.map((g) => `<option value="${g}" ${Number(p.weight_step_g || 250) === g ? "selected" : ""}>${escapeHTML(formatWeight(g))}</option>`).join("")}</select></label>
+        ${p.category === "market" ? `<label>القسم (الرف)<select name="aisle"><option value="">بدون قسم</option>${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<option value="${a[0]}" ${p.aisle === a[0] ? "selected" : ""}>${escapeHTML(a[1])}</option>`).join("")}</select></label>` : ""}
         <label>خيارات للعميل (سطر لكل مجموعة)<textarea name="options" rows="3" maxlength="600" placeholder="التحميص*: فاتح، وسط، غامق&#10;النوع: سادة، محوج +5">${escapeHTML(optionsToText(p.options))}</textarea></label>
         <p class="muted">النجمة بعد الاسم تعني اختيار إجباري. "+ رقم" بعد الخيار يزود السعر بالجنيه.</p>
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ طريقة البيع</button></div>
@@ -3561,6 +3562,7 @@ root.addEventListener("submit", async (event) => {
       await runWithBusyState(state, async () => {
         render();
         await dataApi.setProductSaleOptions(form.dataset.productId, { soldBy: data.get("soldBy"), stepG: data.get("stepG"), options: parsed.options });
+        if (data.has("aisle")) await dataApi.setProductAisle(form.dataset.productId, data.get("aisle"));
         await loadHealthWork();
         showToast("تم حفظ طريقة البيع.", "success");
       });
@@ -4085,6 +4087,7 @@ root.addEventListener("submit", async (event) => {
 });
 
 root.addEventListener("change", async (event) => {
+  if (event.target?.name === "soldBy") { const lab = event.target.closest("form")?.querySelector(".step-field"); if (lab) lab.hidden = event.target.value !== "weight"; }
   if (event.target.matches?.("[data-edu-subject]")) { state.edu = { ...state.edu, subject: event.target.value }; render(); return; }
   if (event.target.matches?.("[data-ops-status], [data-ops-sector]")) {
     const k = event.target.matches("[data-ops-status]") ? "status" : "sector";
