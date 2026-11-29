@@ -858,7 +858,7 @@ function demoAvatar(name) {
   const hairs = ["#2b2118", "#4a3322", "#1f2a37", "#6b4a2f"];
   const bg = bgs[h % bgs.length], skin = skins[(h >>> 3) % skins.length], hair = hairs[(h >>> 5) % hairs.length];
   const top = ["#0e7a4a", "#3b4ba8", "#a8541f", "#7a2f62"][(h >>> 7) % 4];
-  return `<svg viewBox="0 0 40 40" width="100%" height="100%" role="img" aria-label="صورة توضيحية"><rect width="40" height="40" fill="${bg}"/><path d="M6 40c1-9 7-13 14-13s13 4 14 13z" fill="${top}"/><circle cx="20" cy="16" r="7.5" fill="${skin}"/><path d="M12.5 15c0-6 4-9 8-9s7.5 3 7.5 9c-2-3-5-4.500-8-4.500S14.500 12 12.500 15z" fill="${hair}"/></svg>`;
+  return `<svg viewBox="0 0 40 40" width="100%" height="100%" role="img" aria-label="صورة توضيحية"><rect width="40" height="40" fill="${bg}"/><path d="M6 40c1-9 7-13 14-13s13 4 14 13z" fill="${top}"/><circle cx="20" cy="16" r="7.5" fill="${skin}"/><path d="M12.5 15c0-6 4-9 8-9s7.5 3 7.5 9c-2-3-5-4.5-8-4.5S14.5 12 12.5 15z" fill="${hair}"/></svg>`;
 }
 
 function teacherCatalogueSection() {
@@ -1928,12 +1928,57 @@ function modalView() {
   return "";
 }
 
+const NAV_ICON = {
+  home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>',
+  sections: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>',
+  orders: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg>',
+  support: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>',
+  account: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.8-3.8 3.7-5.8 7.5-5.8s6.7 2 7.5 5.8"/></svg>'
+};
+
+function showBottomNav() {
+  if (state.user?.id && state.profile?.role !== "customer") return false;
+  if (!state.user?.id && !state.profile && state.authLoading) return false;
+  return !["operations", "crm", "provider", "roadmap"].includes(state.view);
+}
+
+function bottomNav() {
+  if (!showBottomNav()) return "";
+  const cartCount = Object.values(state.carts || {}).reduce((n, lines) => n + (Array.isArray(lines) ? lines.length : 0), 0);
+  const active = state.view === "orders" ? "orders" : state.view === "support" ? "support" : state.view === "sector" ? "sections" : state.menuOpen ? "account" : "home";
+  const tab = (key, label, action, extra = "") => `<button type="button" class="bnav-tab ${active === key ? "is-active" : ""}" data-action="${action}" ${active === key ? 'aria-current="page"' : ""}><span class="bnav-ico">${NAV_ICON[key]}${extra}</span><span class="bnav-label">${label}</span></button>`;
+  return `<nav class="bnav" aria-label="التنقل الرئيسي">${tab("home", "الرئيسية", "home")}${tab("sections", "الأقسام", "nav-sections")}${tab("orders", "طلباتي", "orders", cartCount ? `<b class="bnav-badge">${cartCount > 9 ? "9+" : cartCount}</b>` : "")}${tab("support", "خدمة العملاء", "nav-support")}${tab("account", "حسابي", "nav-account")}</nav>`;
+}
+
+function supportView() {
+  const faq = [
+    ["إزاي أطلب؟", "اختار القسم، ضيف اللي محتاجه للسلة، واكتب عنوانك وأكد الطلب. الدفع عند الاستلام ومفيش تحصيل داخل وصلة."],
+    ["التوصيل بكام؟", "التوصيل مجاني للعميل. السعر النهائي بيحسبه النظام قبل التأكيد."],
+    ["أقدر ألغي الطلب؟", "تقدر تلغي قبل ما المتجر يقبله. التفاصيل في صفحة الإلغاء والاسترداد."],
+    ["مين المسؤول عن الطلب؟", "كل متجر بيستلم طلب منفصل، ووصلة هي اللي بتتابع التوصيل."]
+  ];
+  return `
+    <section class="support-page">
+      <div class="support-head"><span class="eyebrow">خدمة العملاء</span><h1>محتاج مساعدة؟</h1><p>هنا هتلاقي إجابات الأسئلة الشائعة وطريقة التواصل معانا.</p></div>
+      <div class="support-soon" role="note"><span class="support-soon-tag">قريبًا</span><strong>قنوات الدعم المباشر لسه بتتجهز</strong><p>مفيش رقم أو واتساب رسمي معلن دلوقتي. لما يتحدد هيظهر هنا.</p></div>
+      <form class="support-form" data-form="support-draft" novalidate>
+        <label>اكتب مشكلتك أو سؤالك<textarea name="msg" rows="4" maxlength="500" placeholder="مثال: عايز أسأل عن طلب..." disabled></textarea></label>
+        <button class="btn btn-primary" type="button" disabled>الإرسال قريبًا</button>
+        <small class="muted">نموذج تجريبي: لا يتم إرسال أي رسالة حاليًا.</small>
+      </form>
+      <h2 class="support-h">أسئلة شائعة</h2>
+      <div class="support-faq">${faq.map((f) => `<details><summary>${escapeHTML(f[0])}</summary><p>${escapeHTML(f[1])}</p></details>`).join("")}</div>
+      <div class="support-links"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></div>
+    </section>`;
+}
+
 function render() {
   const view = state.view === "orders" ? ordersView()
     : state.view === "operations" ? operationsView()
     : state.view === "crm" ? crmView()
     : state.view === "provider" ? providerView()
     : state.view === "sector" ? sectorView()
+    : state.view === "support" ? supportView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : homeView();
 
@@ -1946,9 +1991,12 @@ function render() {
       <nav class="footer-policy-links" aria-label="السياسات"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
       <small>وصلة · شبين القناطر</small>
     </footer>
+    ${bottomNav()}
     ${modalView()}
     ${productSheetView()}
   `;
+  document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
+  document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
   mountGeoWidgets();
@@ -3347,6 +3395,17 @@ root.addEventListener("click", async (event) => {
       state.view = "home";
       render();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (action === "nav-sections") {
+      state.view = "home";
+      render();
+      document.getElementById("sectors")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (action === "nav-support") {
+      state.view = "support";
+      state.menuOpen = false;
+      render();
+      window.scrollTo({ top: 0 });
+    } else if (action === "nav-account") {
+      if (state.user?.id) { state.menuOpen = true; render(); } else openAuth("login");
     } else if (action === "request-service") {
       const item = state.services.find((service) => Number(service.id) === Number(button.dataset.itemId));
       if (item && canRequestService(item)) openOrder(item);
@@ -4090,6 +4149,8 @@ root.addEventListener("submit", async (event) => {
   }
 });
 
+document.addEventListener("focusin", (e) => { if (e.target?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.add("kb-open"); });
+document.addEventListener("focusout", () => { setTimeout(() => { if (!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.remove("kb-open"); }, 120); });
 // The floating cart bar hides while the cart itself is on screen, so it never covers the order button.
 let cartBarTick = 0;
 const syncCartBar = () => {
