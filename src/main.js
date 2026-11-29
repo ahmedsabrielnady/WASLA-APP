@@ -8,7 +8,7 @@ import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
-import { aisleArt, foodArt } from "./art.js";
+import { aisleArt, foodArt, searchArt } from "./art.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
@@ -1353,7 +1353,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true) {
         <div class="aisle-grid">${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a[0] ? "is-active" : ""}" data-action="store-aisle" data-category="${category}" data-aisle="${a[0]}"><span>${escapeHTML(a[1])}</span></button>`).join("")}</div>` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
-        ${ss?.ids && !items.length && !ss.loading ? '<p class="tracking-empty">مفيش نتائج. جرّب كلمة تانية أو قسم تاني.</p>' : ""}
+        ${ss?.ids && !items.length && !ss.loading ? '<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>مفيش نتائج</strong><p>جرّب كلمة تانية أو قسم تاني.</p></div>' : ""}
       </div>`;
   const moreBtn = ss?.more && !ss.loading ? `<button class="btn btn-outline btn-small" type="button" data-action="store-more" data-category="${category}">عرض المزيد</button>` : "";
   {
