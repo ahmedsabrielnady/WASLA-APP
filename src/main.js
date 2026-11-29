@@ -725,11 +725,13 @@ function notificationsSection() {
   const list = (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind]).filter((n) => { const k = `${n.kind}:${n.ref_id || ""}`; if (seenKeys.has(k)) return false; seenKeys.add(k); return true; });
   if (!list.length) return "";
   const unread = list.filter((n) => !n.read_at).length;
+  const nLimit = (state.listLimits && state.listLimits.notif) || 3;
   return `
     <div class="notifications-box" id="my-notifications">
       <div class="section-heading"><div><span class="eyebrow">تنبيهات</span><h2>آخر التنبيهات${unread ? ` <span class="badge-count">${unread} جديد</span>` : ""}</h2></div></div>
       ${unread ? '<button class="btn btn-outline btn-small" data-action="mark-notifications-read">تمت قراءة الكل</button>' : ""}
-      <div class="orders-list">${list.slice(0, 8).map((n) => `${notificationItem(n)}`).join("")}</div>
+      <div class="orders-list">${list.slice(0, nLimit).map((n) => `${notificationItem(n)}`).join("")}</div>
+      ${list.length > nLimit ? `<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="notif">عرض ${list.length - nLimit} تنبيه أقدم</button>` : ""}
     </div>`;
 }
 
@@ -1477,7 +1479,7 @@ function loyaltyCard() {
 
 function pendingCartsOverview() {
   const open = CART_CATEGORIES.filter((category) => cartLines(category).length);
-  if (!open.length) return `<div class="pending-carts is-empty" id="my-cart"><h3>سلتي</h3><p class="cart-empty">سلتك فاضية دلوقتي. ضيف منتجات من الماركت أو المطاعم وهتلاقيها هنا.</p><div class="cart-empty-actions"><button class="btn btn-primary btn-small" data-action="sector" data-sector="market">الماركت</button><button class="btn btn-outline btn-small" data-action="sector" data-sector="food">المطاعم</button></div></div>`;
+  if (!open.length) return `<div class="pending-carts is-empty" id="my-cart"><span class="empty-art">${aisleArt("other")}</span><h3>سلتي</h3><p class="cart-empty">سلتك فاضية دلوقتي. ضيف منتجات من الماركت أو المطاعم وهتلاقيها هنا.</p><div class="cart-empty-actions"><button class="btn btn-primary btn-small" data-action="sector" data-sector="market">الماركت</button><button class="btn btn-outline btn-small" data-action="sector" data-sector="food">المطاعم</button></div></div>`;
   return `<div class="pending-carts" id="my-cart"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
 }
 
