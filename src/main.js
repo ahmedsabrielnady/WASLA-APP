@@ -263,7 +263,65 @@ function serviceCards(onlySector = null) {
   }).join("");
 }
 
+// Variant B of the home screen (for the owner to compare). Original drawings, no outside images.
+const HOME_B = (() => { try { const q = new URLSearchParams(location.search).get("home"); if (q) sessionStorage.setItem("wasla.home", q); return sessionStorage.getItem("wasla.home") === "b"; } catch { return false; } })();
+const SEC_ART = Object.freeze({
+  clinic: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><rect x="38" y="20" width="20" height="56" rx="6" fill="#fff"/><rect x="20" y="38" width="56" height="20" rx="6" fill="#fff"/><circle cx="48" cy="48" r="7" fill="currentColor"/></svg>',
+  nursing: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M18 50 48 24l30 26v26H18z" fill="#fff"/><path d="M48 70c-9-6-14-10-14-16a8 8 0 0 1 14-5 8 8 0 0 1 14 5c0 6-5 10-14 16z" fill="currentColor"/></svg>',
+  food: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M18 50h60a30 26 0 0 1-60 0z" fill="#fff"/><path d="M36 42c-5-6 5-9 0-15M50 42c-5-6 5-9 0-15M64 42c-5-6 5-9 0-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>',
+  market: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M22 38h52l-6 34H28z" fill="#fff"/><path d="M34 38c0-14 6-20 14-20s14 6 14 20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="54" r="4" fill="currentColor"/><circle cx="56" cy="54" r="4" fill="currentColor"/></svg>',
+  maintenance: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M62 18a18 18 0 0 0-17 24L20 67a7 7 0 0 0 10 10l25-25a18 18 0 0 0 24-17l-12 12-10-4-4-10z" fill="#fff"/></svg>',
+  education: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M48 22 14 40l34 18 34-18z" fill="#fff"/><path d="M28 52v14c10 8 30 8 40 0V52L48 62z" fill="#fff" fill-opacity=".85"/><rect x="78" y="40" width="4" height="22" rx="2" fill="#fff"/></svg>',
+  car: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M16 58V50l8-16h48l8 16v8z" fill="#fff"/><rect x="28" y="38" width="40" height="11" rx="3" fill="currentColor" fill-opacity=".35"/><circle cx="32" cy="60" r="8" fill="#fff" stroke="currentColor" stroke-width="4"/><circle cx="64" cy="60" r="8" fill="#fff" stroke="currentColor" stroke-width="4"/></svg>',
+  delivery: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><rect x="26" y="30" width="34" height="30" rx="4" fill="#fff"/><path d="M60 40h12l8 10v10H60z" fill="#fff" fill-opacity=".9"/><circle cx="36" cy="64" r="7" fill="#fff" stroke="currentColor" stroke-width="4"/><circle cx="68" cy="64" r="7" fill="#fff" stroke="currentColor" stroke-width="4"/></svg>'
+});
+
+function sectorCardsB() {
+  return SECTORS.map((sector) => {
+    const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
+    const soon = sector.mode === "order" && !count;
+    return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${soon && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+      <span class="secb-art">${SEC_ART[sector.code] || ""}</span>
+      <span class="secb-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
+      ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
+    </button>`;
+  }).join("");
+}
+
+function homeViewB() {
+  const quick = [["food", "أكل"], ["market", "ماركت"], ["clinic", "حجز دكتور"], ["nursing", "تمريض"], ["maintenance", "صيانة"], ["car", "سيارتك"]];
+  return `
+    <section class="hb-hero">
+      <svg class="hb-skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 90V62h24V44h26v18h18V30h28v32h20V50h24v12h22V36h30v26h20V52h26v10h22V40h28v22h22V56h30v34z" fill="#fff" fill-opacity=".10"/><path d="M0 90V74h40V60h30v14h26V66h34v8h30V58h28v16h32V64h36v10h38V62h26v28z" fill="#fff" fill-opacity=".14"/></svg>
+      <p class="home-kicker">شبين القناطر</p>
+      <h1>كل خدمات مدينتك<br>في مكان واحد</h1>
+      <p class="home-sub">دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك وادفع عند الاستلام.</p>
+      <div class="home-actions">
+        <a class="btn btn-light" href="#sectors">استكشف الأقسام</a>
+        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
+      </div>
+    </section>
+    ${offerTicker()}
+    <section class="hb-quick" aria-label="الأكثر طلبًا">
+      <h2 class="hb-h">الأكثر طلبًا</h2>
+      <div class="hb-chips">${quick.map(([code, label]) => `<button class="hb-chip" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hb-dot"></span>${label}</button>`).join("")}</div>
+    </section>
+    ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
+    <section class="section-block" id="sectors">
+      <h2 class="hb-h">كل الأقسام</h2>
+      <div class="secb-grid">${sectorCardsB()}</div>
+    </section>
+    <section class="hb-promises">
+      <div><b>1</b><strong>الدفع عند الاستلام</strong><span>مفيش دفع أونلاين دلوقتي.</span></div>
+      <div><b>2</b><strong>تابع طلبك</strong><span>الحالة بتظهر خطوة بخطوة.</span></div>
+      <div><b>3</b><strong>خصوصيتك محفوظة</strong><span>موقعك ورقمك لمقدم الخدمة المسند بس.</span></div>
+    </section>
+  `;
+}
+
 function homeView() {
+  if (HOME_B) return homeViewB();
+
   return `
     <section class="home-hero">
       <p class="home-kicker">شبين القناطر</p>
