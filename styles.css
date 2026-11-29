@@ -1891,3 +1891,5 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .operations-page .ops-section > .muted, .operations-page .ops-section > p { font-size: 13.5px; color: #5d6f64; margin: 0; }
 #loyalty-admin, #delivery-promo-admin, #clinic-fees-admin { background: #fff; border: 1px solid var(--ds-line); border-radius: 16px; padding: 16px; margin: 16px 0; }
 #loyalty-admin form { display: grid; gap: 12px; }
+#staff-products > :not(.section-heading) .section-heading { display: none; }
+#order-change-requests button { width: 100%; justify-self: stretch; }
