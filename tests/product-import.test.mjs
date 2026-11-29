@@ -32,3 +32,30 @@ test("digits", () => assert.equal(arabicDigitsToLatin("٣٫٥"), "3.5"));
 test("roundPrices rounds piasters only", () => {
   assert.deepEqual(roundPrices([{ price: "12.5" }, { price: "12.4" }, { price: "30" }, { price: "abc" }, { price: "" }]).map((r) => r.price), ["13", "12", "30", "abc", ""]);
 });
+
+import { parseOptions, normalizeSoldBy } from "../src/product-import.js";
+test("sale method and options columns parse", () => {
+  const { rows } = rowsFromCsv(templateCsv());
+  assert.equal(rows[1].sold_by, "weight");
+  assert.equal(rows[1].weight_step_g, "250");
+  assert.deepEqual(rows[1].options, []);
+  assert.equal(rows[0].sold_by, "unit");
+  assert.deepEqual(rows[2].options, [
+    { label: "المقاس", required: true, choices: [{ label: "S" }, { label: "M" }, { label: "L" }, { label: "XL" }] },
+    { label: "اللون", required: true, choices: [{ label: "أبيض" }, { label: "أسود" }] }
+  ]);
+});
+test("options text: deltas, optional groups, arabic digits, bad input", () => {
+  assert.deepEqual(parseOptions("التحميص؟: فاتح|غامق +٥"), [{ label: "التحميص", required: false, choices: [{ label: "فاتح" }, { label: "غامق", delta_egp: 5 }] }]);
+  assert.equal(parseOptions("من غير نقطتين"), null);
+  assert.equal(parseOptions("الحجم:"), null);
+  assert.deepEqual(parseOptions(""), []);
+  assert.equal(normalizeSoldBy("بالوزن"), "weight");
+  assert.equal(normalizeSoldBy("كيس"), "كيس");
+});
+test("files without the new columns keep working and send no new keys", () => {
+  const { rows, error } = rowsFromCsv("الاسم,السعر,المخزون\nشاي,10,5\n");
+  assert.equal(error, "");
+  assert.equal("sold_by" in rows[0], false);
+  assert.equal("options" in rows[0], false);
+});
