@@ -1859,3 +1859,8 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .pg-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 13.5px; color: #33403a; text-align: start; }
 .pg-list li::before { content: "✓ "; color: #0e7a4a; font-weight: 800; }
 .pg .btn { width: 100%; }
+.pending-carts:not(.is-empty) { background: none; border: 0; box-shadow: none; padding: 0; display: grid; gap: 12px; }
+.pending-carts:not(.is-empty) > h3 { font-size: 17px; font-weight: 800; margin: 0; }
+.pending-carts:not(.is-empty) > .muted { font-size: 13.5px; margin: 0; }
+.pending-carts:not(.is-empty) > h4 { font-size: 13.5px; font-weight: 600; color: #6b766f; margin: 4px 0 0; }
+.pg .btn-primary { background: #0e7a4a; border-color: #0e7a4a; color: #fff; }
