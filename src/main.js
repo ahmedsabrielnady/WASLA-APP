@@ -371,7 +371,7 @@ function sectorView() {
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
-  const trust = { maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"], car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"], nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"], education: ["مدرسون ودورات", "حصص أونلاين أو حضوري", "المدرس بيحدد سعره"], delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"] }[sector.code];
+  const trust = { maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"], car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"], nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"], delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"] }[sector.code];
   const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${SEC_ART[sector.code] || ""}</span><button class="sh-back" data-action="home">‹ كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
   return `
     <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
@@ -431,6 +431,8 @@ function orderCard(order) {
       <div class="order-card-top"><strong>${escapeHTML(order.ref || "طلب وصلة")}</strong><span class="status-pill">${escapeHTML(statusLabel(order.status))}</span></div>
       <div class="order-name">${escapeHTML(orderItemName(order))}</div>
       <div class="order-meta"><span>${escapeHTML(formatDate(order.created_at))}</span><strong>${escapeHTML(price)}</strong></div>
+      ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
+      ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
       ${order.scheduled_at ? `<div class="order-meta"><span>الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}</span></div>` : ""}
       ${order.preferred_at && !order.scheduled_at ? `<div class="order-meta"><span>الموعد المقترح منك: ${escapeHTML(formatAppointment(order.preferred_at))} (مقترح فقط، لسه متأكدش)</span></div>` : ""}
       ${order.status === "quoted" ? `<div class="quote-box"><strong>عرض سعر: ${escapeHTML(formatEGP(order.quote_price_egp))}</strong><p>هذا السعر المقترح من فريق وصلة. لن يبدأ التنفيذ ولن يُسجل أي التزام إلا بعد موافقتك. لا يتم تحصيل أي مبلغ داخل وصلة.</p><div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="respond-quote" data-decision="accept" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أوافق على السعر</button><button class="btn btn-outline btn-small" data-action="respond-quote" data-decision="decline" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أرفض وألغي الطلب</button></div></div>` : ""}
@@ -694,7 +696,8 @@ function providerAlertCount() {
 }
 
 function notificationsSection() {
-  const list = (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind]);
+  const seenKeys = new Set();
+  const list = (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind]).filter((n) => { const k = `${n.kind}:${n.ref_id || ""}`; if (seenKeys.has(k)) return false; seenKeys.add(k); return true; });
   if (!list.length) return "";
   const unread = list.filter((n) => !n.read_at).length;
   return `
