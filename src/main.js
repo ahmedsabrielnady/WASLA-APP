@@ -372,12 +372,12 @@ function sectorView() {
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
   const trust = { maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"], car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"], nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"], delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"] }[sector.code];
-  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${SEC_ART[sector.code] || ""}</span><button class="sh-back" data-action="home">‹ كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
+  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${SEC_ART[sector.code] || ""}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
   return `
     <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
       ${hero}
       <div class="sector-back">
-        <button class="back-link" data-action="home">‹ كل الأقسام</button>
+        <button class="back-link" data-action="home">› كل الأقسام</button>
         <h1 class="sr-only">${escapeHTML(sector.title)}</h1>
       </div>
       ${offerBanner}
@@ -1222,23 +1222,25 @@ function cartPanel(category) {
     index += 1;
     const name = state.merchantNames?.[merchant] || `متجر ${index}`;
     const subtotal = rows.reduce((sum, row) => sum + row.total, 0);
-    return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong>${escapeHTML(name)}</strong>
-      ${rows.map((row) => `<div class="cart-line"><span>${escapeHTML(row.product.name)} × ${escapeHTML(String(row.qty))}</span><span>${escapeHTML(formatEGP(row.total))}</span>
-        <button class="btn btn-outline btn-small" type="button" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}">حذف</button></div>`).join("")}
-      <div class="cart-subtotal"><span>إجمالي ${escapeHTML(name)}</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div></div>`;
+    const trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+    return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong class="cart-store">${escapeHTML(String(name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</strong>
+      ${rows.map((row) => `<div class="cart-line"><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</span>
+        <div class="cl-step"><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-delta="-1">−</button><b>${escapeHTML(String(row.qty))}</b><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-delta="1">+</button></div>
+        <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
+        <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}">${trash}</button></div>`).join("")}
+      <div class="cart-subtotal"><span>إجمالي المتجر</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div></div>`;
   }).join("");
   const grand = lines.reduce((sum, row) => sum + row.total, 0);
   return `<div class="cart-panel" id="cart-${category}" data-cart-category="${category}"><h3>سلتك</h3>${blocks}
-    <p class="deposit-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
+    <p class="cart-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
     <div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div>
     <form data-form="cart-checkout" data-category="${category}" novalidate>
       <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة"></label>
       <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
       ${locationFields("مكان التسليم", "المندوب")}
-      <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
-      <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
-      <button class="btn btn-primary" type="submit" ${disabled}>تأكيد طلب السلة</button>
-      <button class="btn btn-outline" type="button" data-action="cart-clear" data-category="${category}">إفراغ السلة</button>
+      <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">الشروط (مسودة)</a> و<a href="./privacy.html" target="_blank" rel="noopener">الخصوصية (مسودة)</a>.</span></label>
+      <button class="btn btn-primary btn-cta" type="submit" ${disabled}>تأكيد طلب السلة</button>
+      <button class="cart-clear-link" type="button" data-action="cart-clear" data-category="${category}">إفراغ السلة</button>
     </form></div>`;
 }
 
@@ -1254,17 +1256,17 @@ function productCard(p, category) {
   const store = state.merchantNames?.[p.merchant_id];
   const aisle = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
   const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
+  const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
+  const cleanName = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
   const ctrl = inCart
     ? `<div class="stepper"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
-    : `<button type="button" class="btn btn-primary btn-small add-btn" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">أضف</button>`;
+    : `<button type="button" class="add-btn" aria-label="أضف ${escapeHTML(cleanName)} للسلة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button>`;
   const low = p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
-  return `<article class="product-card">
-    <div class="pc-main">
-      <h3>${escapeHTML(p.name)}</h3>
-      <p class="product-meta">${escapeHTML([p.unit, aisle, store].filter(Boolean).join(" · "))}</p>
-      ${low}
-    </div>
-    <div class="pc-side"><span class="product-price"><strong>${escapeHTML(formatEGP(price))}</strong>${was}</span>${ctrl}</div>
+  return `<article class="product-card pcv2" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
+    <div class="pc-tile product-art">${icon(ICON_SVG.market)}${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}<div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div></div>
+    <h3>${escapeHTML(cleanName)}</h3>
+    <p class="product-meta">${escapeHTML([p.unit, aisle].filter(Boolean).join(" · "))}</p>
+    <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}</strong>${was}${low}</div>
   </article>`;
 }
 
@@ -1273,7 +1275,7 @@ function cartBar(category) {
   if (!lines.length) return "";
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + l.total, 0);
-  return `<a class="cart-bar" href="#cart-${category}"><span><b>السلة: ${count} قطعة</b><small>الإجمالي ${escapeHTML(formatEGP(total))}، التوصيل مجاني</small></span><strong>إتمام الطلب ←</strong></a>`;
+  return `<a class="cart-bar" href="#cart-${category}"><span><b>عرض السلة · ${count}</b><small>التوصيل مجاني</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
 }
 
 function storePanel(category, eyebrow, title, intro, showCart = true) {
@@ -2800,6 +2802,7 @@ root.addEventListener("click", async (event) => {
         const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
         if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
         render();
+        if (!existing && next > 0) showToast("اتضاف للسلة");
       } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
     } else if (action === "store-search") {
       await runStoreSearch(button.dataset.category, true);
@@ -3463,7 +3466,7 @@ root.addEventListener("submit", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
       if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
-      if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
+      if (values.terms !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
       const category = form.dataset.category;
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
       const lines = (state.carts[category] || []).map((line) => ({ product: line.id, qty: line.qty }));
