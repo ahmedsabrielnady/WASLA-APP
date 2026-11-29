@@ -847,8 +847,8 @@ function demoAvatar(name) {
   const bgs = ["#dcefe5", "#e4e9f8", "#f8e8d8", "#f3e1ec", "#dff0f3"];
   const skins = ["#e8c4a0", "#d6a47c", "#f0d2b4", "#b98763"];
   const hairs = ["#2b2118", "#4a3322", "#1f2a37", "#6b4a2f"];
-  const bg = bgs[h % bgs.length], skin = skins[(h >> 3) % skins.length], hair = hairs[(h >> 5) % hairs.length];
-  const top = ["#0e7a4a", "#3b4ba8", "#a8541f", "#7a2f62"][(h >> 7) % 4];
+  const bg = bgs[h % bgs.length], skin = skins[(h >>> 3) % skins.length], hair = hairs[(h >>> 5) % hairs.length];
+  const top = ["#0e7a4a", "#3b4ba8", "#a8541f", "#7a2f62"][(h >>> 7) % 4];
   return `<svg viewBox="0 0 40 40" width="100%" height="100%" role="img" aria-label="صورة توضيحية"><rect width="40" height="40" fill="${bg}"/><path d="M6 40c1-9 7-13 14-13s13 4 14 13z" fill="${top}"/><circle cx="20" cy="16" r="7.5" fill="${skin}"/><path d="M12.5 15c0-6 4-9 8-9s7.5 3 7.5 9c-2-3-5-4.500-8-4.500S14.500 12 12.500 15z" fill="${hair}"/></svg>`;
 }
 
