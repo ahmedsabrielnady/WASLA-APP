@@ -1886,3 +1886,6 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .ly-nums small, .ly-next { font-size: 12px; color: #5d6f64; }
 .ly-note { margin: 0; font-size: 12px; color: #6b766f; line-height: 1.7; }
 .recv-ok { color: #0e7a4a; font-weight: 600; font-size: 13.5px; margin: 8px 0 0; }
+.operations-page .ops-section { box-shadow: none; background: none; border: 0; padding: 0; }
+.operations-page .ops-section > .section-heading { padding: 4px 2px 8px; }
+.operations-page .ops-section > .muted, .operations-page .ops-section > p { font-size: 13.5px; color: #5d6f64; margin: 0; }
