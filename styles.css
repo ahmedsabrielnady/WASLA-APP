@@ -1576,3 +1576,37 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .ad-ticker:hover .ad-track, .ad-ticker:focus-within .ad-track, .ad-ticker:active .ad-track { animation-play-state: paused; }
 @keyframes ad-slide { from { transform: translateX(0); } to { transform: translateX(50%); } }
 @media (prefers-reduced-motion: reduce) { .ad-track { animation: none; width: auto; overflow-x: auto; } .ad-ticker { overflow-x: auto; } .ad-ticker .ad-card[aria-hidden="true"] { display: none; } }
+
+/* Home variant B: stronger section colour, heavier headings, fuller page. */
+.hb-hero { position: relative; overflow: hidden; margin: 14px 0 14px; padding: 26px 20px 74px; border-radius: 26px; color: #fff; background: linear-gradient(155deg, #12915a 0%, #0a5c39 62%, #083f2a 100%); }
+.hb-hero .hb-skyline { position: absolute; inset-inline: 0; bottom: 0; width: 100%; height: 70px; pointer-events: none; }
+.hb-hero .home-kicker { display: inline-block; margin: 0 0 10px; padding: 3px 12px; border-radius: 99px; background: rgba(255,255,255,.18); font-weight: 800; font-size: 12.5px; }
+.hb-hero h1 { margin: 0 0 10px; font-size: 31px; line-height: 1.3; font-weight: 900; letter-spacing: 0; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.12); }
+.hb-hero .home-sub { margin: 0 0 16px; font-size: 14px; line-height: 1.7; color: rgba(255,255,255,.92); font-weight: 500; }
+.hb-hero .home-actions { position: relative; }
+.hb-h { margin: 6px 2px 10px; font-size: 20px; font-weight: 800; color: var(--ds-ink); }
+.hb-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; }
+.hb-chips::-webkit-scrollbar { display: none; }
+.hb-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 99px; border: 0; font-weight: 800; font-size: 14px; color: #fff; background: var(--th); box-shadow: 0 3px 10px color-mix(in srgb, var(--th) 35%, transparent); }
+.hb-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: .9; }
+.hb-chip[data-theme="clinic"] { --th: #1d6fe0; } .hb-chip[data-theme="nursing"] { --th: #d6336c; } .hb-chip[data-theme="food"] { --th: #f2690d; }
+.hb-chip[data-theme="market"] { --th: #17a05d; } .hb-chip[data-theme="maintenance"] { --th: #c98a0b; } .hb-chip[data-theme="car"] { --th: #0c8599; }
+.secb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.secb { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; min-height: 148px; padding: 14px; border: 0; border-radius: 22px; text-align: start; color: #fff; background: linear-gradient(150deg, var(--th), var(--th-d)); box-shadow: 0 6px 16px color-mix(in srgb, var(--th) 28%, transparent); }
+.secb-wide { grid-column: 1 / -1; min-height: 112px; }
+.secb-art { position: absolute; top: 10px; inset-inline-end: 10px; width: 72px; height: 72px; color: var(--th-d); }
+.secb-wide .secb-art { width: 88px; height: 88px; top: 12px; }
+.secb-art svg { width: 100%; height: 100%; }
+.secb-txt { position: relative; display: grid; gap: 2px; }
+.secb-txt strong { font-size: 18px; font-weight: 800; line-height: 1.25; color: #fff; }
+.secb-txt small { font-size: 12.5px; color: rgba(255,255,255,.9); font-weight: 500; }
+.secb.is-soon { opacity: .82; }
+.secb .sec-soon { top: 10px; inset-inline-start: 10px; inset-inline-end: auto; background: rgba(255,255,255,.25); color: #fff; }
+.secb[data-theme="clinic"] { --th: #1d6fe0; --th-d: #0f4aa6; } .secb[data-theme="nursing"] { --th: #d6336c; --th-d: #9c1f4c; }
+.secb[data-theme="food"] { --th: #f2690d; --th-d: #b84a00; } .secb[data-theme="market"] { --th: #17a05d; --th-d: #0d703f; }
+.secb[data-theme="maintenance"] { --th: #c98a0b; --th-d: #8c5d00; } .secb[data-theme="education"] { --th: #6741d9; --th-d: #4429a6; }
+.secb[data-theme="car"] { --th: #0c8599; --th-d: #075a69; } .secb[data-theme="delivery"] { --th: #2f3e9e; --th-d: #1f2a73; }
+.hb-promises { margin: 20px 0 8px; display: grid; gap: 10px; }
+.hb-promises > div { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: center; padding: 12px 14px; background: #fff; border: 1px solid var(--ds-line); border-radius: 16px; }
+.hb-promises b { grid-row: 1 / 3; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ds-brand); color: #fff; font-weight: 800; }
+.hb-promises strong { font-size: 15px; font-weight: 800; } .hb-promises span { font-size: 12.5px; color: var(--ds-muted); }
