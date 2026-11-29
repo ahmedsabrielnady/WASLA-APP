@@ -2322,3 +2322,4 @@ html[data-theme=dark] .search-empty{border:1px dashed #415548;background:#1e2b21
 html[data-theme=dark] .hero .btn-primary, html[data-theme=dark] .hero.hero-v2 .btn-primary, html[data-theme=dark] .btn-light { background: #fff; color: #101c15; border-color: #fff; }
 html[data-theme=dark] .brand-svg text { fill: #e8f0eb; }
 .hdr-badge.is-bell { top: -5px; inset-inline-start: -5px; min-width: 18px; height: 18px; font-size: 11px; direction: ltr; }
+html[data-theme=dark] .support-call-btns .btn-primary { background: #fff; color: #0f766e; }
