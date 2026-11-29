@@ -1634,7 +1634,9 @@ function intakeJumpCard() {
 }
 
 function providerView() {
-  return intakeJumpCard() + renderProviderView({
+  const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + intakeJumpCard() + renderProviderView({
+    art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
     orders: state.providerOrders,
@@ -1645,7 +1647,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection();
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
