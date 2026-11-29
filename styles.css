@@ -1666,3 +1666,11 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .intake-jump { scroll-margin-top: 80px; }
 .prov-wrap [id], .prov-wrap .ops-section, .prov-wrap .intake-card { scroll-margin-top: 84px; }
 .intake-panel { scroll-margin-top: 84px; }
+
+/* Cart entry: header badge, cart first on the orders page, clear empty state. */
+.hdr-cart { position: relative; }
+.hdr-badge { position: absolute; top: -4px; inset-inline-start: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: #e5484d; color: #fff; font-size: 12px; font-weight: 900; line-height: 20px; text-align: center; border: 2px solid #fff; box-sizing: content-box; }
+.pending-carts { margin: 0 0 16px; padding: 14px; border-radius: 22px; background: #fff; border: 2px solid var(--ds-brand); }
+.pending-carts.is-empty { border: 1px dashed var(--ds-line); text-align: center; }
+.pending-carts .cart-empty { margin: 4px 0 12px; color: var(--ds-muted); font-size: 14px; }
+.cart-empty-actions { display: flex; gap: 8px; justify-content: center; }
