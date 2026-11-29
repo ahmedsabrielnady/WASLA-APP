@@ -1477,13 +1477,13 @@ function staffDeliveryTools() {
 
 function clinicIntakeSection() {
   if (state.profile?.role !== "doctor") return "";
-  const rows = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status));
+  const rows = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status)).sort((x, y) => String(x.scheduled_at || "").localeCompare(String(y.scheduled_at || ""))).slice(0, 6);
   if (!rows.length) return "";
   const cache = state.intakeView || {};
   return `<section class="page-panel intake-panel"><div class="section-heading"><div><span class="eyebrow">قبل الكشف</span><h2>شكاوى المرضى وصورهم</h2></div></div>
-    <p class="geo-hint">بتظهر لك بس للحجوزات الجاية، وبتتحذف بعد 30 يوم من انتهاء الحجز.</p>
+    <p class="geo-hint">بتظهر لك بس لأقرب 6 حجوزات جاية، وبتتحذف بعد 30 يوم من انتهاء الحجز.</p>
     ${rows.map((o) => { const v = cache[o.id]; return `<article class="intake-card"><strong>${escapeHTML(o.ref || "")}</strong> <span>${o.scheduled_at ? escapeHTML(formatAppointment(o.scheduled_at)) : ""}</span>
-      ${v === undefined ? `<button class="btn btn-outline btn-small" data-action="open-intake" data-order-id="${escapeHTML(o.id)}">عرض الشكوى</button>` : v === null ? '<p class="geo-hint">المريض ما كتبش شكوى.</p>' : `<p>${escapeHTML(v.complaint)}</p><div class="intake-imgs">${(v.urls || []).map((u) => `<a href="${escapeHTML(u)}" target="_blank" rel="noopener"><img src="${escapeHTML(u)}" alt="صورة من المريض" loading="lazy"></a>`).join("")}</div>`}
+      ${v === undefined ? `<button class="btn btn-outline btn-small" data-action="open-intake" data-order-id="${escapeHTML(o.id)}">عرض الشكوى</button>` : v === null ? '<p class="geo-hint">المريض ما كتبش شكوى.</p>' : `<p>${escapeHTML(v.complaint)}</p><div class="intake-imgs">${(v.urls || []).map((u) => `<a href="${escapeHTML(u)}" target="_blank" rel="noopener"><img src="${escapeHTML(u)}" alt="صورة من المريض"></a>`).join("")}</div>`}
     </article>`; }).join("")}</section>`;
 }
 
