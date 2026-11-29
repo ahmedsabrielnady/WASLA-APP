@@ -217,7 +217,7 @@ function sectorCards() {
 
 function serviceCards(onlySector = null) {
   if (!state.catalogLoaded) {
-    return '<div class="empty-state" role="status"><strong>جارٍ تحميل الخدمات...</strong><p>نحمّل الخدمات المتاحة من قاعدة بيانات وصلة.</p></div>';
+    return '<div class="skeleton-list" role="status" aria-label="جارٍ تحميل الخدمات"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
   }
 
   const search = state.search.trim().toLocaleLowerCase("ar");
@@ -389,7 +389,7 @@ function sectorView() {
 function orderTrackingPanel(order) {
   if (state.trackingOrderId !== order.id) return "";
   if (state.trackingLoadingId === order.id) {
-    return '<div class="order-tracking-panel" role="status">جارٍ تحميل سجل الطلب...</div>';
+    return '<div class="order-tracking-panel" role="status" aria-label="جارٍ تحميل سجل الطلب"><div class="sk-line"></div><div class="sk-line short"></div></div>';
   }
   const tracking = state.orderTracking;
   if (!tracking) {
@@ -1836,6 +1836,7 @@ function render() {
     </footer>
     ${modalView()}
   `;
+  { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
   mountGeoWidgets();
 }
