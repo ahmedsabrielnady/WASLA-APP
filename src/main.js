@@ -35,6 +35,7 @@ const state = {
   activeSector: "",
   approvalDrafts: {},
   sectorLoading: false,
+  sectorError: false,
   customerDataAt: 0,
   customerDataPromise: null,
   geoForm: { landmark: "", phone: "", make: "", model: "", plate: "", color: "", consent: false },
@@ -389,7 +390,7 @@ function sectorView() {
   if (!sector) return homeView();
   const body = sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
+    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
@@ -3484,10 +3485,11 @@ root.addEventListener("click", async (event) => {
         // Open from the cache at once. Only a first load (nothing cached yet) shows a skeleton.
         const cached = Boolean(state.customerDataAt);
         state.sectorLoading = !cached;
+        state.sectorError = false;
         openSectorPage(code);
         const stale = !cached || Date.now() - state.customerDataAt >= CUSTOMER_DATA_TTL_MS;
         if (stale) {
-          try { await loadCustomerData(); } catch (error) { showToast(error.message, "error"); } finally { state.sectorLoading = false; }
+          try { await loadCustomerData(); } catch (error) { state.sectorError = !cached; showToast(error.message, "error"); } finally { state.sectorLoading = false; }
           if (state.view === "sector" && state.activeSector === code) { if (cached) renderIfIdle(); else render(); }
         }
       }
