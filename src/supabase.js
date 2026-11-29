@@ -612,6 +612,14 @@ export const dataApi = {
   },
 
   // Requests to change or cancel a confirmed nursing order. A request is not a change: only 'applied' means staff did it.
+  async getSupportContact() {
+    try { const r = await request("/rest/v1/rpc/support_contact", { method: "POST", body: {} }); return String(r?.phone || ""); } catch { return ""; }
+  },
+  async adminSetSupportContact(phone) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول الأول.");
+    return request("/rest/v1/rpc/admin_set_support_contact", { method: "POST", token: session.access_token, body: { p_phone: String(phone || "") } });
+  },
   async adminGetLoyaltyConfig() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
