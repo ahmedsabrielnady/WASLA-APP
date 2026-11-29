@@ -1811,3 +1811,5 @@ body:has(.cart-bar) { padding-bottom: 88px; }
 .product-card.pcv2 .pc-ctl .stepper { width: auto; }
 #toast { bottom: 24px; }
 body:has(.cart-bar) #toast { bottom: 90px; }
+.secb .secb-art { display: grid; place-items: center; padding: 0; }
+.secb .secb-art svg { width: 24px !important; height: 24px !important; stroke: currentColor; }
