@@ -1907,3 +1907,26 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 #clinic-fees-admin label { display: grid; gap: 6px; font-weight: 600; }
 #clinic-fees-admin input { width: 100%; min-height: 44px; box-sizing: border-box; }
 #clinic-fees-admin form .btn { width: 100%; }
+
+/* Product sheet: weight, options, note */
+.ps-sheet { gap: 12px; max-height: 88vh; overflow-y: auto; }
+.ps-sheet button { min-height: 44px; }
+.ps-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 6px 0; }
+.ps-head strong { font-size: var(--t-lg, 18px); font-weight: 800; color: var(--ds-ink); }
+.ps-head span { color: var(--ds-muted); font-weight: 600; white-space: nowrap; }
+.ps-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 6px; font-weight: 600; }
+.ps-qty { display: inline-flex; align-items: center; gap: 4px; background: #f1f5f2; border-radius: 999px; padding: 4px; }
+.ps-qty button { width: 44px; min-height: 44px; border-radius: 50%; border: 0; background: #fff; font-size: 20px; font-weight: 800; color: var(--ds-green, #0e7a4a); text-align: center; padding: 0; }
+.ps-qty b { min-width: 76px; text-align: center; font-weight: 800; }
+.ps-group { border: 0; padding: 0 6px; margin: 0; display: grid; gap: 8px; }
+.ps-group legend { padding: 0; font-weight: 800; margin-bottom: 6px; }
+.ps-group legend small { color: var(--ds-muted); font-weight: 600; }
+.ps-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ps-chip { border: 1px solid var(--ds-line); background: #fff; border-radius: 999px; padding: 0 16px; min-height: 44px; font-weight: 600; color: var(--ds-ink); text-align: center !important; }
+.ps-chip.is-on { background: #e6f4ec; border-color: var(--ds-green, #0e7a4a); color: #0a5c37; font-weight: 800; }
+.ps-chip small { color: inherit; opacity: .8; }
+.ps-note { display: grid; gap: 6px; padding: 0 6px; font-weight: 600; }
+.ps-note input { min-height: 44px; border: 1px solid var(--ds-line); border-radius: 12px; padding: 0 12px; font: inherit; }
+.ps-sheet .btn-cta { width: 100%; }
+.cl-name { display: grid; gap: 2px; }
+.cl-sub { color: var(--ds-muted); font-weight: 400; font-size: 12px; line-height: 1.5; }
