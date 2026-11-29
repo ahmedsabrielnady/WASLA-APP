@@ -1646,3 +1646,23 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .page-panel select, .modal-card select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--ds-line); border-radius: 14px; background: #fff; font: inherit; color: var(--ds-ink); }
 .page-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), .page-panel textarea { border-radius: 14px; }
 .order-detail { margin: 2px 0; font-size: 13px; color: var(--ds-muted); line-height: 1.6; } .order-detail b { color: var(--ds-ink); }
+
+/* Provider spaces (doctor, merchant, teacher, courier, technician): coloured header and themed sections. */
+.prov-wrap { display: grid; gap: 14px; }
+.prov-wrap > .page-panel, .prov-wrap > section { margin: 0; }
+.prov-wrap .provider-page { gap: 14px; }
+.prov-wrap .sh { margin: 0; }
+.prov-wrap .sh p { max-width: 68%; }
+.prov-wrap .eyebrow, .prov-wrap .section-heading .eyebrow { color: var(--th); font-weight: 900; }
+.prov-wrap .section-heading h2 { font-weight: 900; }
+.prov-wrap .stats-grid { margin: 0; }
+.prov-wrap .stat-card { border-top: 4px solid var(--th); border-radius: 18px; }
+.prov-wrap .stat-card strong { color: var(--th-d); }
+.prov-wrap .btn-primary { background: var(--th); border-color: var(--th); }
+.prov-wrap .page-tab.is-active { background: var(--th); border-color: var(--th); }
+.prov-wrap .geo-phone { border-radius: 18px; border-inline-start: 5px solid var(--th); }
+.prov-wrap .ops-section { padding: 14px; border-radius: 20px; background: #fff; border: 1px solid var(--ds-line); }
+.prov-wrap .provider-order-card, .prov-wrap .provider-order { border-inline-start: 5px solid var(--th); border-radius: 18px; }
+.intake-jump { scroll-margin-top: 80px; }
+.prov-wrap [id], .prov-wrap .ops-section, .prov-wrap .intake-card { scroll-margin-top: 84px; }
+.intake-panel { scroll-margin-top: 84px; }
