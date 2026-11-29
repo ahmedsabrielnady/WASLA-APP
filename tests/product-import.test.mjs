@@ -59,3 +59,16 @@ test("files without the new columns keep working and send no new keys", () => {
   assert.equal("sold_by" in rows[0], false);
   assert.equal("options" in rows[0], false);
 });
+
+import { STORE_SECTORS, groupOfAisle, sectorAisles, PRODUCT_AISLES } from "../src/product-import.js";
+test("every aisle belongs to exactly one store group, and groups map to sectors", () => {
+  for (const [code] of PRODUCT_AISLES) {
+    const hits = Object.values(STORE_SECTORS).flatMap((s) => s.groups).filter((g) => g.aisles.includes(code));
+    assert.equal(hits.length, 1, code);
+  }
+  assert.deepEqual(groupOfAisle("fruit"), { sector: "market", group: "fruit" });
+  assert.deepEqual(groupOfAisle("produce"), { sector: "market", group: "veg" });
+  assert.deepEqual(groupOfAisle("clothing"), { sector: "shop", group: "clothes" });
+  assert.deepEqual(groupOfAisle(null), { sector: "market", group: "grocery" });
+  assert.ok(sectorAisles("shop").includes("household"));
+});
