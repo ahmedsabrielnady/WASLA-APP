@@ -2319,3 +2319,6 @@ html[data-theme=dark] .support-links a{color:var(--ds-brand, #87ebbf)}
 html[data-theme=dark] .support-call-btns .btn-primary{background:#162329;color:#8beae3}
 html[data-theme=dark] .search-empty{border:1px dashed #415548;background:#1e2b21}.guest-orders-note{display:grid;gap:10px;justify-items:start;margin-top:14px;padding:14px;border-radius:16px;background:var(--green-soft)}
 .guest-orders-note p{margin:0;font-weight:700}
+html[data-theme=dark] .hero .btn-primary, html[data-theme=dark] .hero.hero-v2 .btn-primary, html[data-theme=dark] .btn-light { background: #fff; color: #101c15; border-color: #fff; }
+html[data-theme=dark] .brand-svg text { fill: #e8f0eb; }
+.hdr-badge.is-bell { top: -5px; inset-inline-start: -5px; min-width: 18px; height: 18px; font-size: 11px; direction: ltr; }
