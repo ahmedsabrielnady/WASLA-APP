@@ -62,16 +62,21 @@ language sql stable security definer set search_path = '' as $$
  where i.order_id = p_order and o.status <> 'cancelled' and (o.customer_id = (select auth.uid())
    or exists(select 1 from public.providers p where p.id = o.provider_id and p.user_id = (select auth.uid()))) $$;
 
--- Retention: 30 days after done/cancelled. Storage files must be removed through the Storage API (an Edge Function on a free cron); this removes the rows and returns the paths to delete.
-create or replace function public.purge_expired_intake() returns text[]
+-- Retention: the Edge Function supabase/functions/intake-retention deletes files through the Storage API (candidates), then removes rows (finish).
+create or replace function public.intake_retention_candidates() returns setof text
+language sql stable security definer set search_path = '' as $$
+ select p from public.visit_intake i join public.orders o on o.id = i.order_id, unnest(i.image_paths) p
+ where o.status in ('done','cancelled') and o.updated_at < now() - interval '30 days' $$;
+create or replace function public.intake_retention_finish() returns integer
 language plpgsql security definer set search_path = '' as $$
-declare r text[];
+declare n integer;
 begin
- select coalesce(array_agg(p), '{}') into r from public.visit_intake i join public.orders o on o.id = i.order_id, unnest(i.image_paths) p
-  where o.status in ('done','cancelled') and o.updated_at < now() - interval '30 days';
- delete from public.visit_intake i using public.orders o where o.id = i.order_id and o.status in ('done','cancelled') and o.updated_at < now() - interval '30 days';
- return r;
+ delete from public.visit_intake i using public.orders o
+  where o.id = i.order_id and o.status in ('done','cancelled') and o.updated_at < now() - interval '30 days'
+    and not exists (select 1 from storage.objects so where so.bucket_id = 'visit-intake' and so.name = any(i.image_paths));
+ get diagnostics n = row_count; return n;
 end $$;
-revoke execute on function public.save_visit_intake(uuid,text,text[],boolean), public.get_visit_intake(uuid), public.purge_expired_intake() from public, anon;
+revoke all on function public.intake_retention_candidates(), public.intake_retention_finish() from public, anon, authenticated;
+grant execute on function public.intake_retention_candidates(), public.intake_retention_finish() to service_role;
+revoke execute on function public.save_visit_intake(uuid,text,text[],boolean), public.get_visit_intake(uuid) from public, anon;
 grant execute on function public.save_visit_intake(uuid,text,text[],boolean), public.get_visit_intake(uuid) to authenticated;
-revoke execute on function public.purge_expired_intake() from authenticated;
