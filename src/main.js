@@ -58,6 +58,7 @@ const state = {
   notifications: [],
   loyalty: null,
   loyaltyConfig: null,
+  supportPhone: null,
   confirmedOrderIds: [],
   opsChangeRequests: [],
   deliveries: null,
@@ -1559,12 +1560,21 @@ function staffDeliveryTools() {
         <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ الإعدادات</button>
       </form>
     </section>`;
+  const supportPanel = !isAdmin ? "" : `
+    <section class="page-panel delivery-panel" id="support-admin">
+      <div class="section-heading"><div><span class="eyebrow">خدمة العملاء</span><h2>رقم الدعم الرسمي</h2></div></div>
+      <p class="muted">بيظهر في تبويب خدمة العملاء كزر اتصال وواتساب. سيبه فاضي لإخفائه.</p>
+      <form data-form="support-contact">
+        <label>رقم الدعم<input name="phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" value="${escapeHTML(state.supportPhone || "")}" placeholder="01XXXXXXXXX"></label>
+        <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ الرقم</button>
+      </form>
+    </section>`;
   const doctors = (state.operationsProviders || []).filter((p) => p.kind === "doctor" && p.approved);
   const feePanel = !isAdmin || !doctors.length ? "" : `
     <section class="page-panel" id="clinic-fees-admin"><div class="section-heading"><div><span class="eyebrow">العيادات</span><h2>سعر الكشف لكل طبيب</h2></div></div>
       ${doctors.map((p) => `<form data-form="clinic-fee" data-provider-id="${escapeHTML(p.id)}"><label>${escapeHTML(p.display_name)}${p.is_test ? " (تجريبي)" : ""}<input name="fee" type="number" min="1" max="100000" value="${num(state.clinicFees[p.id])}" placeholder="غير محدد"></label><button class="btn btn-outline btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ السعر</button></form>`).join("")}
     </section>`;
-  return promoPanel + loyaltyPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">لا توجد طلبات متجر مؤكدة تنتظر مندوبًا.</p>'}</section>` + feePanel;
+  return promoPanel + loyaltyPanel + supportPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">لا توجد طلبات متجر مؤكدة تنتظر مندوبًا.</p>'}</section>` + feePanel;
 }
 
 function clinicIntakeSection() {
@@ -1950,6 +1960,19 @@ function bottomNav() {
   return `<nav class="bnav" aria-label="التنقل الرئيسي">${tab("home", "الرئيسية", "home")}${tab("sections", "الأقسام", "nav-sections")}${tab("orders", "طلباتي", "orders", cartCount ? `<b class="bnav-badge">${cartCount > 9 ? "9+" : cartCount}</b>` : "")}${tab("support", "خدمة العملاء", "nav-support")}${tab("account", "حسابي", "nav-account")}</nav>`;
 }
 
+function supportDial(phone) {
+  const d = String(phone || "").replace(/\D/g, "");
+  if (/^01\d{9}$/.test(d)) return { tel: "+20" + d.slice(1), wa: "20" + d.slice(1), shown: d };
+  if (/^\d{9,15}$/.test(d)) return { tel: "+" + d, wa: d, shown: "+" + d };
+  return null;
+}
+
+function supportContactCard() {
+  const dial = supportDial(state.supportPhone);
+  if (!dial) return `<div class="support-soon" role="note"><span class="support-soon-tag">قريبًا</span><strong>قنوات الدعم المباشر لسه بتتجهز</strong><p>لما يتحدد رقم الدعم الرسمي هيظهر هنا.</p></div>`;
+  return `<div class="support-call"><strong>كلمنا مباشرة</strong><p>رقم خدمة العملاء <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi></p><div class="support-call-btns"><a class="btn btn-primary" href="tel:${dial.tel}">اتصل</a><a class="btn btn-secondary" href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a></div></div>`;
+}
+
 function supportView() {
   const faq = [
     ["إزاي أطلب؟", "اختار القسم، ضيف اللي محتاجه للسلة، واكتب عنوانك وأكد الطلب. الدفع عند الاستلام ومفيش تحصيل داخل وصلة."],
@@ -1960,7 +1983,7 @@ function supportView() {
   return `
     <section class="support-page">
       <div class="support-head"><span class="eyebrow">خدمة العملاء</span><h1>محتاج مساعدة؟</h1><p>هنا هتلاقي إجابات الأسئلة الشائعة وطريقة التواصل معانا.</p></div>
-      <div class="support-soon" role="note"><span class="support-soon-tag">قريبًا</span><strong>قنوات الدعم المباشر لسه بتتجهز</strong><p>مفيش رقم أو واتساب رسمي معلن دلوقتي. لما يتحدد هيظهر هنا.</p></div>
+      ${supportContactCard()}
       <form class="support-form" data-form="support-draft" novalidate>
         <label>اكتب مشكلتك أو سؤالك<textarea name="msg" rows="4" maxlength="500" placeholder="مثال: عايز أسأل عن طلب..." disabled></textarea></label>
         <button class="btn btn-primary" type="button" disabled>الإرسال قريبًا</button>
@@ -2274,6 +2297,7 @@ async function refreshOperations() {
     try { state.deliveryQueue = await dataApi.getDeliveryQueue(); } catch { state.deliveryQueue = null; }
     await loadCash();
     try { state.promoStatus = state.profile?.role === "admin" ? await dataApi.getDeliveryPromoStatus() : null; } catch { state.promoStatus = null; }
+    try { state.supportPhone = await dataApi.getSupportContact(); } catch { state.supportPhone = ""; }
     try { state.loyaltyConfig = state.profile?.role === "admin" ? await dataApi.adminGetLoyaltyConfig() : null; } catch { state.loyaltyConfig = null; }
     try { state.deliveryAreas = await dataApi.getDeliveryAreas(); } catch { state.deliveryAreas = []; }
     try { state.clinicFees = state.profile?.role === "admin" ? await dataApi.getClinicFees() : {}; } catch { state.clinicFees = {}; }
@@ -3400,6 +3424,7 @@ root.addEventListener("click", async (event) => {
       render();
       document.getElementById("sectors")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (action === "nav-support") {
+      if (state.supportPhone === null) dataApi.getSupportContact().then((v) => { state.supportPhone = v; if (state.view === "support") render(); });
       state.view = "support";
       state.menuOpen = false;
       render();
@@ -4053,6 +4078,17 @@ root.addEventListener("submit", async (event) => {
         await dataApi.adminSetDeliveryPromo({ enabled: data.enabled === "on", listFee: data.listFee, payInside: data.payInside, payOutside: data.payOutside, maxFree: data.maxFree, perCustomer: data.perCustomer, budget: data.budget, ends: data.ends ? new Date(data.ends).toISOString() : null });
         state.promoStatus = await dataApi.getDeliveryPromoStatus();
         showToast("تم حفظ عرض التوصيل.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "support-contact") {
+      if (state.profile?.role !== "admin") throw new Error("هذه العملية للمؤسس فقط.");
+      const phone = String(new FormData(form).get("phone") || "");
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.adminSetSupportContact(phone);
+        state.supportPhone = await dataApi.getSupportContact();
+        showToast("تم حفظ رقم الدعم.", "success");
       });
       render();
     }
