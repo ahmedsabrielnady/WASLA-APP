@@ -1353,7 +1353,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true) {
         <div class="aisle-grid">${PRODUCT_AISLES.filter((a) => a[0] !== "other").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a[0] ? "is-active" : ""}" data-action="store-aisle" data-category="${category}" data-aisle="${a[0]}"><span>${escapeHTML(a[1])}</span></button>`).join("")}</div>` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
-        ${ss?.ids && !items.length && !ss.loading ? '<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>مفيش نتائج</strong><p>جرّب كلمة تانية أو قسم تاني.</p></div>' : ""}
+        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>مفيش نتائج</strong><p>جرّب كلمة تانية أو قسم تاني.</p></div>` : ""}
       </div>`;
   const moreBtn = ss?.more && !ss.loading ? `<button class="btn btn-outline btn-small" type="button" data-action="store-more" data-category="${category}">عرض المزيد</button>` : "";
   {
@@ -1363,7 +1363,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true) {
       ${storeHero(category, title, intro)}
       <p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>
       ${searchBox}
-      <div class="results-bar"><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${aisleNow ? `<button type="button" class="link-btn" data-action="store-aisle" data-category="${category}" data-aisle="">كل الأقسام</button>` : ""}</div>
+      <div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${aisleNow ? `<button type="button" class="link-btn" data-action="store-aisle" data-category="${category}" data-aisle="">كل الأقسام</button>` : ""}</div>
       <div class="product-grid">${items.map((p) => productCard(p, category)).join("")}</div>
       ${moreBtn}
       ${cartPanel(category)}
