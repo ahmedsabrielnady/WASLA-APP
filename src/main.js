@@ -160,7 +160,7 @@ function header() {
     <header class="hdr">
       <a class="hdr-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">${BRAND_SVG}</a>
       <div class="hdr-end">
-        ${authenticated && role === "customer" ? `<button class="hdr-icon" data-action="orders" aria-label="سلتي وطلباتي">${icon(ICON_SVG.market)}</button>` : ""}
+        ${authenticated && role === "customer" ? `<button class="hdr-icon hdr-cart" data-action="open-cart" aria-label="سلتي${cartCountAll() ? ` (${cartCountAll()} قطعة)` : ""}">${icon(ICON_SVG.market)}${cartCountAll() ? `<b class="hdr-badge">${cartCountAll()}</b>` : ""}</button>` : ""}
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
           : `<button class="btn btn-primary btn-small" data-action="auth">${CONFIG.isPublicPreview || CONFIG.isTestBackend ? "تسجيل الدخول" : "دخول / حساب جديد"}</button>`}
@@ -1405,10 +1405,11 @@ function deliverySection() {
 
 // Overview only: every section keeps its own cart and its own checkout. Nothing here merges carts.
 const CART_SECTION_TITLES = { market: "سلة الماركت", food: "سلة المطاعم", supplies: "سلة المستلزمات الطبية" };
+function cartCountAll() { return CART_CATEGORIES.reduce((n, category) => n + (state.carts?.[category] || []).reduce((m, l) => m + (Number(l.qty) || 0), 0), 0); }
 function pendingCartsOverview() {
   const open = CART_CATEGORIES.filter((category) => cartLines(category).length);
-  if (!open.length) return "";
-  return `<div class="pending-carts"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
+  if (!open.length) return `<div class="pending-carts is-empty" id="my-cart"><h3>سلتي</h3><p class="cart-empty">سلتك فاضية دلوقتي. ضيف منتجات من الماركت أو المطاعم وهتلاقيها هنا.</p><div class="cart-empty-actions"><button class="btn btn-primary btn-small" data-action="sector" data-sector="market">الماركت</button><button class="btn btn-outline btn-small" data-action="sector" data-sector="food">المطاعم</button></div></div>`;
+  return `<div class="pending-carts" id="my-cart"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
 }
 
 function ordersView() {
@@ -1419,10 +1420,10 @@ function ordersView() {
   return `
     <section class="page-panel">
       <div class="section-heading"><div><span class="eyebrow">حساب العميل</span><h1>طلباتي</h1></div><button class="btn btn-outline btn-small" data-action="reload-orders">تحديث</button></div>
+      ${pendingCartsOverview()}
       ${appointmentAlert()}
       ${pushSection()}
       ${notificationsSection()}
-      ${pendingCartsOverview()}
       ${state.myOrders.length
         ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${page.items.map(orderCard).join("")}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
         : '<div class="empty-state"><strong>لا توجد طلبات بعد</strong><p>عندما ترسل أول طلب ستظهر حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'}
@@ -2666,10 +2667,11 @@ root.addEventListener("click", async (event) => {
     } else if (action === "roadmap" || action === "reload-roadmap") {
       if (!canSeeRoadmap()) return;
       await refreshRoadmap();
-    } else if (action === "orders" || action === "reload-orders") {
+    } else if (action === "orders" || action === "open-cart" || action === "reload-orders") {
       // From a section page the nav entry must leave the section and open the cart and orders overview.
-      if (action === "orders" && state.user?.id && state.profile?.role === "customer") state.view = "orders";
+      if ((action === "orders" || action === "open-cart") && state.user?.id && state.profile?.role === "customer") state.view = "orders";
       await refreshMyOrders();
+      if (action === "open-cart") window.scrollTo({ top: 0 });
     } else if (action === "open-notification-order") {
       const card = document.getElementById(`order-${button.dataset.orderId}`);
       if (!card) throw new Error("الطلب مش ظاهر في القائمة.");
