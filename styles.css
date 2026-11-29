@@ -2006,3 +2006,6 @@ body.kb-open .cart-bar { display: none; }
 .support-call-btns .btn{min-height:46px;display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px}
 .support-call-btns .btn-primary{background:#fff;color:#0f766e}
 .support-call-btns .btn-secondary{background:#25d366;color:#053b1c;border:0;font-weight:800}
+.support-form label{display:grid;gap:8px;font-weight:700}
+.support-form textarea{width:100%;min-height:96px;box-sizing:border-box;border-radius:14px;resize:none}
+.support-call bdi{font-weight:800;letter-spacing:.5px}
