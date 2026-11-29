@@ -54,6 +54,8 @@ const state = {
   nursingTimeRetry: null,
   changeRequests: [],
   notifications: [],
+  loyalty: null,
+  confirmedOrderIds: [],
   opsChangeRequests: [],
   deliveries: null,
   doctors: null,
@@ -456,6 +458,7 @@ function orderCard(order) {
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
       ${changeRequestPanel(order)}
+      ${order.status === "done" ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">أكد إنك استلمت الطلب</button>`) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
         ${order.status === "new" ? `<button class="btn btn-outline btn-small" data-action="customer-cancel-order" data-order-id="${escapeHTML(order.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التأكيد</button>` : ""}
@@ -1436,6 +1439,15 @@ function deliverySection() {
 // Overview only: every section keeps its own cart and its own checkout. Nothing here merges carts.
 const CART_SECTION_TITLES = { market: "سلة الماركت", food: "سلة المطاعم", supplies: "سلة المستلزمات الطبية" };
 function cartCountAll() { return CART_CATEGORIES.reduce((n, category) => n + (state.carts?.[category] || []).reduce((m, l) => m + (Number(l.qty) || 0), 0), 0); }
+const LOYALTY_TIER = { basic: "عضو", silver: "فضي", gold: "ذهبي" };
+function loyaltyCard() {
+  const l = state.loyalty;
+  if (!l) return "";
+  const n = (v) => new Intl.NumberFormat("ar-EG").format(Number(v) || 0);
+  const next = l.next_tier_points ? `<span class="ly-next">باقي ${n(Math.max(0, l.next_tier_points - l.points))} نقطة للمستوى الجاي</span>` : '<span class="ly-next">وصلت لأعلى مستوى</span>';
+  return `<section class="ly-card"><div class="ly-top"><span class="ly-tier ly-${escapeHTML(l.tier)}">${LOYALTY_TIER[l.tier] || "عضو"}</span><strong>مكافآت وصلة</strong></div><div class="ly-nums"><div><b>${n(l.points)}</b><small>نقطة</small></div><div><b>${n(l.cashback_egp)} ج.م</b><small>رصيد كاش باك</small></div><div><b>${n(l.confirmed_orders)}</b><small>طلب مؤكد</small></div></div>${next}<p class="ly-note">النقاط والكاش باك بتتسجل بعد ما تأكد استلام الطلب. الكاش باك خصم على طلب جاي، مفيش سحب نقدي. نسخة تجريبية.</p></section>`;
+}
+
 function pendingCartsOverview() {
   const open = CART_CATEGORIES.filter((category) => cartLines(category).length);
   if (!open.length) return `<div class="pending-carts is-empty" id="my-cart"><h3>سلتي</h3><p class="cart-empty">سلتك فاضية دلوقتي. ضيف منتجات من الماركت أو المطاعم وهتلاقيها هنا.</p><div class="cart-empty-actions"><button class="btn btn-primary btn-small" data-action="sector" data-sector="market">الماركت</button><button class="btn btn-outline btn-small" data-action="sector" data-sector="food">المطاعم</button></div></div>`;
@@ -1452,6 +1464,7 @@ function ordersView() {
       <div class="section-heading"><div><span class="eyebrow">حساب العميل</span><h1>طلباتي</h1></div><button class="btn btn-outline btn-small" data-action="reload-orders">تحديث</button></div>
       ${pendingCartsOverview()}
       ${appointmentAlert()}
+      ${loyaltyCard()}
       ${pushSection()}
       ${notificationsSection()}
       ${state.myOrders.length
@@ -2074,6 +2087,8 @@ async function fetchCustomerData() {
     soft(() => dataApi.getDoctors(), null).then((v) => { state.doctors = v; }),
     soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
     soft(() => dataApi.getNursingItems(), null).then((v) => { state.nursingItems = v; }),
+    soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }),
+    soft(() => dataApi.getMyConfirmedOrderIds(), []).then((v) => { state.confirmedOrderIds = v; }),
     loadMedicalNotes(), loadCourses(), sessionsP, labP, productsP
   ]);
   const [orders, located, changes, notifications] = await hard;
@@ -3014,6 +3029,16 @@ root.addEventListener("click", async (event) => {
     } else if (action === "nursing-time-skip") {
       state.nursingTimeRetry = null;
       render();
+    } else if (action === "confirm-receipt") {
+      const orderId = button.dataset.orderId;
+      if (!orderId) throw new Error("الطلب غير محدد.");
+      await runWithBusyState(state, async () => {
+        await dataApi.confirmOrderReceipt(orderId);
+        state.confirmedOrderIds = await dataApi.getMyConfirmedOrderIds();
+        state.loyalty = await dataApi.getMyLoyalty();
+        showToast("تم تأكيد الاستلام، شكرًا ليك", "success");
+        render();
+      });
     } else if (action === "customer-cancel-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
       if (CONFIG.isPublicPreview) throw new Error("إلغاء الطلبات متوقف في نسخة المعاينة.");
