@@ -1902,3 +1902,8 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .cash-ledger .btn { width: 100%; }
 .cash-ledger .order-meta { display: grid !important; gap: 10px; justify-items: stretch; }
 .cash-ledger .order-meta span { text-align: start; line-height: 1.7; }
+#clinic-fees-admin form { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--ds-line); }
+#clinic-fees-admin form:first-of-type { border-top: 0; }
+#clinic-fees-admin label { display: grid; gap: 6px; font-weight: 600; }
+#clinic-fees-admin input { width: 100%; min-height: 44px; box-sizing: border-box; }
+#clinic-fees-admin form .btn { width: 100%; }
