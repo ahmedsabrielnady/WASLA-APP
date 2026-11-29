@@ -1804,3 +1804,10 @@ body:has(.cart-bar) { padding-bottom: 88px; }
 .cart-bar b { font-size: 15.5px; font-weight: 800; } .cart-bar small { font-size: 12px; } .cart-bar strong { font-size: 17px; font-weight: 800; }
 @keyframes barin { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ad-ticker { -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.product-card.pcv2 .pc-tile { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: auto; min-height: 0; aspect-ratio: 1 / 1; border-radius: 14px; }
+.product-card.pcv2 .pc-tile > svg { position: static; width: 44px; height: 44px; margin: 0; }
+.product-card.pcv2 .pc-ctl { position: absolute; bottom: 8px; inset-inline-end: 8px; z-index: 1; }
+.product-card.pcv2 .pc-ctl .add-btn { min-width: 36px; width: 36px; height: 36px; padding: 0; margin: 0; border-radius: 50%; }
+.product-card.pcv2 .pc-ctl .stepper { width: auto; }
+#toast { bottom: 24px; }
+body:has(.cart-bar) #toast { bottom: 90px; }
