@@ -1945,3 +1945,6 @@ label[hidden]{display:none !important}
 @keyframes stepper-pop { from { transform: scale(.55); opacity: .5; } 60% { transform: scale(1.06); opacity: 1; } to { transform: scale(1); } }
 .pcv2 .stepper.pop { transform-origin: 18px 50%; animation: stepper-pop .24s var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { .pcv2 .stepper.pop { animation: none; } }
+
+.cart-bar { transition: opacity .18s var(--ease), transform .18s var(--ease); }
+.cart-bar.is-hidden { opacity: 0; transform: translateY(16px); pointer-events: none; }
