@@ -2,7 +2,7 @@
 export const PRODUCT_AISLES = [
   ["dairy", "ألبان وأجبان"], ["grains", "أرز ومكرونة"], ["oils", "زيوت وسمن"], ["canned", "معلبات"], ["drinks", "مشروبات"],
   ["snacks", "سناكس وحلويات"], ["produce", "خضار وفاكهة"], ["meat", "لحوم ودواجن"], ["bakery", "مخبوزات"], ["coffee", "بن وشاي"],
-  ["cleaning", "منظفات"], ["personal", "عناية شخصية"], ["household", "أدوات منزلية"], ["baby", "مستلزمات أطفال"], ["other", "أخرى"]
+  ["cleaning", "منظفات"], ["personal", "عناية شخصية"], ["household", "أدوات منزلية"], ["baby", "مستلزمات أطفال"], ["clothing", "ملابس"], ["other", "أخرى"]
 ];
 
 const HEADER_MAP = {
