@@ -2349,3 +2349,4 @@ html[data-theme=dark] .grp-chip { background: #162329; border-color: #242a2e; co
 html[data-theme=dark] .grp-chip.is-active { background: var(--th); border-color: var(--th); color: #fff; }
 .grp-tile:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: center; min-height: 84px; gap: 14px; flex-wrap: wrap; }
 .grp-tile:last-child:nth-child(odd) small { flex-basis: 100%; margin-inline-start: 66px; margin-top: -10px; }
+.grp-bar-flat { position: static; margin: 4px 0 12px; }
