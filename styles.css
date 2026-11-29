@@ -1936,3 +1936,6 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .ps-sheet .btn-cta { background: #0e7a4a; color: #fff; text-align: center; border-radius: 14px; min-height: 52px; font-weight: 800; }
 .ps-sheet .cart-clear-link { background: transparent; text-align: center; min-height: 40px; }
 .ps-sheet .ps-note input { border: 1px solid #c9d6d2; background: #fff; }
+.cart-line:has(.cl-sub) { grid-template-columns: auto 1fr auto; row-gap: 6px; }
+.cart-line:has(.cl-sub) .cl-name { grid-column: 1 / -1; }
+.cart-line:has(.cl-sub) .cl-price { text-align: end; }
