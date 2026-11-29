@@ -8,6 +8,7 @@ import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
+import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 
@@ -946,16 +947,23 @@ function merchantProductsSection() {
   const rows = pagedRows("merchantProducts", state.merchantProducts, (p) => `
     <article class="order-card">
       <div class="order-card-top"><strong>${escapeHTML(p.name)}</strong><span class="status-pill">${!p.active ? "مخفي" : (Number(p.stock) <= 0 ? "نفد · مخفي عن العملاء" : "ظاهر للعملاء")}</span></div>
-      <div class="order-meta"><span>${escapeHTML(PRODUCT_CATEGORY_LABELS[p.category] || p.category)} · المخزون ${escapeHTML(p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}</strong></div>
+      <div class="order-meta"><span>${escapeHTML(PRODUCT_CATEGORY_LABELS[p.category] || p.category)} · المخزون ${escapeHTML(isWeightProduct(p) ? formatWeight(p.stock) : p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}${isWeightProduct(p) ? " / كجم" : ""}</strong></div>
       <form data-form="product-edit" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>الاسم<input name="name" maxlength="120" value="${escapeHTML(p.name)}" required></label>
         <label>التصنيف<select name="category">${Object.entries(PRODUCT_CATEGORY_LABELS).map(([k, v]) => `<option value="${k}" ${k === p.category ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label>السعر بالجنيه<input type="number" name="price" min="1" max="100000" value="${escapeHTML(p.price_egp)}" required></label>
+        <label>${isWeightProduct(p) ? "السعر للكيلو بالجنيه" : "السعر بالجنيه"}<input type="number" name="price" min="1" max="100000" value="${escapeHTML(p.price_egp)}" required></label>
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ الاسم والسعر والتصنيف</button></div>
       </form>
-      <form data-form="product-stock" data-product-id="${escapeHTML(p.id)}" novalidate>
-        <label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>
+      <form data-form="product-stock" data-product-id="${escapeHTML(p.id)}" ${isWeightProduct(p) ? 'data-weight="1"' : ""} novalidate>
+        ${isWeightProduct(p) ? `<label>المخزون بالكيلو<input type="number" name="stock" min="0" max="1000" step="0.25" value="${escapeHTML(String(Number(p.stock) / 1000))}" required></label>` : `<label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>`}
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ المخزون</button><button class="btn btn-outline btn-small" type="button" data-action="toggle-product" data-product-id="${escapeHTML(p.id)}" data-active="${p.active ? "no" : "yes"}" ${disabled}>${p.active ? "إخفاء" : "إظهار"}</button></div>
+      </form>
+      <form data-form="product-sale" data-product-id="${escapeHTML(p.id)}" novalidate>
+        <label>طريقة البيع<select name="soldBy"><option value="unit" ${isWeightProduct(p) ? "" : "selected"}>بالقطعة</option><option value="weight" ${isWeightProduct(p) ? "selected" : ""}>بالوزن (السعر للكيلو)</option></select></label>
+        <label>خطوة الوزن<select name="stepG">${WEIGHT_STEPS.map((g) => `<option value="${g}" ${Number(p.weight_step_g || 250) === g ? "selected" : ""}>${escapeHTML(formatWeight(g))}</option>`).join("")}</select></label>
+        <label>خيارات للعميل (سطر لكل مجموعة)<textarea name="options" rows="3" maxlength="600" placeholder="التحميص*: فاتح، وسط، غامق&#10;النوع: سادة، محوج +5">${escapeHTML(optionsToText(p.options))}</textarea></label>
+        <p class="muted">النجمة بعد الاسم تعني اختيار إجباري. "+ رقم" بعد الخيار يزود السعر بالجنيه.</p>
+        <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ طريقة البيع</button></div>
       </form>
     </article>`);
   return `
@@ -1176,7 +1184,7 @@ function persistCart(category) {
   if (!key) return;
   const lines = state.carts?.[category] || [];
   try {
-    if (lines.length) localStorage.setItem(key, JSON.stringify(lines.map((line) => ({ id: Number(line.id), qty: Number(line.qty) }))));
+    if (lines.length) localStorage.setItem(key, JSON.stringify(lines.map((line) => ({ id: Number(line.id), qty: Number(line.qty), weightG: line.weightG ? Number(line.weightG) : undefined, opts: line.opts && Object.keys(line.opts).length ? line.opts : undefined, note: line.note || undefined }))));
     else localStorage.removeItem(key);
   } catch { /* private mode: the cart simply stays in memory */ }
 }
@@ -1225,9 +1233,21 @@ function restoreCarts() {
     const lines = [];
     for (const entry of Array.isArray(saved) ? saved : []) {
       const product = state.products.find((p) => Number(p.id) === Number(entry?.id) && (p.category || "market") === category);
-      if (!product || lines.some((line) => Number(line.id) === Number(product.id))) continue;
-      const qty = Math.min(Number(entry.qty) || 0, 20, Number(product.stock) || 0);
-      if (qty >= 1 && lines.length < 10) lines.push({ id: product.id, qty });
+      if (!product) continue;
+      const opts = entry.opts && typeof entry.opts === "object" ? entry.opts : {};
+      if (!validSelection(product, opts) || missingRequired(product, opts)) continue;
+      const line = { id: product.id, qty: 1, opts, note: String(entry.note || "").slice(0, 60) };
+      if (isWeightProduct(product)) {
+        const step = Number(product.weight_step_g) || 250;
+        const w = Math.min(Number(entry.weightG) || 0, MAX_WEIGHT_G, Number(product.stock) || 0);
+        if (w < step || w % step !== 0) continue;
+        line.weightG = w;
+      } else {
+        line.qty = Math.min(Number(entry.qty) || 0, 20, Number(product.stock) || 0);
+        if (line.qty < 1) continue;
+      }
+      if (lines.some((l) => lineKey(l) === lineKey(line))) continue;
+      if (lines.length < 10) lines.push(line);
     }
     state.carts[category] = lines;
     persistCart(category);
@@ -1238,8 +1258,7 @@ function cartLines(category) {
   return (state.carts?.[category] || []).map((line) => {
     const product = (state.products || []).find((p) => String(p.id) === String(line.id));
     if (!product) return null;
-    const unit = product.discount_price_egp ?? product.price_egp;
-    return { product, qty: line.qty, unit, total: unit * line.qty, merchant: String(product.merchant_id || "") };
+    return { product, qty: line.qty, weightG: line.weightG, opts: line.opts || {}, note: line.note || "", key: lineKey(line), unit: unitPrice(product, line.opts), total: lineTotal(product, line), merchant: String(product.merchant_id || "") };
   }).filter(Boolean);
 }
 
@@ -1256,10 +1275,10 @@ function cartPanel(category) {
     const subtotal = rows.reduce((sum, row) => sum + row.total, 0);
     const trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
     return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong class="cart-store">${escapeHTML(String(name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</strong>
-      ${rows.map((row) => `<div class="cart-line"><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</span>
-        <div class="cl-step"><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-delta="-1">−</button><b>${escapeHTML(String(row.qty))}</b><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-delta="1">+</button></div>
+      ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); return `<div class="cart-line"><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span>
+        <div class="cl-step"><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="-1">−</button><b>${w ? escapeHTML(formatWeight(row.weightG)) : escapeHTML(String(row.qty))}</b><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="1">+</button></div>
         <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
-        <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}">${trash}</button></div>`).join("")}
+        <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}
       <div class="cart-subtotal"><span>إجمالي المتجر</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div></div>`;
   }).join("");
   const grand = lines.reduce((sum, row) => sum + row.total, 0);
@@ -1284,21 +1303,25 @@ function storeHero(category, title, intro) {
 
 function productCard(p, category) {
   const price = p.discount_price_egp ?? p.price_egp;
-  const inCart = (state.carts?.[category] || []).find((line) => String(line.id) === String(p.id))?.qty || 0;
+  const sheetProduct = needsSheet(p);
+  const inCart = (state.carts?.[category] || []).filter((line) => String(line.id) === String(p.id)).reduce((n, line) => n + (sheetProduct ? 1 : Number(line.qty) || 0), 0);
   const store = state.merchantNames?.[p.merchant_id];
   const aisle = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
   const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
   const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
   const cleanName = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
-  const ctrl = inCart
+  const ctrl = sheetProduct
+    ? `<button type="button" class="add-btn" aria-label="اختر ${escapeHTML(cleanName)} وأضفه للسلة" data-action="ps-open" data-category="${category}" data-product="${escapeHTML(p.id)}">${inCart ? escapeHTML(String(inCart)) : "+"}</button>`
+    : inCart
     ? `<div class="stepper"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
     : `<button type="button" class="add-btn" aria-label="أضف ${escapeHTML(cleanName)} للسلة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button>`;
-  const low = p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
+  const wk = isWeightProduct(p);
+  const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
   return `<article class="product-card pcv2" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
     <div class="pc-tile product-art">${icon(ICON_SVG.market)}${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}<div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div></div>
     <h3>${escapeHTML(cleanName)}</h3>
-    <p class="product-meta">${escapeHTML([p.unit, aisle].filter(Boolean).join(" · "))}</p>
-    <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}</strong>${was}${low}</div>
+    <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
+    <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
   </article>`;
 }
 
@@ -1870,6 +1893,27 @@ function orderModal() {
   `;
 }
 
+function productSheetView() {
+  const sh = state.psheet;
+  if (!sh) return "";
+  const p = (state.products || []).find((x) => String(x.id) === String(sh.id));
+  if (!p) return "";
+  const w = isWeightProduct(p);
+  const total = lineTotal(p, { weightG: sh.weightG, qty: sh.qty, opts: sh.opts });
+  const name = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
+  const groups = (p.options || []).map((g) => `<fieldset class="ps-group"><legend>${escapeHTML(g.label)}${g.required ? " <small>مطلوب</small>" : ""}</legend><div class="ps-chips">${(g.choices || []).map((c) => { const on = sh.opts?.[g.label] === c.label; return `<button type="button" class="ps-chip ${on ? "is-on" : ""}" aria-pressed="${on}" data-action="ps-opt" data-group="${escapeHTML(g.label)}" data-choice="${escapeHTML(c.label)}">${escapeHTML(c.label)}${c.delta_egp ? ` <small>+${escapeHTML(formatEGP(c.delta_egp))}${w ? " / كجم" : ""}</small>` : ""}</button>`; }).join("")}</div></fieldset>`).join("");
+  const amount = w
+    ? `<div class="ps-qty"><button type="button" aria-label="إنقاص الوزن" data-action="ps-w" data-delta="-1">−</button><b>${escapeHTML(formatWeight(sh.weightG))}</b><button type="button" aria-label="زيادة الوزن" data-action="ps-w" data-delta="1">+</button></div>`
+    : `<div class="ps-qty"><button type="button" aria-label="إنقاص" data-action="ps-q" data-delta="-1">−</button><b>${escapeHTML(String(sh.qty))}</b><button type="button" aria-label="زيادة" data-action="ps-q" data-delta="1">+</button></div>`;
+  return `<div class="menu-scrim" data-action="ps-close"></div><div class="menu-sheet ps-sheet" role="dialog" aria-label="${escapeHTML(name)}"><span class="menu-grab"></span>
+    <div class="ps-head"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(formatEGP(p.discount_price_egp ?? p.price_egp))}${w ? " / كجم" : ""}</span></div>
+    <div class="ps-row"><span>${w ? "الوزن" : "الكمية"}</span>${amount}</div>
+    ${groups}
+    <label class="ps-note">ملاحظة (اختياري)<input data-ps-note maxlength="60" value="${escapeHTML(sh.note || "")}" placeholder="${w ? "مثال: طحن ناعم" : "مثال: من غير تغليف"}"></label>
+    <button type="button" class="btn btn-primary btn-cta" data-action="ps-add">أضف للسلة · ${escapeHTML(formatEGP(total))}</button>
+    <button type="button" class="cart-clear-link" data-action="ps-close">إلغاء</button></div>`;
+}
+
 function modalView() {
   if (state.modal === "auth") return authModal();
   if (state.modal === "password-reset") return passwordResetModal();
@@ -1898,6 +1942,7 @@ function render() {
       <small>وصلة · شبين القناطر</small>
     </footer>
     ${modalView()}
+    ${productSheetView()}
   `;
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
@@ -2619,6 +2664,63 @@ root.addEventListener("click", async (event) => {
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
     if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "provider-filter") { state.providerFilter = button.dataset.filter || ""; state.listLimits = { ...(state.listLimits || {}), providerOrders: ORDERS_PAGE_SIZE }; render(); return; }
+    if (typeof action === "string" && action.startsWith("ps-")) {
+      try {
+        if (action === "ps-open") {
+          if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+          if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
+          const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
+          if (!product) throw new Error("المنتج مش متاح.");
+          state.psheet = { id: product.id, category: button.dataset.category, weightG: Number(product.weight_step_g) || 250, qty: 1, opts: {}, note: "" };
+          render();
+          return;
+        }
+        const sh = state.psheet;
+        if (!sh) return;
+        const product = (state.products || []).find((p) => String(p.id) === String(sh.id));
+        sh.note = root.querySelector("[data-ps-note]")?.value ?? sh.note;
+        if (action === "ps-close" || !product) { state.psheet = null; render(); return; }
+        if (action === "ps-opt") {
+          const g = button.dataset.group, c = button.dataset.choice;
+          const def = (product.options || []).find((x) => x.label === g);
+          if (sh.opts[g] === c) { if (!def?.required) delete sh.opts[g]; } else sh.opts[g] = c;
+        } else if (action === "ps-w") {
+          const step = Number(product.weight_step_g) || 250;
+          const cap = Math.min(MAX_WEIGHT_G, Math.floor(Number(product.stock) / step) * step);
+          sh.weightG = Math.max(step, Math.min(cap, sh.weightG + (Number(button.dataset.delta) < 0 ? -step : step)));
+        } else if (action === "ps-q") {
+          sh.qty = Math.max(1, Math.min(20, Number(product.stock) || 1, sh.qty + (Number(button.dataset.delta) < 0 ? -1 : 1)));
+        } else if (action === "ps-add") {
+          const miss = missingRequired(product, sh.opts);
+          if (miss) throw new Error(`اختار ${miss} الأول.`);
+          const category = sh.category;
+          if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
+          const lines = state.carts[category] || [];
+          const fresh = { id: product.id, qty: sh.qty, weightG: isWeightProduct(product) ? sh.weightG : undefined, opts: { ...sh.opts }, note: String(sh.note || "").trim().slice(0, 60) };
+          const existing = lines.find((line) => lineKey(line) === lineKey(fresh));
+          if (isWeightProduct(product)) {
+            const w = (existing?.weightG || 0) + fresh.weightG;
+            if (w > MAX_WEIGHT_G) throw new Error("الحد الأقصى 20 كجم للصنف.");
+            if (w > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + formatWeight(product.stock) + ".");
+            fresh.weightG = w; fresh.qty = 1;
+          } else {
+            const q = (existing?.qty || 0) + fresh.qty;
+            if (q > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
+            if (q > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
+            fresh.qty = q;
+          }
+          if (!existing && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
+          state.carts[category] = existing ? lines.map((line) => (line === existing ? fresh : line)) : [...lines, fresh];
+          persistCart(category);
+          state.psheet = null;
+          const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
+          if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
+          showToast("اتضاف للسلة");
+        }
+        render();
+      } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
+      return;
+    }
     if (action === "menu") { state.menuOpen = !state.menuOpen; render(); return; }
     if (state.menuOpen) state.menuOpen = false;
     if (action === "auth") openAuth("login");
@@ -2856,12 +2958,23 @@ root.addEventListener("click", async (event) => {
         if (!product || (product.category || "market") !== category) throw new Error("المنتج مش متاح.");
         const delta = Number(button.dataset.delta) < 0 ? -1 : 1;
         const lines = state.carts[category] || [];
-        const existing = lines.find((line) => String(line.id) === String(product.id));
-        const next = (existing?.qty || 0) + delta;
-        if (next > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
-        if (next > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
-        if (!existing && delta > 0 && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
-        state.carts[category] = next <= 0 ? lines.filter((line) => line !== existing) : existing ? lines.map((line) => (line === existing ? { ...line, qty: next } : line)) : [...lines, { id: product.id, qty: next }];
+        const key = button.dataset.key || lineKey({ id: product.id });
+        const existing = lines.find((line) => lineKey(line) === key);
+        let next;
+        if (isWeightProduct(product)) {
+          if (!existing) throw new Error("اختر الوزن والخيارات الأول.");
+          const step = Number(product.weight_step_g) || 250;
+          next = (existing.weightG || 0) + delta * step;
+          if (next > MAX_WEIGHT_G) throw new Error("الحد الأقصى 20 كجم للصنف.");
+          if (next > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + formatWeight(product.stock) + ".");
+          state.carts[category] = next < step ? lines.filter((line) => line !== existing) : lines.map((line) => (line === existing ? { ...line, weightG: next } : line));
+        } else {
+          next = (existing?.qty || 0) + delta;
+          if (next > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
+          if (next > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
+          if (!existing && delta > 0 && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
+          state.carts[category] = next <= 0 ? lines.filter((line) => line !== existing) : existing ? lines.map((line) => (line === existing ? { ...line, qty: next } : line)) : [...lines, { id: product.id, qty: next, opts: {}, note: "" }];
+        }
         persistCart(category);
         const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
         if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
@@ -3139,7 +3252,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "cart-remove") {
       const category = button.dataset.category;
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
-      state.carts[category] = (state.carts[category] || []).filter((line) => String(line.id) !== String(button.dataset.product));
+      state.carts[category] = (state.carts[category] || []).filter((line) => lineKey(line) !== (button.dataset.key || lineKey({ id: button.dataset.product })));
       persistCart(category);
       render();
     } else if (action === "cart-clear") {
@@ -3439,12 +3552,25 @@ root.addEventListener("submit", async (event) => {
       });
       render();
     }
+    if (form.dataset.form === "product-sale") {
+      if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
+      const data = new FormData(form);
+      const parsed = parseOptionsText(data.get("options"));
+      if (parsed.error) throw new Error(parsed.error);
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.setProductSaleOptions(form.dataset.productId, { soldBy: data.get("soldBy"), stepG: data.get("stepG"), options: parsed.options });
+        await loadHealthWork();
+        showToast("تم حفظ طريقة البيع.", "success");
+      });
+      render();
+    }
     if (form.dataset.form === "product-stock") {
       if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
       const data = new FormData(form);
       await runWithBusyState(state, async () => {
         render();
-        await dataApi.updateProduct(form.dataset.productId, { stock: data.get("stock") });
+        await dataApi.updateProduct(form.dataset.productId, { stock: form.dataset.weight ? Math.round(Number(data.get("stock")) * 1000) : data.get("stock") });
         await loadHealthWork();
         showToast("تم حفظ المخزون.", "success");
       });
@@ -3520,6 +3646,7 @@ root.addEventListener("submit", async (event) => {
       const product = (state.products || []).find((p) => String(p.id) === String(values.product));
       if (!product) throw new Error("اختر المنتج.");
       if ((product.category || "market") !== category) throw new Error("هذا المنتج ليس من هذا القسم.");
+      if (needsSheet(product)) throw new Error("اختر الوزن والخيارات من بطاقة المنتج.");
       const qty = Number(values.qty);
       if (!Number.isInteger(qty) || qty < 1 || qty > 20) throw new Error("الكمية من 1 إلى 20.");
       const lines = state.carts[category] || [];
@@ -3543,7 +3670,7 @@ root.addEventListener("submit", async (event) => {
       if (values.terms !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
       const category = form.dataset.category;
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
-      const lines = (state.carts[category] || []).map((line) => ({ product: line.id, qty: line.qty }));
+      const lines = (state.carts[category] || []).map((line) => toRpcLine((state.products || []).find((p) => String(p.id) === String(line.id)) || {}, line));
       if (!lines.length) throw new Error("السلة فارغة.");
       const addr = String(values.address ?? "").trim();
       if (addr.length < 5 || /^موقعي( الحالي)?$/.test(addr)) throw new Error("اكتب عنوان التسليم بالتفصيل: الشارع ورقم العقار والدور.");
