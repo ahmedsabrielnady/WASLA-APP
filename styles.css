@@ -1955,6 +1955,7 @@ label[hidden]{display:none !important}
 .product-card[data-aisle-ico="clothing"] .product-art { background: #e4ecf8; color: #2f5fa8; }
 .product-card[data-aisle-ico="coffee"] .product-art { background: #f1e4d8; color: #7a4a26; }
 .product-card[data-aisle-ico="produce"] .product-art { background: #e3f3e2; color: #2c8a3d; }
+.product-card[data-aisle-ico="fruit"] .product-art { background: #fde7e4; color: #c8412f; }
 .product-card[data-aisle-ico="grains"] .product-art { background: #f6ecd2; color: #94701c; }
 .product-card[data-aisle-ico="canned"] .product-art { background: #fbe6d9; color: #b3541e; }
 .product-card[data-aisle-ico="personal"] .product-art { background: #e0f2f4; color: #1b7f8c; }
@@ -2298,6 +2299,7 @@ html[data-theme=dark] .ps-sheet .ps-note input{border:1px solid #4e5956;backgrou
 html[data-theme=dark] .product-card[data-aisle-ico="clothing"] .product-art{background:#1f2b3c;color:#668fcd}
 html[data-theme=dark] .product-card[data-aisle-ico="coffee"] .product-art{background:#433527;color:#d5aa8a}
 html[data-theme=dark] .product-card[data-aisle-ico="produce"] .product-art{background:#273b25;color:#7ed08d}
+html[data-theme=dark] .product-card[data-aisle-ico="fruit"] .product-art{background:#3b2523;color:#e8877a}
 html[data-theme=dark] .product-card[data-aisle-ico="grains"] .product-art{background:#493e22;color:#debe75}
 html[data-theme=dark] .product-card[data-aisle-ico="canned"] .product-art{background:#462c1b;color:#dc8b5d}
 html[data-theme=dark] .product-card[data-aisle-ico="personal"] .product-art{background:#243b3d;color:#7bd3df}
