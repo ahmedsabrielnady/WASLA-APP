@@ -1864,3 +1864,7 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .pending-carts:not(.is-empty) > .muted { font-size: 13.5px; margin: 0; }
 .pending-carts:not(.is-empty) > h4 { font-size: 13.5px; font-weight: 600; color: #6b766f; margin: 4px 0 0; }
 .pg .btn-primary { background: #0e7a4a; border-color: #0e7a4a; color: #fff; }
+.course-avatar { overflow: hidden; padding: 0; }
+.course-avatar svg { display: block; }
+.prov-wrap .page-panel, .prov-wrap .notifications-box { border-inline-start-width: 1px; }
+.course-avatar { width: 36px; height: 36px; flex: none; }
