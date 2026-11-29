@@ -127,3 +127,29 @@ export function roundPrices(rows) {
     return Number.isFinite(n) && String(r.price).trim() !== "" && !Number.isInteger(n) ? { ...r, price: String(Math.round(n)) } : r;
   });
 }
+
+// Two-level shopping structure. Level 1 is the sector (سوبر ماركت, تسوق), level 2 is a group, level 3 is an aisle filter.
+// The token "none" means products without an aisle (kept in the grocery group so nothing disappears).
+export const STORE_SECTORS = {
+  market: { title: "سوبر ماركت", back: "سوبر ماركت", groups: [
+    { code: "grocery", label: "بقالة", sub: "ألبان وأرز وزيوت ومعلبات", aisles: ["dairy", "grains", "oils", "canned", "drinks", "snacks", "bakery", "coffee", "none"] },
+    { code: "fruit", label: "فاكهة", sub: "اطلب بالكيلو", aisles: ["fruit"] },
+    { code: "veg", label: "خضار", sub: "اطلب بالكيلو", aisles: ["produce"] },
+    { code: "meat", label: "لحوم ودواجن", sub: "", aisles: ["meat"] },
+    { code: "care", label: "منظفات وعناية", sub: "منظفات وعناية شخصية وأطفال", aisles: ["cleaning", "personal", "baby"] }
+  ] },
+  shop: { title: "تسوق", back: "تسوق", groups: [
+    { code: "home", label: "أدوات منزلية", sub: "", aisles: ["household"] },
+    { code: "clothes", label: "ملابس", sub: "", aisles: ["clothing"] },
+    { code: "misc", label: "منوعات", sub: "", aisles: ["other"] }
+  ] }
+};
+export function storeGroup(sector, code) { return (STORE_SECTORS[sector]?.groups || []).find((g) => g.code === code) || null; }
+export function sectorAisles(sector) { return (STORE_SECTORS[sector]?.groups || []).flatMap((g) => g.aisles); }
+export function aisleLabel(code) { return (PRODUCT_AISLES.find((a) => a[0] === code) || [])[1] || (code === "none" ? "منتجات أخرى" : ""); }
+// Which sector and group an aisle code belongs to (null aisle belongs to grocery).
+export function groupOfAisle(code) {
+  const c = code || "none";
+  for (const [sector, def] of Object.entries(STORE_SECTORS)) for (const g of def.groups) if (g.aisles.includes(c)) return { sector, group: g.code };
+  return null;
+}
