@@ -1813,3 +1813,31 @@ body:has(.cart-bar) { padding-bottom: 88px; }
 body:has(.cart-bar) #toast { bottom: 90px; }
 .secb .secb-art { display: grid; place-items: center; padding: 0; }
 .secb .secb-art svg { width: 24px !important; height: 24px !important; stroke: currentColor; }
+
+/* Orders history cards */
+.oc-group { margin: 18px 2px 2px; font-size: 13.5px; font-weight: 800; color: var(--ds-muted); }
+.orders-list > .oc-group:first-child { margin-top: 4px; }
+.oc-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+.oc-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--th, var(--ds-brand)) 12%, #fff); color: var(--th, var(--ds-brand)); }
+.oc-ico svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.75; }
+.oc-main { display: grid; gap: 2px; min-width: 0; }
+.oc-title { font-size: 15.5px; font-weight: 700; line-height: 1.4; color: var(--ds-ink); overflow-wrap: anywhere; }
+.oc-sub { font-size: 12.5px; color: var(--ds-muted); }
+.oc-ref { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.oc-side { display: grid; justify-items: end; gap: 6px; }
+.oc-price { font-size: 15.5px; font-weight: 800; white-space: nowrap; }
+.oc-head + .order-detail, .oc-head ~ .order-meta { margin-top: 8px; }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #eef2ef; color: #3c4b42; }
+.status-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.status-pill.st-new { background: #fff4d6; color: #8a5a00; } .status-pill.st-confirmed, .status-pill.st-in_progress { background: #e3f0ff; color: #1556b0; }
+.status-pill.st-done { background: #dff5e8; color: #0a6b3c; } .status-pill.st-cancelled { background: #fde8e6; color: #a8281c; }
+
+/* Account menu: bottom sheet */
+.menu-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(16,28,21,.45); animation: fadein .18s ease both; }
+.menu-sheet { position: fixed; z-index: 91; top: auto; bottom: 0; inset-inline: 0; width: auto; max-width: 560px; margin: 0 auto; border-radius: 22px 22px 0 0; border: 0; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); box-shadow: var(--sh-3); animation: sheetup .22s var(--ease) both; }
+.menu-grab { display: block; width: 40px; height: 4px; border-radius: 4px; background: #d6ddd8; margin: 4px auto 10px; }
+.menu-sheet button { min-height: 52px; font-size: 15.5px; }
+.menu-sheet .menu-divide { border-top: 1px solid var(--ds-line); border-radius: 0; margin-top: 4px; color: var(--ds-muted); }
+.menu-sheet .menu-out { border-radius: 0; }
+@keyframes sheetup { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
