@@ -438,11 +438,13 @@ function orderCardsGrouped(items) {
   return out;
 }
 
+function orderIconKey(order) { if (order.sector !== "store") return order.sector || "market"; return /^المطعم/.test(orderItemName(order)) ? "food" : "market"; }
+
 function orderCard(order) {
   const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر يتحدد بالاتفاق") : formatEGP(order.price_egp);
   return `
     <article class="order-card" id="order-${escapeHTML(order.id)}">
-      <div class="oc-head" data-theme="${escapeHTML(order.sector || "")}"><span class="oc-ico">${icon(sectorIconSvg(order.sector))}</span>
+      <div class="oc-head" data-theme="${escapeHTML(orderIconKey(order))}"><span class="oc-ico">${icon(sectorIconSvg(orderIconKey(order)))}</span>
         <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">#${escapeHTML(String(order.ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}</span></div>
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
