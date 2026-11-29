@@ -1315,7 +1315,7 @@ function productCard(p, category) {
   const ctrl = sheetProduct
     ? `<button type="button" class="add-btn" aria-label="اختر ${escapeHTML(cleanName)} وأضفه للسلة" data-action="ps-open" data-category="${category}" data-product="${escapeHTML(p.id)}">${inCart ? escapeHTML(String(inCart)) : "+"}</button>`
     : inCart
-    ? `<div class="stepper"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
+    ? `<div class="stepper ${String(state.popProduct) === String(p.id) ? "pop" : ""}"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
     : `<button type="button" class="add-btn" aria-label="أضف ${escapeHTML(cleanName)} للسلة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button>`;
   const wk = isWeightProduct(p);
   const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
@@ -2962,6 +2962,7 @@ root.addEventListener("click", async (event) => {
         const lines = state.carts[category] || [];
         const key = button.dataset.key || lineKey({ id: product.id });
         const existing = lines.find((line) => lineKey(line) === key);
+        if (!existing && delta > 0) { state.popProduct = String(product.id); setTimeout(() => { state.popProduct = null; }, 700); }
         let next;
         if (isWeightProduct(product)) {
           if (!existing) throw new Error("اختر الوزن والخيارات الأول.");
