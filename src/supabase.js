@@ -7,7 +7,7 @@ const SESSION_KEY = "wasla.auth.session.v1";
 const PENDING_CONSENT_KEY = "wasla.pending-consent.v1";
 const OAUTH_VERIFIER_KEY = "wasla.auth.google-pkce-verifier.v1";
 const HEALTH_CONSENT_VERSION = "draft-2026-11-24.2";
-const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit";
+const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options";
 const POLICY_VERSION = "draft-2026-11-24.2";
 const API_ROOT = CONFIG.supabaseUrl.replace(/\/$/, "");
 
@@ -1434,7 +1434,7 @@ export const dataApi = {
   async getMyProducts(providerId) {
     const session = await getValidSession();
     if (!session?.access_token || !providerId) return null;
-    const query = new URLSearchParams({ select: "id,name,price_egp,stock,active,category", merchant_id: `eq.${providerId}`, order: "id.desc", limit: "100" });
+    const query = new URLSearchParams({ select: "id,name,price_egp,stock,active,category,sold_by,weight_step_g,options", merchant_id: `eq.${providerId}`, order: "id.desc", limit: "100" });
     return request(`/rest/v1/products?${query}`, { token: session.access_token });
   },
 
@@ -1487,7 +1487,7 @@ export const dataApi = {
     }
     if (changes && "stock" in changes) {
       const stock = Number(changes.stock);
-      if (!Number.isInteger(stock) || stock < 0 || stock > 10000) throw new Error("المخزون من 0 إلى 10000.");
+      if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) throw new Error("المخزون من 0 إلى 1000000.");
       body.stock = stock;
     }
     if (!Object.keys(body).length) throw new Error("لا يوجد تغيير.");
@@ -1782,7 +1782,7 @@ export const dataApi = {
       return pages.flat();
     } catch (error) {
       // Before the category/aisle drafts are applied the extra columns do not exist.
-      if (!/category|aisle|unit|image_url|barcode/.test(String(error?.message))) throw error;
+      if (!/category|aisle|unit|image_url|barcode|sold_by|weight_step_g|options/.test(String(error?.message))) throw error;
       const rows = await request(`/rest/v1/products?${build("id,name,price_egp,discount_price_egp,stock")}`, { token: session.access_token });
       return Array.isArray(rows) ? rows.map((row) => ({ ...row, category: "market" })) : rows;
     }
@@ -1824,9 +1824,15 @@ export const dataApi = {
 
   async placeCartOrder(lines, address, notes) {
     assertLiveWritesAllowed("طلب منتجات");
-    const clean = (Array.isArray(lines) ? lines : []).map((line) => ({ product: Number(line.product), qty: Number(line.qty) }));
+    const clean = (Array.isArray(lines) ? lines : []).map((line) => {
+      const out = { product: Number(line.product) };
+      if (line.weight_g != null) out.weight_g = Number(line.weight_g); else out.qty = Number(line.qty);
+      if (line.options && typeof line.options === "object" && Object.keys(line.options).length) out.options = line.options;
+      if (line.note) out.note = String(line.note).slice(0, 60);
+      return out;
+    });
     if (!clean.length || clean.length > 10) throw new Error("السلة من 1 إلى 10 أصناف.");
-    if (clean.some((line) => !Number.isInteger(line.product) || !Number.isInteger(line.qty) || line.qty < 1 || line.qty > 20)) throw new Error("الكمية من 1 إلى 20.");
+    if (clean.some((line) => !Number.isInteger(line.product) || (line.weight_g != null ? (!Number.isInteger(line.weight_g) || line.weight_g < 50 || line.weight_g > 20000) : (!Number.isInteger(line.qty) || line.qty < 1 || line.qty > 20)))) throw new Error("الكمية أو الوزن غير صالح.");
     const a = String(address || "").trim();
     if (a.length < 5) throw new Error("اكتب عنوان التسليم بوضوح.");
     const session = await getValidSession();
@@ -1835,6 +1841,14 @@ export const dataApi = {
       method: "POST", token: session.access_token,
       body: { p_lines: clean, p_address: a, p_notes: String(notes || "").trim().slice(0, 300) || null, p_source: "web" }
     });
+  },
+
+  async setProductSaleOptions(productId, { soldBy, stepG, options }) {
+    assertLiveWritesAllowed("تعديل طريقة بيع منتج");
+    if (!Number.isInteger(Number(productId))) throw new Error("اختر المنتج.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/set_product_sale_options", { method: "POST", token: session.access_token, body: { p_product: Number(productId), p_sold_by: soldBy === "weight" ? "weight" : "unit", p_step_g: Number(stepG) || 250, p_options: Array.isArray(options) ? options : [] } });
   },
 
   async merchantRespondStoreOrder(orderId, accept, note = null) {
