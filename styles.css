@@ -1939,3 +1939,5 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .cart-line:has(.cl-sub) { grid-template-columns: auto 1fr auto; row-gap: 6px; }
 .cart-line:has(.cl-sub) .cl-name { grid-column: 1 / -1; }
 .cart-line:has(.cl-sub) .cl-price { text-align: end; }
+
+label[hidden]{display:none !important}
