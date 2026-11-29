@@ -1893,3 +1893,4 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 #loyalty-admin form { display: grid; gap: 12px; }
 #staff-products > :not(.section-heading) .section-heading { display: none; }
 #order-change-requests button { width: 100%; justify-self: stretch; }
+#order-change-requests .order-card-actions { display: grid; grid-template-columns: 1fr; } #order-change-requests .order-card-actions .btn { width: 100% !important; max-width: none !important; }
