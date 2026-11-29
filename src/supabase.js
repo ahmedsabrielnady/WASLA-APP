@@ -612,6 +612,16 @@ export const dataApi = {
   },
 
   // Requests to change or cancel a confirmed nursing order. A request is not a change: only 'applied' means staff did it.
+  async adminGetLoyaltyConfig() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    return request("/rest/v1/rpc/admin_get_loyalty_config", { method: "POST", token: session.access_token, body: {} });
+  },
+  async adminSetLoyaltyConfig({ pointsPer100, cashbackBp, silver, gold }) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول الأول.");
+    return request("/rest/v1/rpc/admin_set_loyalty_config", { method: "POST", token: session.access_token, body: { p_points_per_100egp: Number(pointsPer100), p_cashback_bp: Number(cashbackBp), p_silver: Number(silver), p_gold: Number(gold) } });
+  },
   async getMyLoyalty() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
