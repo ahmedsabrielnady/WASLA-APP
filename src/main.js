@@ -1389,8 +1389,8 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   {
     return `
     <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
-      ${storeHero(category, title, intro, sectorKey)}
-      <p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>
+      ${group ? "" : storeHero(category, title, intro, sectorKey)}
+      ${group ? "" : '<p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>'}
       ${head2}
       ${searchBox}
       ${groupChips}
