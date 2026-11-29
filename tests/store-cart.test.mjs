@@ -8,10 +8,10 @@ const provider = read("../src/provider.js");
 const sql = read("../supabase/drafts/20261126000400_store_cart_and_merchant_response.sql");
 
 test("market and food use a cart grouped per merchant with one checkout", () => {
-  assert.match(main, /data-form="cart-add"/);
+  assert.match(main, /data-action="cart-step"/);
   assert.match(main, /data-form="cart-checkout"/);
   assert.match(main, /data-cart-merchant/);
-  assert.match(main, /placeCartOrder\(lines, values\.address/);
+  assert.match(main, /placeCartOrder\(lines, addr/);
   assert.match(api, /rpc\/place_cart_order/);
 });
 
@@ -68,6 +68,11 @@ test("the orders page does not render any section's product forms", () => {
   assert.doesNotMatch(ordersView, /storePanel\(/);
 });
 
+test("the header cart icon opens the cart first and shows a count", () => {
+  assert.match(main, /data-action="open-cart"/);
+  assert.match(main, /\$\{pendingCartsOverview\(\)\}\n      \$\{appointmentAlert\(\)\}/);
+});
+
 test("the cart and orders nav entry leaves a section page", () => {
-  assert.match(main, /if \(action === "orders" && state\.user\?\.id && state\.profile\?\.role === "customer"\) state\.view = "orders";/);
+  assert.match(main, /if \(\(action === "orders" \|\| action === "open-cart"\) && state\.user\?\.id && state\.profile\?\.role === "customer"\) state\.view = "orders";/);
 });

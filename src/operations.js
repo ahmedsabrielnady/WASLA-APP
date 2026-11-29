@@ -1,4 +1,4 @@
-import { escapeHTML, formatDate, formatEGP, sectorLabel, statusLabel } from "./domain.js";
+import { escapeHTML, formatDate, formatEGP, sectorLabel, statusLabel, filterOrders, pageSlice, ORDERS_PAGE_SIZE, SECTORS } from "./domain.js";
 
 const KIND_LABELS = Object.freeze({
   doctor: "طبيب",
@@ -374,6 +374,17 @@ function renderOfferManager(offers, canWrite) {
     </section>`;
 }
 
+function renderOrderFilter(f, total, shown) {
+  const st = [["", "كل الحالات"], ["active", "قيد التنفيذ"], ["new", "جديد"], ["confirmed", "مؤكد"], ["in_progress", "جارٍ"], ["done", "مكتمل"], ["cancelled", "ملغي"]];
+  const opt = (v, l, cur) => `<option value="${escapeHTML(v)}"${String(cur || "") === v ? " selected" : ""}>${escapeHTML(l)}</option>`;
+  return `<div class="list-filter">
+    <label class="search-box"><span aria-hidden="true">⌕</span><input data-ops-q type="search" value="${escapeHTML(f.q || "")}" placeholder="ابحث برقم الطلب أو العنوان..." autocomplete="off"></label>
+    <select data-ops-status aria-label="الحالة">${st.map(([v, l]) => opt(v, l, f.status)).join("")}</select>
+    <select data-ops-sector aria-label="القطاع">${opt("", "كل القطاعات", f.sector)}${[...SECTORS.map((x) => [x.code, x.title]), ["store", "المتجر"]].map(([v, l]) => opt(v, l, f.sector)).join("")}</select>
+    <small class="ops-muted">${shown} من ${total}</small>
+  </div>`;
+}
+
 export function renderOperationsView(options = {}) {
   const profile = options.profile || null;
   const orders = Array.isArray(options.orders) ? options.orders : [];
@@ -398,6 +409,8 @@ export function renderOperationsView(options = {}) {
     !provider.approved && provider.active && !provider.is_test
   );
   const canWrite = !preview && !saving;
+  const filtered = filterOrders(orders, options.orderFilter || {});
+  const page = pageSlice(filtered, options.ordersLimit || ORDERS_PAGE_SIZE);
 
   return `
     <section class="page-panel operations-page">
@@ -433,9 +446,12 @@ export function renderOperationsView(options = {}) {
       ${renderProviderInviteManager(latestInviteCode, canWrite)}
       <section class="ops-section">
         <div class="section-heading"><div><span class="eyebrow">إدارة الطلبات</span><h2>الطلبات الواردة</h2></div></div>
-        ${orders.length
-          ? `<div class="ops-order-list">${orders.map((order) => renderOrderCard(order, providers, canWrite)).join("")}</div>`
-          : '<div class="empty-state"><strong>لا توجد طلبات</strong><p>ستظهر الطلبات هنا عند وصولها.</p></div>'}
+        ${renderOrderFilter(options.orderFilter || {}, orders.length, filtered.length)}
+        ${filtered.length
+          ? `<div class="ops-order-list">${page.items.map((order) => renderOrderCard(order, providers, canWrite)).join("")}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="opsOrders">عرض ${page.remaining} أخرى</button>` : ""}`
+          : orders.length
+            ? '<div class="empty-state"><strong>لا توجد طلبات بهذه الفلاتر</strong><p>غيّر الحالة أو امسح البحث.</p></div>'
+            : '<div class="empty-state"><strong>لا توجد طلبات</strong><p>ستظهر الطلبات هنا عند وصولها.</p></div>'}
       </section>
     </section>
   `;

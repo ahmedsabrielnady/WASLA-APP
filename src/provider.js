@@ -1,4 +1,4 @@
-import { escapeHTML, formatDate, formatEGP, pageSlice, sectorLabel, statusLabel } from "./domain.js";
+import { escapeHTML, formatDate, formatEGP, pageSlice, sectorLabel, statusLabel, todaysAppointments, filterProviderOrders, merchantSalesSummary } from "./domain.js";
 
 const PROVIDER_ROLES = new Set(["doctor", "technician", "teacher", "courier", "merchant"]);
 const KIND_LABELS = Object.freeze({
@@ -32,6 +32,44 @@ function clinicLocationCard(provider, draft, disabled) {
     '<button class="btn btn-primary btn-small" data-action="clinic-save-location"' + (disabled ? " disabled" : "") + '>حفظ موقع العيادة</button></div></div>';
 }
 
+function todayTime(value) {
+  try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" }).format(new Date(value)); } catch { return ""; }
+}
+
+function todaySection(orders, disabled, now) {
+  const list = todaysAppointments(orders, now);
+  const next = list.find((o) => ["new", "confirmed", "in_progress"].includes(o.status));
+  const rows = list.map((o) => {
+    const action = ({ new: ["confirmed", "تأكيد الموعد"], confirmed: ["in_progress", "بدء الكشف"], in_progress: ["done", "إنهاء الكشف"] })[o.status] || null;
+    return '<article class="today-row' + (next && next.id === o.id ? ' is-next' : '') + '">' +
+      '<div class="today-time">' + e(todayTime(o.scheduled_at)) + '</div>' +
+      '<div class="today-body"><strong>' + e(o.ref || "حجز") + '</strong>' +
+      '<span class="status-pill">' + e(statusLabel(o.status)) + '</span>' +
+      (o.notes ? '<small>ملاحظات العميل: ' + e(o.notes) + '</small>' : '') + '</div>' +
+      (action ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="clinic" data-order-id="' + e(o.id) + '" data-status="' + action[0] + '"' + (disabled ? ' disabled' : '') + '>' + action[1] + '</button>' : '') +
+      '</article>';
+  }).join("");
+  return '<section class="ops-section today-section"><div class="section-heading"><div><span class="eyebrow">النهارده</span><h2>مواعيد النهارده</h2></div><span class="today-count">' + list.length + '</span></div>' +
+    (list.length ? '<div class="today-list">' + rows + '</div>' : '<div class="empty-state"><strong>مفيش مواعيد النهارده</strong><p>لما عميل يحجز ميعاد النهارده هيظهر هنا بالترتيب.</p></div>') +
+    '</section>';
+}
+
+function salesSection(orders) {
+  const m = merchantSalesSummary(orders);
+  return '<section class="ops-section sales-section"><div class="section-heading"><div><span class="eyebrow">حسابك</span><h2>ملخص المبيعات</h2></div></div>' +
+    '<div class="stats-grid">' +
+    '<div class="stat-card"><span>تحتاج ردك</span><strong>' + m.replyCount + '</strong></div>' +
+    '<div class="stat-card"><span>مبيعات مكتملة (' + m.doneCount + ')</span><strong>' + e(formatEGP(m.doneTotal)) + '</strong></div>' +
+    '<div class="stat-card"><span>قيد التنفيذ (' + m.openCount + ')</span><strong>' + e(formatEGP(m.openTotal)) + '</strong></div></div>' +
+    '<p class="ops-muted">الأرقام من طلباتك الظاهرة هنا. عمولة وصلة بتتحسب عند اكتمال الطلب وبتظهر في كشف الحساب، مش مخصومة من الأرقام دي.</p></section>';
+}
+
+function providerFilterBar(active, orders) {
+  const n = filterProviderOrders(orders, "needs_reply").length;
+  const opts = [["", "الكل"], ["needs_reply", "تحتاج رد" + (n ? " (" + n + ")" : "")], ["active", "نشطة"], ["done", "مكتملة"]];
+  return '<div class="chip-filter" role="group" aria-label="تصفية الطلبات">' + opts.map(([v, l]) => '<button type="button" class="chip' + (active === v ? " is-active" : "") + '" data-action="provider-filter" data-filter="' + v + '" aria-pressed="' + (active === v) + '">' + e(l) + '</button>').join("") + '</div>';
+}
+
 export function renderProviderView(options = {}) {
   const profile = options.profile || null;
   const provider = options.provider || null;
@@ -60,7 +98,9 @@ export function renderProviderView(options = {}) {
 
   const assigned = orders.filter((order) => !["done", "cancelled"].includes(order.status)).length;
   const completed = orders.filter((order) => order.status === "done").length;
-  const ordersPage = pageSlice(orders, limit);
+  const filterKey = String(options.orderFilter || "");
+  const shownOrders = filterProviderOrders(orders, filterKey);
+  const ordersPage = pageSlice(shownOrders, limit);
   const cards = ordersPage.items.map((order) => {
     const isClinic = order.sector === "clinic";
     const action = isClinic
@@ -85,17 +125,17 @@ export function renderProviderView(options = {}) {
       '<div class="provider-order-meta">' +
       '<span>تاريخ الطلب: ' + e(formatDate(order.created_at)) + '</span>' +
       '<span>العنوان: ' + e(order.address || "لم يسجل عنوان") + '</span>' +
-      '<span>السعر: ' + (order.price_egp == null ? "غير محدد" : e(formatEGP(order.price_egp))) + '</span>' +
+      '<span>السعر: ' + (order.price_egp == null ? "يتحدد بالاتفاق" : e(formatEGP(order.price_egp))) + '</span>' +
       (order.scheduled_at ? '<span>الموعد: ' + e(formatDate(order.scheduled_at)) + '</span>' : "") +
       (order.notes ? '<span>ملاحظات العميل: ' + e(order.notes) + '</span>' : "") +
       '</div>' + (!["done", "cancelled"].includes(order.status) && order.sector !== "clinic" ? '<div class="provider-order-actions"><button class="btn btn-outline btn-small" data-action="geo-open" data-order-id="' + e(order.id) + '">موقع العميل والاتجاهات</button></div>' + geoCardHtml(geoCards[order.id]) : "") + (actionMarkup ? '<div class="provider-order-actions">' + actionMarkup + '</div>' : "") +
       '</article>';
   }).join("") + (ordersPage.remaining ? '<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="providerOrders">عرض ' + ordersPage.remaining + ' أخرى</button>' : "");
 
-  return '<section class="page-panel provider-page">' +
-    '<div class="section-heading"><div><span class="eyebrow">مساحة مقدم الخدمة</span><h1>أهلًا ' + e(provider.display_name) + '</h1>' +
-    '<p class="provider-subtitle">' + e(KIND_LABELS[provider.kind] || "مقدم خدمة") + ' · ' + e(provider.specialty || provider.area || "وصلة") + '</p></div>' +
-    '<button class="btn btn-outline btn-small" data-action="reload-provider">تحديث الطلبات</button></div>' +
+  const theme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[provider.kind] || "maintenance";
+  const chips = [KIND_LABELS[provider.kind] || "مقدم خدمة", [provider.specialty, provider.area].find((x) => x && /[\u0600-\u06FF]/.test(x)) || "شبين القناطر", "الطلبات المسندة لك فقط"];
+  return '<section class="page-panel provider-page" data-theme="' + theme + '">' +
+    '<div class="sh"><span class="secb-art">' + (options.art || "") + '</span><button class="sh-back" data-action="reload-provider">تحديث الطلبات</button><h1>أهلًا ' + e(provider.display_name) + '</h1><p>مساحة مقدم الخدمة: طلباتك وتنبيهاتك في مكان واحد.</p><div class="sh-chips">' + chips.map((c) => '<span>' + e(c) + '</span>').join("") + '</div></div>' +
     '<div class="geo-card geo-phone"><label>رقم موبايل التواصل (يظهر للعميل أثناء تنفيذ طلبه فقط)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (preview || saving ? " disabled" : "") + '>حفظ الرقم</button></div>' +
     clinicLocationCard(provider, options.clinicDraft, preview || saving) +
     '<p class="notice">تظهر هنا الطلبات المسندة إلى حسابك فقط. تحديث الحالة يُسجل في سجل الطلب.</p>' +
@@ -105,7 +145,7 @@ export function renderProviderView(options = {}) {
     '<div class="stat-card"><span>الطلبات المسندة النشطة</span><strong>' + assigned + '</strong></div>' +
     '<div class="stat-card"><span>الطلبات المكتملة</span><strong>' + completed + '</strong></div>' +
     '<div class="stat-card"><span>إجمالي المعروض</span><strong>' + orders.length + '</strong></div>' +
-    '</div><section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
-    (orders.length ? '<div class="provider-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>لا توجد طلبات مسندة إليك حاليًا</strong><p>ستظهر الطلبات هنا بعد إسنادها من فريق وصلة.</p></div>') +
+    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) : "") + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
+    providerFilterBar(filterKey, orders) + (shownOrders.length ? '<div class="provider-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>' + (orders.length ? 'مفيش طلبات بالتصفية دي' : 'لا توجد طلبات مسندة إليك حاليًا') + '</strong><p>ستظهر الطلبات هنا بعد إسنادها من فريق وصلة.</p></div>') +
     '</section></section>';
 }

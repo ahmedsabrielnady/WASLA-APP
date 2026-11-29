@@ -1,12 +1,16 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
-import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate } from "./domain.js";
+import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { authApi, dataApi } from "./supabase.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
+import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
+import { aisleArt, foodArt, searchArt } from "./art.js";
+import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
+import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 
 const root = document.querySelector("#app");
@@ -31,12 +35,21 @@ const state = {
   activeSector: "",
   approvalDrafts: {},
   sectorLoading: false,
+  sectorError: false,
+  customerDataAt: 0,
+  customerDataPromise: null,
   geoForm: { landmark: "", phone: "", make: "", model: "", plate: "", color: "", consent: false },
   geoCards: {},
   clinicLocations: {},
   deliveryPins: { pickup: null, dropoff: null, share: false },
   carts: { market: [], food: [], supplies: [] },
   merchantNames: {},
+  productImport: null,
+  staffImport: null,
+  staffImportMerchant: "",
+  storeSearch: {},
+  storeGroup: {},
+  merchantGroup: "",
   deliveryRoutes: {},
   clinicDraft: null,
   locatedOrderIds: [],
@@ -46,6 +59,10 @@ const state = {
   nursingTimeRetry: null,
   changeRequests: [],
   notifications: [],
+  loyalty: null,
+  loyaltyConfig: null,
+  supportPhone: null,
+  confirmedOrderIds: [],
   opsChangeRequests: [],
   deliveries: null,
   doctors: null,
@@ -53,10 +70,17 @@ const state = {
   enrollments: null,
   teacherSessions: null,
   clinicDoctorId: "",
+  clinicSpec: "",
   clinicDay: "",
   clinicSlots: [],
   products: null,
   deliveryQueue: null,
+  cash: { summary: null, rows: {}, ledger: null },
+  deliveryPromo: null,
+  deliveryAreas: [],
+  promoStatus: null,
+  clinicFees: {},
+  mySchedule: null,
   trackingOrderId: "",
   trackingLoadingId: "",
   orderTracking: null,
@@ -70,6 +94,10 @@ const state = {
   providerInviteSaving: false,
   busy: false,
   loadError: "",
+  pageTabs: {},
+  providerFilter: "",
+  edu: { q: "", subject: "", view: "grid" },
+  opsFilter: { status: "", sector: "", q: "" },
   roadmapItems: [],
   roadmapLoaded: false,
   roadmapAudit: [],
@@ -106,55 +134,71 @@ function showToast(message, kind = "info") {
   showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 3600);
 }
 
-// The internal build-progress plan is for the team. Customers and visitors do not see it (product choice, reversible here).
+// The build-progress plan (and its percentages) is founder-only: the admin role. Staff, providers and customers never see it.
 function canSeeRoadmap() {
-  return ["staff", "admin"].includes(state.profile?.role);
+  return state.profile?.role === "admin";
 }
 
 function offerTicker() {
-  const hasPublishedOffers = state.offers.length > 0;
-  const messages = hasPublishedOffers
-    ? state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text)
-    : [{ text: "وصلة تجمع خدماتك المحلية في مكان واحد" }, { text: "خدمات شبين القناطر أقرب وأسهل مع وصلة" }];
+  const offers = state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text).slice(0, 6);
+  if (!offers.length) return "";
+  const item = (m, hidden) => `<button type="button" class="ad-card ticker-item" ${hidden ? 'aria-hidden="true" tabindex="-1"' : ""} data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector || "")}"><span class="ad-tag">إعلان</span><span>${escapeHTML(m.text)}</span></button>`;
+  const once = offers.map((m) => item(m, false)).join("");
+  const twice = offers.map((m) => item(m, true)).join("");
+  return `<div class="ad-row ad-ticker" aria-label="إعلانات" style="--ticker-dur:${Math.max(18, offers.length * 9)}s"><div class="ad-track">${once}${twice}</div></div>`;
+}
 
-  const text = messages.map((m) => m.sector
-    ? `<button type="button" class="ticker-offer" data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector)}">${escapeHTML(m.text)} ←</button>`
-    : escapeHTML(m.text)).join("　　•　　");
-  const note = hasPublishedOffers
-    ? "الإعلانات نصوص منشورة من لوحة المنصة؛ لا يُحتسب خصم تلقائي قبل تفعيل محرك العروض."
-    : "لا توجد عروض منشورة حاليًا؛ الرسائل المعروضة تعريفية فقط.";
-  return `
-    <div class="ticker" aria-label="إعلانات المنصة">
-      <div class="ticker-track"><span>${text}</span><span aria-hidden="true">${text}</span></div>
-    </div>
-    <p class="ticker-note">${note}</p>
-  `;
+const SVGH = (b) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
+const BELL_SVG = SVGH('<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
+const MOON_SVG = SVGH('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>');
+const SUN_SVG = SVGH('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>');
+function isDarkTheme() { return document.documentElement.getAttribute("data-theme") === "dark"; }
+function setTheme(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+  try { localStorage.setItem("wasla-theme", mode); } catch {}
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0b1117" : "#087b61");
+}
+function unreadNotifCount() {
+  const seen = new Set();
+  return (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind] && !n.read_at).filter((n) => { const k = `${n.kind}:${n.ref_id || ""}`; if (seen.has(k)) return false; seen.add(k); return true; }).length;
 }
 
 function header() {
   const displayName = state.profile?.full_name || state.user?.email || "حسابي";
   const authenticated = Boolean(state.user);
-  const isStaff = ["staff", "admin"].includes(state.profile?.role);
-  const isProvider = ["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role);
-
+  const role = state.profile?.role;
+  const isStaff = ["staff", "admin"].includes(role);
+  const isProvider = ["doctor", "technician", "teacher", "courier", "merchant"].includes(role);
+  const initial = escapeHTML(String(displayName).trim().charAt(0) || "؟");
+  const items = [];
+  if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-invite', "عندي دعوة مقدم خدمة"]);
+  if (isProvider) items.push(['provider', `طلبات مقدم الخدمة${providerAlertCount() ? ` (${providerAlertCount()})` : ""}`]);
+  if (isStaff) items.push(['operations', "التشغيل"], ['crm', "العملاء CRM"]);
+  if (canSeeRoadmap()) items.push(['roadmap', "خطة الإنجاز"]);
+  if (authenticated && shouldShowLinkGoogle({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, user: state.user })) items.push(['link-google', "ربط حساب Google"]);
+  const sheet = authenticated && state.menuOpen ? `<div class="menu-scrim" data-action="menu"></div><div class="menu-sheet" role="menu"><span class="menu-grab"></span>
+      <div class="menu-who"><span class="avatar">${initial}</span><div><strong>${escapeHTML(displayName)}</strong><small>${escapeHTML(roleLabel(role))}</small></div></div>
+      ${items.map(([act, label]) => `<button role="menuitem" class="${act === "provider-invite" ? "menu-divide" : ""}" data-action="${act}">${label}</button>`).join("")}
+      <button role="menuitem" class="menu-out" data-action="logout">تسجيل الخروج</button></div>` : "";
   return `
-    <header class="topbar">
-      <a class="brand" href="./" data-action="home" aria-label="وصلة - الرئيسية">
-        <span class="brand-mark" aria-hidden="true"><span>W</span></span>
-        <span class="brand-copy"><strong>WASLA</strong><small>وصلة · كل اللي محتاجه، قريب منك.</small></span>
-      </a>
-      <nav class="top-actions" aria-label="القائمة الرئيسية">
-        ${canSeeRoadmap() ? '<button class="nav-link" data-action="roadmap">خطة الإنجاز</button>' : ""}
-        ${authenticated && state.profile?.role === "customer" ? '<button class="nav-link" data-action="orders">سلتي وطلباتي</button>' : ""}
-        ${isStaff ? '<button class="nav-link" data-action="operations">التشغيل</button><button class="nav-link" data-action="crm">CRM</button>' : ""}
-        ${isProvider ? '<button class="nav-link" data-action="provider">طلبات مقدم الخدمة</button>' : ""}
-        ${authenticated && state.profile?.role === "customer" ? '<button class="nav-link" data-action="provider-invite">لديك دعوة مقدم خدمة؟</button>' : ""}
+    <header class="hdr">
+      <a class="hdr-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">${BRAND_SVG}</a>
+      <div class="hdr-end">
+        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unreadNotifCount() ? ` (${unreadNotifCount()} جديد)` : ""}">${BELL_SVG}${unreadNotifCount() ? `<b class="hdr-badge is-bell" dir="ltr">${Math.min(unreadNotifCount(), 99)}</b>` : ""}</button>` : ""}
+        <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
-          ? `<button class="account-chip" data-action="account" title="الحساب">${icon(ICON_SVG.user)}<span>${escapeHTML(displayName)}</span></button>${shouldShowLinkGoogle({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, user: state.user }) ? '<button class="btn btn-outline btn-small" data-action="link-google">ربط حساب Google</button>' : ""}<button class="btn btn-outline btn-small" data-action="logout">خروج</button>`
+          ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
           : `<button class="btn btn-primary btn-small" data-action="auth">${CONFIG.isPublicPreview || CONFIG.isTestBackend ? "تسجيل الدخول" : "دخول / حساب جديد"}</button>`}
-      </nav>
+      </div>
+      ${sheet}
     </header>
   `;
+}
+
+const BRAND_SVG = `<svg class="brand-svg" viewBox="0 0 112 36" role="img" aria-hidden="true" focusable="false"><rect x="76" width="36" height="36" rx="11" fill="#0e7a4a"/><path d="M84.5 11.5l4.2 13 5.3-9.2 5.3 9.2 4.2-13" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="68" y="26" text-anchor="start" font-family="Tajawal, sans-serif" font-size="24" font-weight="800" fill="#101c15">وصلة</text></svg>`;
+
+function roleLabel(role) {
+  return ({ customer: "عميل", doctor: "دكتور", technician: "فني", teacher: "مدرس", courier: "مندوب توصيل", merchant: "تاجر", staff: "فريق التشغيل", admin: "الإدارة" })[role] || "حسابي";
 }
 
 function sectorHasLiveData(code) {
@@ -163,43 +207,35 @@ function sectorHasLiveData(code) {
   if (code === "clinic") return has(state.doctors);
   if (code === "nursing") return has(state.nursingItems);
   if (code === "food") return cat("food");
-  if (code === "market") return cat("market");
+  if (code === "market" || code === "shop") return cat("market");
   if (code === "education") return has(state.sessions);
   if (code === "delivery") return cat("market") === null ? null : (cat("market") || cat("food"));
   return null;
 }
 
+const SECTOR_BLURB = Object.freeze({
+  clinic: "حجز كشف ومتابعة",
+  nursing: "رعاية في البيت",
+  food: "أكل من مطاعم شبين",
+  market: "بقالة وفاكهة وخضار",
+  shop: "أدوات منزلية وملابس",
+  maintenance: "فنيين لبيتك",
+  education: "مدرسين ودورات",
+  car: "غسيل وبطارية وصيانة",
+  delivery: "مندوب لأي حاجة"
+});
+
+const WIDE_SECTORS = new Set(["clinic", "delivery"]);
+
 function sectorCards() {
   return SECTORS.map((sector) => {
     const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
-    let badge = "قريبًا";
-    let detail = sector.description;
-
-    if (sector.mode === "order") {
-      badge = count ? `${count} خدمات متاحة للطلب` : "قريبًا";
-      if (!count && sector.code === "car") detail = "نفعّل خدمات السيارات بعد اعتماد مقدم خدمة متخصص";
-    } else {
-      if (sector.mode === "review") {
-        detail = sector.code === "clinic"
-          ? "لن نعرض مواعيد قبل اعتماد جداول العيادات"
-          : sector.code === "nursing"
-            ? "التفعيل بعد مراجعة الخصوصية ومتطلبات التعامل مع البيانات الصحية"
-            : "التوصيل مجاني للعميل ويتم مع طلبات الماركت والمطاعم";
-      }
-      if (!state.user?.id) badge = "سجّل دخولك لمعرفة المتاح";
-      else {
-        const live = sectorHasLiveData(sector.code);
-        badge = live === true ? "افتح القسم" : live === false ? "لا يوجد مقدمو خدمة معتمدون بعد" : "افتح لمعرفة المتاح";
-      }
-    }
-
-    const soonStyle = sector.mode === "order" ? !count : state.user?.id ? sectorHasLiveData(sector.code) === false : true;
+    const soon = sector.mode === "order" && !count && !state.user?.id ? false : sector.mode === "order" && !count;
     return `
-      <button class="sector-card ${soonStyle ? "is-soon" : ""}" ${sector.mode === "order" && !count ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
-        <span class="sector-icon">${sectorIconSvg(sector.code)}</span>
-        <strong>${escapeHTML(sector.title)}</strong>
-        <span class="sector-description">${escapeHTML(detail)}</span>
-        <span class="sector-badge">${escapeHTML(badge)}</span>
+      <button class="sec ${WIDE_SECTORS.has(sector.code) ? "sec-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${sector.mode === "order" && !count && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+        <span class="sec-ico">${sectorIconSvg(sector.code)}</span>
+        <span class="sec-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
+        ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
       </button>
     `;
   }).join("");
@@ -207,7 +243,7 @@ function sectorCards() {
 
 function serviceCards(onlySector = null) {
   if (!state.catalogLoaded) {
-    return '<div class="empty-state" role="status"><strong>جارٍ تحميل الخدمات...</strong><p>نحمّل الخدمات المتاحة من قاعدة بيانات وصلة.</p></div>';
+    return '<div class="skeleton-list" role="status" aria-label="جارٍ تحميل الخدمات"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
   }
 
   const search = state.search.trim().toLocaleLowerCase("ar");
@@ -235,7 +271,7 @@ function serviceCards(onlySector = null) {
     const price = formatEGP(item.price_egp);
 
     return `
-      <article class="service-card" data-sector-card="${escapeHTML(item.sector)}">
+      <article class="service-card" data-theme="${escapeHTML(item.sector)}" data-sector-card="${escapeHTML(item.sector)}">
         <div class="service-icon">${iconBySector}</div>
         <div class="service-content">
           <span class="eyebrow">${escapeHTML(sectorLabel(item.sector))}</span>
@@ -253,53 +289,88 @@ function serviceCards(onlySector = null) {
   }).join("");
 }
 
-function homeView() {
+// Variant B of the home screen (for the owner to compare). Original drawings, no outside images.
+const HOME_B = (() => { try { const q = new URLSearchParams(location.search).get("home"); if (q) sessionStorage.setItem("wasla.home", q); return sessionStorage.getItem("wasla.home") !== "a"; } catch { return true; } })();
+const SEC_ART = Object.freeze({
+  clinic: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><rect x="38" y="20" width="20" height="56" rx="6" fill="#fff"/><rect x="20" y="38" width="56" height="20" rx="6" fill="#fff"/><circle cx="48" cy="48" r="7" fill="currentColor"/></svg>',
+  nursing: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M18 50 48 24l30 26v26H18z" fill="#fff"/><path d="M48 70c-9-6-14-10-14-16a8 8 0 0 1 14-5 8 8 0 0 1 14 5c0 6-5 10-14 16z" fill="currentColor"/></svg>',
+  food: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M18 50h60a30 26 0 0 1-60 0z" fill="#fff"/><path d="M36 42c-5-6 5-9 0-15M50 42c-5-6 5-9 0-15M64 42c-5-6 5-9 0-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>',
+  market: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M22 38h52l-6 34H28z" fill="#fff"/><path d="M34 38c0-14 6-20 14-20s14 6 14 20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="54" r="4" fill="currentColor"/><circle cx="56" cy="54" r="4" fill="currentColor"/></svg>',
+  maintenance: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M62 18a18 18 0 0 0-17 24L20 67a7 7 0 0 0 10 10l25-25a18 18 0 0 0 24-17l-12 12-10-4-4-10z" fill="#fff"/></svg>',
+  education: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M48 22 14 40l34 18 34-18z" fill="#fff"/><path d="M28 52v14c10 8 30 8 40 0V52L48 62z" fill="#fff" fill-opacity=".85"/><rect x="78" y="40" width="4" height="22" rx="2" fill="#fff"/></svg>',
+  car: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M16 58V50l8-16h48l8 16v8z" fill="#fff"/><rect x="28" y="38" width="40" height="11" rx="3" fill="currentColor" fill-opacity=".35"/><circle cx="32" cy="60" r="8" fill="#fff" stroke="currentColor" stroke-width="4"/><circle cx="64" cy="60" r="8" fill="#fff" stroke="currentColor" stroke-width="4"/></svg>',
+  delivery: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><rect x="26" y="30" width="34" height="30" rx="4" fill="#fff"/><path d="M60 40h12l8 10v10H60z" fill="#fff" fill-opacity=".9"/><circle cx="36" cy="64" r="7" fill="#fff" stroke="currentColor" stroke-width="4"/><circle cx="68" cy="64" r="7" fill="#fff" stroke="currentColor" stroke-width="4"/></svg>'
+});
+
+function sectorCardsB() {
+  return SECTORS.map((sector) => {
+    const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
+    const soon = sector.mode === "order" && !count;
+    return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${soon && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+      <span class="secb-art">${icon(sectorIconSvg(sector.code))}</span>
+      <span class="secb-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
+      ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
+    </button>`;
+  }).join("");
+}
+
+function homeViewB() {
+  const quick = [["food", "أكل"], ["market", "سوبر ماركت"], ["shop", "تسوق"], ["clinic", "حجز دكتور"], ["nursing", "تمريض"], ["maintenance", "صيانة"], ["car", "سيارتك"]];
   return `
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="hero-kicker">وصلة · رفيقك في رحلته</span>
-        <h1>خدمات مدينتك،<br><em>في مكان واحد.</em></h1>
-        <p>ابدأ بالخدمة التي تحتاجها. نعرض الخدمات الفعلية المسجلة، ونوضح ما لم يكتمل تشغيله بعد.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#services">استكشف الخدمات <span>←</span></a>
-          ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-glass" data-action="orders">تابع طلباتك</button>' : ""}
-        </div>
+    <section class="hb-hero">
+      <svg class="hb-skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 90V62h24V44h26v18h18V30h28v32h20V50h24v12h22V36h30v26h20V52h26v10h22V40h28v22h22V56h30v34z" fill="#fff" fill-opacity=".10"/><path d="M0 90V74h40V60h30v14h26V66h34v8h30V58h28v16h32V64h36v10h38V62h26v28z" fill="#fff" fill-opacity=".14"/></svg>
+      <p class="home-kicker">شبين القناطر</p>
+      <h1>كل خدمات مدينتك<br>في مكان واحد</h1>
+      <p class="home-sub">دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك وادفع عند الاستلام.</p>
+      <div class="home-actions">
+        <a class="btn btn-light" href="#sectors">استكشف الأقسام</a>
+        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <div class="hero-logo"><span class="hero-monogram">W</span><span class="hero-wordmark">WASLA</span><span class="hero-arabic">كل اللي محتاجه، قريب منك.</span></div>
-        <span class="float-icon float-one">${ICON_SVG.clinic}</span><span class="float-icon float-two">${ICON_SVG.car}</span><span class="float-icon float-three">${ICON_SVG.maintenance}</span>
+    </section>
+    ${offerTicker()}
+    <section class="hb-quick" aria-label="الأكثر طلبًا">
+      <h2 class="hb-h">الأكثر طلبًا</h2>
+      <div class="hb-chips">${quick.map(([code, label]) => `<button class="hb-chip" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hb-dot"></span>${label}</button>`).join("")}</div>
+    </section>
+    ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
+    <section class="section-block" id="sectors">
+      <h2 class="hb-h">كل الأقسام</h2>
+      <div class="secb-grid">${sectorCardsB()}</div>
+    </section>
+    <section class="hb-promises">
+      <div><b>1</b><strong>الدفع عند الاستلام</strong><span>مفيش دفع أونلاين دلوقتي.</span></div>
+      <div><b>2</b><strong>تابع طلبك</strong><span>الحالة بتظهر خطوة بخطوة.</span></div>
+      <div><b>3</b><strong>خصوصيتك محفوظة</strong><span>موقعك ورقمك لمقدم الخدمة المسند بس.</span></div>
+    </section>
+  `;
+}
+
+function homeView() {
+  if (HOME_B) return homeViewB();
+
+  return `
+    <section class="home-hero">
+      <p class="home-kicker">شبين القناطر</p>
+      <h1>كل خدمات مدينتك،<br>في مكان واحد.</h1>
+      <p class="home-sub">دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك وادفع عند الاستلام.</p>
+      <div class="home-actions">
+        <a class="btn btn-light" href="#sectors">استكشف الأقسام</a>
+        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
       </div>
-      <div class="hero-location">${ICON_SVG.pin} شبين القناطر · القليوبية</div>
     </section>
 
     ${offerTicker()}
     ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
 
-    <section class="section-block">
-      <div class="section-heading">
-        <div><span class="eyebrow">كل احتياجاتك</span><h2>قطاعات وصلة</h2></div>
-        <span class="section-aside">الخدمات تتفعل تدريجيًا</span>
-      </div>
-      <div class="sector-grid">${sectorCards()}</div>
+    <section class="section-block" id="sectors">
+      <h2 class="sec-title">الأقسام</h2>
+      <div class="sec-grid">${sectorCards()}</div>
     </section>
 
-    <section class="section-block" id="services">
-      <div class="section-heading">
-        <div><span class="eyebrow">من قاعدة البيانات</span><h2>الخدمات المتاحة حاليًا</h2></div>
-        <span class="live-indicator"><i></i> بيانات مباشرة</span>
-      </div>
-      <label class="search-box">
-        <span aria-hidden="true">⌕</span>
-        <input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off">
-      </label>
-      <div class="service-grid">${serviceCards()}</div>
-    </section>
-
-    <section class="trust-strip">
-      <div><strong>بيانات واضحة</strong><span>لا نعرض مقدم خدمة تجريبيًا كأنه معتمد فعليًا.</span></div>
-      <div><strong>تتبع الطلب</strong><span>سجل الطلبات متاح بعد تسجيل الدخول.</span></div>
-      <div><strong>صلاحيات محمية</strong><span>التحقق من الصلاحيات يتم في قاعدة البيانات.</span></div>
+    <section class="promises">
+      <div><strong>الدفع عند الاستلام</strong><span>مفيش دفع أونلاين دلوقتي.</span></div>
+      <div><strong>تابع طلبك</strong><span>حالة الطلب بتظهر لك خطوة بخطوة.</span></div>
+      <div><strong>خصوصيتك محفوظة</strong><span>موقعك ورقمك بيوصلوا لمقدم الخدمة المسند للطلب بس.</span></div>
     </section>
   `;
 }
@@ -310,7 +381,8 @@ function sectorPanels(code) {
     case "clinic": return clinicSection() + labPriceSection() + labRequestsSection() + healthTimelineSection() + prescriptionSection() + medicalNotesSection() + storePanel("supplies", "الصحة", "مستلزمات طبية", "كمامات وشاش وأجهزة قياس منزلية.");
     case "nursing": return nursingSection();
     case "food": return storePanel("food", "المطاعم", "اطلب وجبة", "وجبات من مطاعم شبين القناطر.");
-    case "market": return storePanel("market", "الماركت", "اطلب من الماركت", "منتجات البقالة واحتياجات البيت.");
+    case "market": return storePanel("market", "الماركت", "سوبر ماركت", "بقالة وفاكهة وخضار.", true, "market");
+    case "shop": return storePanel("market", "تسوق", "تسوق", "أدوات منزلية وملابس ومنوعات.", true, "shop");
     case "education": return educationSection() + courseCatalogueSection();
     case "delivery": return deliverySection();
     default: return "";
@@ -322,15 +394,18 @@ function sectorView() {
   if (!sector) return homeView();
   const body = sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="empty-state" role="status"><strong>جارٍ تحميل القسم...</strong></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
+    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
+  const trust = { maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"], car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"], nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"], delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"] }[sector.code];
+  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${SEC_ART[sector.code] || ""}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
   return `
-    <section class="sector-page" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
-      <div class="section-heading">
-        <div><span class="eyebrow">قسم</span><h1>${escapeHTML(sector.title)}</h1><p class="section-aside">${escapeHTML(sector.description)}</p></div>
-        <button class="btn btn-outline btn-small" data-action="home">← كل الأقسام</button>
+    <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
+      ${hero}
+      <div class="sector-back">
+        <button class="back-link" data-action="home">› كل الأقسام</button>
+        <h1 class="sr-only">${escapeHTML(sector.title)}</h1>
       </div>
       ${offerBanner}
     </section>
@@ -341,7 +416,7 @@ function sectorView() {
 function orderTrackingPanel(order) {
   if (state.trackingOrderId !== order.id) return "";
   if (state.trackingLoadingId === order.id) {
-    return '<div class="order-tracking-panel" role="status">جارٍ تحميل سجل الطلب...</div>';
+    return '<div class="order-tracking-panel" role="status" aria-label="جارٍ تحميل سجل الطلب"><div class="sk-line"></div><div class="sk-line short"></div></div>';
   }
   const tracking = state.orderTracking;
   if (!tracking) {
@@ -371,18 +446,37 @@ function orderItemName(order) {
     const product = (state.products || []).find((entry) => String(entry.id) === String(order.product_id));
     const cat = order.product_category || product?.category;
     const label = cat === "food" ? "المطعم" : cat === "supplies" ? "مستلزمات طبية" : sector;
-    return `${label} · ${product?.name || "منتج"} × ${Number(order.quantity) || 1}`;
+    const wm = String(order.notes || "").match(/الوزن: ([^·|]+?)(?: ·| \||$)/);
+    return `${label} · ${product?.name || "منتج"} × ${wm ? wm[1].trim() : (Number(order.quantity) || 1)}`;
   }
   return item?.name ? `${sector} · ${item.name}` : sector;
 }
 
+const AR_SHORT = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+function shortWhen(value) { const d = new Date(value); return Number.isNaN(d.getTime()) ? "" : AR_SHORT.format(d); }
+function orderDayGroup(value) {
+  const d = new Date(value); if (Number.isNaN(d.getTime())) return "أقدم";
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(new Date()) - start(d)) / 86400000);
+  return diff <= 0 ? "اليوم" : diff === 1 ? "أمس" : "أقدم";
+}
+function orderCardsGrouped(items) {
+  let last = ""; let out = "";
+  for (const o of items) { const g = orderDayGroup(o.created_at); if (g !== last) { last = g; out += `<h3 class="oc-group">${g}</h3>`; } out += orderCard(o); }
+  return out;
+}
+
+function orderIconKey(order) { if (order.sector !== "store") return order.sector || "market"; return /^المطعم/.test(orderItemName(order)) ? "food" : "market"; }
+
 function orderCard(order) {
-  const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر لم يحدد") : formatEGP(order.price_egp);
+  const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر يتحدد بالاتفاق") : formatEGP(order.price_egp);
   return `
     <article class="order-card" id="order-${escapeHTML(order.id)}">
-      <div class="order-card-top"><strong>${escapeHTML(order.ref || "طلب وصلة")}</strong><span class="status-pill">${escapeHTML(statusLabel(order.status))}</span></div>
-      <div class="order-name">${escapeHTML(orderItemName(order))}</div>
-      <div class="order-meta"><span>${escapeHTML(formatDate(order.created_at))}</span><strong>${escapeHTML(price)}</strong></div>
+      <div class="oc-head" data-theme="${escapeHTML(orderIconKey(order))}"><span class="oc-ico">${icon(sectorIconSvg(orderIconKey(order)))}</span>
+        <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">#${escapeHTML(String(order.ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}</span></div>
+        <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
+      ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
+      ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
       ${order.scheduled_at ? `<div class="order-meta"><span>الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}</span></div>` : ""}
       ${order.preferred_at && !order.scheduled_at ? `<div class="order-meta"><span>الموعد المقترح منك: ${escapeHTML(formatAppointment(order.preferred_at))} (مقترح فقط، لسه متأكدش)</span></div>` : ""}
       ${order.status === "quoted" ? `<div class="quote-box"><strong>عرض سعر: ${escapeHTML(formatEGP(order.quote_price_egp))}</strong><p>هذا السعر المقترح من فريق وصلة. لن يبدأ التنفيذ ولن يُسجل أي التزام إلا بعد موافقتك. لا يتم تحصيل أي مبلغ داخل وصلة.</p><div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="respond-quote" data-decision="accept" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أوافق على السعر</button><button class="btn btn-outline btn-small" data-action="respond-quote" data-decision="decline" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أرفض وألغي الطلب</button></div></div>` : ""}
@@ -390,6 +484,7 @@ function orderCard(order) {
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
       ${changeRequestPanel(order)}
+      ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">أكد إنك استلمت الطلب</button>`) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
         ${order.status === "new" ? `<button class="btn btn-outline btn-small" data-action="customer-cancel-order" data-order-id="${escapeHTML(order.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التأكيد</button>` : ""}
@@ -445,6 +540,39 @@ function appointmentAlert() {
   return `<div class="notice appointment-alert" role="status"><strong>تذكير بموعدك:</strong> ${escapeHTML(formatAppointment(first.scheduled_at))} · ${escapeHTML(statusLabel(first.status))}. هذا تنبيه داخل التطبيق فقط.</div>`;
 }
 
+function clinicHero() {
+  return `
+    <div class="sector-hero" data-theme="clinic">
+      <span class="hero-kicker">وصلة · العيادات</span>
+      <h2>احجز دكتورك،<br>من غير مكالمات.</h2>
+      <p>اختار التخصص والسعر قبل ما تتحرك، والطبيب يأكد ميعادك.</p>
+      <div class="hero-actions"><a class="btn btn-primary" href="#clinic-form">احجز موعد</a></div>
+    </div>`;
+}
+
+function doctorCards() {
+  const docs = state.doctors || [];
+  const specs = [...new Set(docs.map((d) => String(d.specialty || "").trim()).filter(Boolean))];
+  const shown = docs.filter((d) => !state.clinicSpec || String(d.specialty || "").trim() === state.clinicSpec);
+  const chips = specs.length > 1 ? `<div class="chip-filter"><button class="chip ${state.clinicSpec ? "" : "is-active"}" data-action="clinic-spec" data-spec="">الكل</button>${specs.map((sp) => `<button class="chip ${state.clinicSpec === sp ? "is-active" : ""}" data-action="clinic-spec" data-spec="${escapeHTML(sp)}">${escapeHTML(sp)}</button>`).join("")}</div>` : "";
+  const cards = shown.map((d) => {
+    const bookable = Boolean(d.clinic_fee_egp);
+    return `
+      <article class="doctor-card" data-theme="clinic">
+        <div class="doctor-avatar" aria-hidden="true">${icon(ICON_SVG.user)}</div>
+        <div class="doctor-body">
+          <h3>${escapeHTML(d.display_name)}</h3>
+          <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}</p>
+          <div class="doctor-row">
+            <strong class="price">${bookable ? escapeHTML(formatEGP(d.clinic_fee_egp)) : "السعر يتحدد بالاتفاق"}</strong>
+            <button class="btn btn-primary btn-small" data-action="clinic-choose" data-doctor-id="${escapeHTML(d.id)}" ${bookable ? "" : "disabled"}>${bookable ? "احجز ميعادك" : "الحجز غير متاح حاليًا"}</button>
+          </div>
+        </div>
+      </article>`;
+  }).join("");
+  return `<div class="section-heading"><div><h2>دكاترة شبين</h2></div><span class="section-aside">${shown.length} من ${docs.length}</span></div>${chips}<div class="doctor-list">${cards || '<div class="empty-state"><strong>لا يوجد أطباء في هذا التخصص</strong></div>'}</div>`;
+}
+
 function clinicSection() {
   if (!Array.isArray(state.doctors) || !state.doctors.length) return "";
   if (!CONFIG.clinicBookingEnabled) {
@@ -459,21 +587,30 @@ function clinicSection() {
     ? state.clinicSlots.map((slot) => `<option value="${escapeHTML(slot)}">${escapeHTML(formatAppointment(slot))}</option>`).join("")
     : "";
   return `
-    <section class="page-panel clinic-panel" id="clinic">
-      <div class="section-heading"><div><span class="eyebrow">العيادات</span><h2>احجز موعد كشف</h2></div></div>
+    <section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
+      ${clinicHero()}
+      ${doctorCards()}
+      <div class="section-heading" id="clinic-form"><div><span class="eyebrow">العيادات</span><h2>احجز موعد كشف</h2></div></div>
       <p>اختر الطبيب واليوم ثم الموعد. الطبيب يؤكد الموعد، ولا يتم تحصيل أي مبلغ داخل وصلة. لا تكتب بيانات صحية حساسة في الملاحظات.</p>
       <form data-form="clinic-book" novalidate>
         <label>الطبيب<select name="doctor" data-clinic-pick="doctor" required>
           <option value="">اختر الطبيب</option>
-          ${state.doctors.map((d) => `<option value="${escapeHTML(d.id)}" ${d.id === state.clinicDoctorId ? "selected" : ""}>${escapeHTML(d.display_name)}${d.specialty ? " · " + escapeHTML(d.specialty) : ""}</option>`).join("")}
+          ${state.doctors.map((d) => `<option value="${escapeHTML(d.id)}" ${d.id === state.clinicDoctorId ? "selected" : ""}>${escapeHTML(d.display_name)}${d.specialty ? " - " + escapeHTML(d.specialty) : ""}${d.clinic_fee_egp ? " - " + escapeHTML(formatEGP(d.clinic_fee_egp)) : ""}</option>`).join("")}
         </select></label>
+        ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))} (الدفع في العيادة).</p>` : '<p class="geo-hint" data-clinic-fee>سعر الكشف لم يُحدد بعد لهذا الطبيب، والحجز غير متاح حاليًا.</p>'; })()}
         ${state.clinicDoctorId ? clinicLocationInfo(state.clinicDoctorId) : ""}
         <label>اليوم<input type="date" name="day" data-clinic-pick="day" value="${escapeHTML(state.clinicDay)}" min="${cairoDay(0)}" max="${cairoDay(30)}" required></label>
         <label>الموعد<select name="slot" required>
           <option value="">${state.clinicDoctorId ? (state.clinicSlots.length ? "اختر الموعد" : "لا توجد مواعيد في هذا اليوم") : "اختر الطبيب أولًا"}</option>
           ${slotOptions}
         </select></label>
-        <label>ملاحظات (اختياري)<input name="notes" maxlength="300"></label>
+        <fieldset class="intake-box">
+          <legend>قبل الكشف (اختياري)</legend>
+          <label>اكتب شكواك<textarea name="complaint" rows="3" maxlength="1000" placeholder="مثلًا: ألم في الضهر من أسبوع، وبياخد دوا كذا"></textarea></label>
+          <label>صور أو فحوصات (لحد 3 صور)<input type="file" name="intake_images" accept="image/*" multiple data-intake-files></label>
+          <p class="geo-hint" data-intake-count>الصور بتتصغر تلقائيًا قبل الرفع.</p>
+          <label class="check-row"><input type="checkbox" name="intake_consent"><span>أوافق إن الدكتور اللي حجزت عنده يشوف الشكوى والصور دي، وتتحذف بعد 30 يوم من انتهاء الحجز.</span></label>
+        </fieldset>
         <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
         <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
         <button class="btn btn-primary" type="submit" ${disabled}>احجز الموعد</button>
@@ -536,6 +673,9 @@ const NOTIFICATION_TEXT = {
   change_request_applied: "تم تنفيذ طلبك.",
   change_request_declined: "تمت مراجعة طلبك بدون تغيير.",
   delivery_status: "حالة طلب التوصيل اتغيرت.",
+  delivery_new: "طلب توصيل جديد في انتظار تعيين مندوب.",
+  delivery_assigned: "تم إسناد طلب توصيل لك. افتح توصيلاتي.",
+  provider_new_order: "طلب جديد اتسند لك. افتح لوحة مقدم الخدمة.",
   prescription_quote: "وصلك رد جديد على أحد طلباتك.",
   prescription_quote_revised: "تم تعديل رد على أحد طلباتك.",
   session_cancelled: "تم إلغاء إحدى حصصك.",
@@ -548,6 +688,8 @@ const NOTIFICATION_TEXT = {
 
 const NOTIFICATION_TARGET = {
   delivery_status: "delivery",
+  delivery_new: "delivery",
+  delivery_assigned: "delivery",
   prescription_quote: "rx",
   prescription_quote_revised: "rx",
   session_cancelled: "session",
@@ -585,7 +727,9 @@ function notificationItem(n) {
   const targetLabel = targetType ? notificationTargetLabel(n) : "";
   const opaque = n.ref_id ? `#${String(n.ref_id).slice(0, 4).toUpperCase()}` : "";
   const ref = order ? escapeHTML(order.ref || "") : escapeHTML(targetLabel || (targetType ? opaque : ""));
-  return `<article class="order-card${n.read_at ? "" : " notification-unread"}"><div class="order-card-top"><strong>${escapeHTML((n.kind === "order_status" && orderStatusNotificationText(order)) || NOTIFICATION_TEXT[n.kind])}</strong>${ref ? `<span class="status-pill">${ref}</span>` : ""}</div><div class="order-meta"><span>${escapeHTML(formatDate(n.created_at))}</span>${order ? `<button class="btn btn-outline btn-small" data-action="open-notification-order" data-order-id="${escapeHTML(order.id)}">فتح الطلب</button>` : ""}${targetType ? `<button class="btn btn-outline btn-small" data-action="open-notification-target" data-target-type="${targetType}" data-target-id="${escapeHTML(n.ref_id)}" data-kind="${escapeHTML(n.kind)}">فتح</button>` : ""}</div></article>`;
+  const title = (n.kind === "order_status" && orderStatusNotificationText(order)) || NOTIFICATION_TEXT[n.kind];
+  const acts = `${order ? `<button class="nc-link" data-action="open-notification-order" data-order-id="${escapeHTML(order.id)}">فتح الطلب</button>` : ""}${targetType ? `<button class="nc-link" data-action="open-notification-target" data-target-type="${targetType}" data-target-id="${escapeHTML(n.ref_id)}" data-kind="${escapeHTML(n.kind)}">فتح</button>` : ""}`;
+  return `<article class="order-card nc${n.read_at ? "" : " notification-unread"}"><span class="nc-dot" aria-hidden="true"></span><div class="nc-body"><strong>${escapeHTML(title)}</strong><span class="nc-when">${escapeHTML(shortWhen(n.created_at))}</span></div>${acts}</article>`;
 }
 
 // Opt-in device alerts. Hidden unless a VAPID public key is configured and the browser supports push, so today it renders nothing.
@@ -594,15 +738,22 @@ function pushSection() {
   return `<div class="notifications-box" id="push-optin"><p class="muted">تنبيه على جهازك بدون أي تفاصيل صحية. تقدر توقفه في أي وقت.</p><button class="btn btn-outline btn-small" data-action="enable-push">تفعيل التنبيهات على هذا الجهاز</button> <button class="btn btn-outline btn-small" data-action="disable-push">إيقاف التنبيهات</button></div>`;
 }
 
+function providerAlertCount() {
+  return (state.notifications || []).filter((n) => n.kind === "provider_new_order" && !n.read_at).length;
+}
+
 function notificationsSection() {
-  const list = (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind]);
+  const seenKeys = new Set();
+  const list = (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind]).filter((n) => { const k = `${n.kind}:${n.ref_id || ""}`; if (seenKeys.has(k)) return false; seenKeys.add(k); return true; });
   if (!list.length) return "";
   const unread = list.filter((n) => !n.read_at).length;
+  const nLimit = (state.listLimits && state.listLimits.notif) || 3;
   return `
     <div class="notifications-box" id="my-notifications">
       <div class="section-heading"><div><span class="eyebrow">تنبيهات</span><h2>آخر التنبيهات${unread ? ` <span class="badge-count">${unread} جديد</span>` : ""}</h2></div></div>
       ${unread ? '<button class="btn btn-outline btn-small" data-action="mark-notifications-read">تمت قراءة الكل</button>' : ""}
-      <div class="orders-list">${list.slice(0, 8).map((n) => `${notificationItem(n)}`).join("")}</div>
+      <div class="orders-list">${list.slice(0, nLimit).map((n) => `${notificationItem(n)}`).join("")}</div>
+      ${list.length > nLimit ? `<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="notif">عرض ${list.length - nLimit} تنبيه أقدم</button>` : ""}
     </div>`;
 }
 
@@ -670,35 +821,66 @@ async function loadCourses() {
 }
 
 function courseCard(item, extra = "") {
+  const price = coursePriceLabel(item.price_egp);
   return `
-    <article class="order-card" id="course-${escapeHTML(item.id)}">
-      <div class="order-card-top"><strong>${escapeHTML(item.title)}</strong><span class="status-pill">${escapeHTML(sessionModeLabel(item.mode))}</span></div>
-      <div class="order-name">${escapeHTML(item.subject)}${item.teacher?.display_name ? ` · ${escapeHTML(item.teacher.display_name)}` : ""}</div>
-      ${item.description ? `<p class="deposit-note">${escapeHTML(item.description)}</p>` : ""}
-      <div class="order-meta"><span>${escapeHTML(item.lessons)} حصة</span><strong>${item.price_egp ? escapeHTML(formatEGP(item.price_egp)) : "مجانية"}</strong></div>
-      ${extra}
+    <article class="course-card" id="course-${escapeHTML(item.id)}">
+      <div class="course-card-top">
+        <span class="course-subject">${escapeHTML(item.subject)}</span>
+        ${isNewCourse(item) ? '<span class="course-new">جديد</span>' : ""}
+        <span class="course-mode">${escapeHTML(sessionModeLabel(item.mode))}</span>
+      </div>
+      <h3 class="course-title">${escapeHTML(item.title)}</h3>
+      ${item.teacher?.display_name ? `<div class="course-teacher"><span class="course-avatar" aria-hidden="true" title="صورة توضيحية تجريبية">${demoAvatar(item.teacher.display_name)}</span>${escapeHTML(item.teacher.display_name)}</div>` : ""}
+      ${item.description ? `<p class="course-desc">${escapeHTML(item.description)}</p>` : ""}
+      <div class="course-facts"><span>${escapeHTML(item.lessons)} حصة</span><span>${escapeHTML(item.seats)} مقعد</span></div>
+      <div class="course-foot"><strong class="course-price">${escapeHTML(price)}</strong>${extra}</div>
     </article>`;
 }
 
 function courseEnrollButton(course) {
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const mine = (state.courseEnrollments || []).find((e) => e.course_id === course.id && e.status === "booked");
-  const seats = `<span class="status-pill">${escapeHTML(course.seats)} مقعد</span>`;
-  if (mine) return `<div class="order-card-actions">${seats}<button class="btn btn-outline btn-small" data-action="cancel-course-enrollment" data-enrollment-id="${escapeHTML(mine.id)}" ${disabled}>إلغاء التسجيل</button></div>`;
-  return `<div class="order-card-actions">${seats}<button class="btn btn-primary btn-small" data-action="enroll-course" data-course-id="${escapeHTML(course.id)}" ${disabled}>سجل في الدورة</button></div>`;
+  if (mine) return `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="cancel-course-enrollment" data-enrollment-id="${escapeHTML(mine.id)}" ${disabled}>إلغاء التسجيل</button></div>`;
+  return `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="enroll-course" data-course-id="${escapeHTML(course.id)}" ${disabled}>سجل في الدورة</button></div>`;
 }
 
 function courseCatalogueSection() {
   if (!Array.isArray(state.courses) || !state.courses.length || state.profile?.role === "teacher") return "";
   const booked = (state.courseEnrollments || []).filter((e) => e.status === "booked").length;
   const mineCourses = booked ? `<p class="deposit-note">أنت مسجل في ${escapeHTML(booked)} دورة.</p>` : "";
+  const f = state.edu;
+  const subjects = [...new Set(state.courses.map((c) => c.subject).filter(Boolean))];
+  const shown = filterCourses(state.courses, f);
+  const rows = shown.length
+    ? pagedRows("courses", shown, (c) => courseCard(c, courseEnrollButton(c)))
+    : '<div class="empty-state"><strong>مفيش دورات بالشكل ده</strong><p>جرّب مادة تانية أو امسح البحث.</p></div>';
   return `
-    <section class="page-panel health-panel education-panel" id="course-catalogue">
-      <div class="section-heading"><div><span class="eyebrow">التعليم</span><h2>الدورات المتاحة</h2></div></div>
-      <p class="deposit-note">الاتفاق والدفع مع المدرس مباشرة. لا يتم تحصيل أي مبلغ داخل وصلة.</p>
+    <section class="page-panel education-panel edu-theme" id="course-catalogue">
+      <div class="edu-hero">
+        <span class="edu-kicker">التعليم · شبين القناطر</span>
+        <h2>اتعلم من مدرسين قريبين منك</h2>
+        <p>دورات وحصص حضوري وأونلاين. الاتفاق والدفع مع المدرس مباشرة، ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
+        <div class="edu-ctas"><a class="btn btn-primary" href="#course-list" data-action="edu-jump">تصفح الدورات</a><a class="btn btn-outline" href="#education" data-action="edu-jump">حصصي والحصص القادمة</a></div>
+      </div>
       ${mineCourses}
-      <div class="orders-list">${pagedRows("courses", state.courses, (c) => courseCard(c, courseEnrollButton(c)))}</div>
+      <div class="list-filter edu-filter" id="course-list">
+        <label class="search-box"><span aria-hidden="true">⌕</span><input data-edu-q type="search" value="${escapeHTML(f.q)}" placeholder="ابحث عن دورة أو مدرس..." autocomplete="off"></label>
+        <select data-edu-subject aria-label="المادة"><option value="">كل المواد</option>${subjects.map((x) => `<option value="${escapeHTML(x)}"${f.subject === x ? " selected" : ""}>${escapeHTML(x)}</option>`).join("")}</select>
+        <div class="view-toggle" role="group" aria-label="طريقة العرض"><button type="button" class="${f.view === "grid" ? "is-active" : ""}" data-action="edu-view" data-view="grid" aria-pressed="${f.view === "grid"}">شبكة</button><button type="button" class="${f.view === "list" ? "is-active" : ""}" data-action="edu-view" data-view="list" aria-pressed="${f.view === "list"}">قائمة</button></div>
+        <small class="ops-muted">${shown.length} من ${state.courses.length} دورة</small>
+      </div>
+      <div class="course-grid ${f.view === "list" ? "is-list" : ""}">${rows}</div>
     </section>`;
+}
+
+function demoAvatar(name) {
+  let h = 0; for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const bgs = ["#dcefe5", "#e4e9f8", "#f8e8d8", "#f3e1ec", "#dff0f3"];
+  const skins = ["#e8c4a0", "#d6a47c", "#f0d2b4", "#b98763"];
+  const hairs = ["#2b2118", "#4a3322", "#1f2a37", "#6b4a2f"];
+  const bg = bgs[h % bgs.length], skin = skins[(h >>> 3) % skins.length], hair = hairs[(h >>> 5) % hairs.length];
+  const top = ["#0e7a4a", "#3b4ba8", "#a8541f", "#7a2f62"][(h >>> 7) % 4];
+  return `<svg viewBox="0 0 40 40" width="100%" height="100%" role="img" aria-label="صورة توضيحية"><rect width="40" height="40" fill="${bg}"/><path d="M6 40c1-9 7-13 14-13s13 4 14 13z" fill="${top}"/><circle cx="20" cy="16" r="7.5" fill="${skin}"/><path d="M12.5 15c0-6 4-9 8-9s7.5 3 7.5 9c-2-3-5-4.5-8-4.5S14.5 12 12.5 15z" fill="${hair}"/></svg>`;
 }
 
 function teacherCatalogueSection() {
@@ -745,28 +927,99 @@ async function loadHealthWork() {
 
 const PRODUCT_CATEGORY_LABELS = { market: "ماركت", food: "مطعم", supplies: "مستلزمات طبية" };
 
+function importStateKey(scope) { return scope === "staff" ? "staffImport" : "productImport"; }
+
+async function runImportPreview(raw, round, fileName, scope = "self") {
+  const rows = round ? roundPrices(raw) : raw;
+  const chunks = chunkRows(rows);
+  const merchant = scope === "staff" ? String(root.querySelector("[data-staff-merchant]")?.value || state.staffImportMerchant || "") : "";
+  if (scope === "staff" && !merchant) throw new Error("اختر التاجر الأول.");
+  state.staffImportMerchant = merchant || state.staffImportMerchant;
+  const results = [];
+  for (const chunk of chunks) results.push(scope === "staff" ? await dataApi.staffImportProducts(merchant, chunk, false) : await dataApi.importProducts(chunk, false));
+  state[importStateKey(scope)] = { file: fileName, raw, round: Boolean(round), chunks, merchant, result: mergeImportResults(results) };
+}
+
+function staffProductImportSection() {
+  if (!["admin", "staff"].includes(state.profile?.role)) return "";
+  const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
+  return `<section class="page-panel" id="staff-products"><div class="section-heading"><div><span class="eyebrow">رفع بالجملة</span><h2>استيراد منتجات</h2></div></div>${productImportCard(disabled, "staff")}</section>`;
+}
+
+function productImportCard(disabled, scope = "self") {
+  const imp = state[importStateKey(scope)];
+  const staff = scope === "staff";
+  const merchants = staff ? (state.operationsProviders || []).filter((p) => p.kind === "merchant") : [];
+  const res = imp?.result;
+  const issues = res ? res.rows.slice(0, 30).map((x) => `<li class="${x.status === "error" ? "import-err" : "import-warn"}">صف ${escapeHTML(x.sheetRow)}: ${escapeHTML(x.msg)}</li>`).join("") : "";
+  const summary = res ? `<div class="notice" role="status"><strong>معاينة قبل الحفظ:</strong> ${res.total} صف · جديد ${res.new} · تحديث ${res.update} · أخطاء ${res.errors} · تنبيهات ${res.warnings}${res.errors ? ". صلّح الأخطاء وارفع الملف تاني. مفيش حاجة اتحفظت." : ". لسه ما اتحفظش حاجة."}</div>${issues ? `<ul class="import-issues">${issues}</ul>` : ""}${res.rows.length > 30 ? `<p class="muted">ظاهر أول 30 ملاحظة من ${res.rows.length}.</p>` : ""}<div class="order-card-actions"><button class="btn btn-primary" type="button" data-action="import-confirm" data-scope="${scope}" ${res.errors || disabled ? "disabled" : ""}>تأكيد الاستيراد (${res.new + res.update} منتج)</button><button class="btn btn-outline" type="button" data-action="import-cancel" data-scope="${scope}">إلغاء</button></div>` : "";
+  return `<div class="notifications-box" id="${staff ? "staff-product-import" : "product-import"}">
+    <div class="section-heading"><div><span class="eyebrow">رفع بالجملة</span><h3>${staff ? "استيراد منتجات لتاجر (موظف)" : "استيراد منتجات من ملف"}</h3></div></div>
+    ${staff ? `<label>التاجر<select data-staff-merchant><option value="">اختر التاجر</option>${merchants.map((m) => `<option value="${escapeHTML(m.id)}" ${state.staffImportMerchant === m.id ? "selected" : ""}>${escapeHTML(m.display_name || m.id)}</option>`).join("")}</select></label>` : ""}
+    <p class="muted">حمّل النموذج، املاه من Excel، واحفظه CSV (UTF-8)، ثم ارفعه. بنراجع كل صف قبل ما نحفظ أي حاجة. المنتج الموجود (بنفس الباركود أو الاسم) بيتحدّث. السعر بالجنيه الصحيح.</p>
+    <p class="muted">الأقسام المقبولة: ${PRODUCT_AISLES.map((a) => escapeHTML(a[1])).join("، ")}.</p>
+    <div class="order-card-actions"><button class="btn btn-outline btn-small" type="button" data-action="import-template" data-scope="${scope}">تحميل النموذج</button></div>
+    <label>ملف المنتجات (CSV)<input type="file" accept=".csv,text/csv,text/plain" data-product-file="${scope}" ${disabled}></label>
+    ${imp?.error ? `<p class="form-error" role="alert">${escapeHTML(imp.error)}</p>` : ""}
+    ${imp?.working ? '<p class="muted">جاري المراجعة...</p>' : ""}
+    ${imp?.raw ? `<label class="check-row"><input type="checkbox" data-import-round="${scope}" ${imp.round ? "checked" : ""}><span>قرّب الأسعار لأقرب جنيه (12.5 تبقى 13)</span></label>` : ""}
+    ${summary}
+  </div>`;
+}
+
+// Merchant list grouping: market products sit in the same groups customers see; other categories keep their own label.
+function productGroupKey(p) {
+  if ((p.category || "market") !== "market") return "cat:" + (p.category || "market");
+  const g = groupOfAisle(p.aisle);
+  return g ? g.sector + ":" + g.group : "market:grocery";
+}
+function productGroupLabel(key) {
+  if (key.startsWith("cat:")) return PRODUCT_CATEGORY_LABELS[key.slice(4)] || key.slice(4);
+  const [sec, code] = key.split(":");
+  const g = storeGroup(sec, code);
+  return g ? `${STORE_SECTORS[sec].title} › ${g.label}` : key;
+}
+function merchantGroupBar(list) {
+  const counts = new Map();
+  list.forEach((p) => counts.set(productGroupKey(p), (counts.get(productGroupKey(p)) || 0) + 1));
+  if (counts.size < 2) return "";
+  const now = state.merchantGroup || "";
+  const chip = (key, label, n) => `<button type="button" class="grp-chip ${now === key ? "is-active" : ""}" data-action="merchant-group" data-group="${escapeHTML(key)}">${escapeHTML(label)} (${n})</button>`;
+  return `<div class="grp-bar grp-bar-flat" role="group" aria-label="أقسام منتجاتي">${chip("", "الكل", list.length)}${[...counts.entries()].map(([k, n]) => chip(k, productGroupLabel(k), n)).join("")}</div>`;
+}
+
 function merchantProductsSection() {
   if (!Array.isArray(state.merchantProducts) || state.profile?.role !== "merchant") return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
-  const rows = pagedRows("merchantProducts", state.merchantProducts, (p) => `
+  const shownList = state.merchantGroup ? state.merchantProducts.filter((p) => productGroupKey(p) === state.merchantGroup) : state.merchantProducts;
+  const rows = pagedRows("merchantProducts", shownList, (p) => `
     <article class="order-card">
-      <div class="order-card-top"><strong>${escapeHTML(p.name)}</strong><span class="status-pill">${p.active ? "ظاهر للعملاء" : "مخفي"}</span></div>
-      <div class="order-meta"><span>${escapeHTML(PRODUCT_CATEGORY_LABELS[p.category] || p.category)} · المخزون ${escapeHTML(p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}</strong></div>
+      <div class="order-card-top"><strong>${escapeHTML(p.name)}</strong><span class="status-pill">${!p.active ? "مخفي" : (Number(p.stock) <= 0 ? "نفد · مخفي عن العملاء" : "ظاهر للعملاء")}</span></div>
+      <div class="order-meta"><span>${escapeHTML(productGroupLabel(productGroupKey(p)))} · المخزون ${escapeHTML(isWeightProduct(p) ? formatWeight(p.stock) : p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}${isWeightProduct(p) ? " / كجم" : ""}</strong></div>
       <form data-form="product-edit" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>الاسم<input name="name" maxlength="120" value="${escapeHTML(p.name)}" required></label>
         <label>التصنيف<select name="category">${Object.entries(PRODUCT_CATEGORY_LABELS).map(([k, v]) => `<option value="${k}" ${k === p.category ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label>السعر بالجنيه<input type="number" name="price" min="1" max="100000" value="${escapeHTML(p.price_egp)}" required></label>
+        <label>${isWeightProduct(p) ? "السعر للكيلو بالجنيه" : "السعر بالجنيه"}<input type="number" name="price" min="1" max="100000" value="${escapeHTML(p.price_egp)}" required></label>
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ الاسم والسعر والتصنيف</button></div>
       </form>
-      <form data-form="product-stock" data-product-id="${escapeHTML(p.id)}" novalidate>
-        <label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>
+      <form data-form="product-stock" data-product-id="${escapeHTML(p.id)}" ${isWeightProduct(p) ? 'data-weight="1"' : ""} novalidate>
+        ${isWeightProduct(p) ? `<label>المخزون بالكيلو<input type="number" name="stock" min="0" max="1000" step="0.25" value="${escapeHTML(String(Number(p.stock) / 1000))}" required></label>` : `<label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>`}
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ المخزون</button><button class="btn btn-outline btn-small" type="button" data-action="toggle-product" data-product-id="${escapeHTML(p.id)}" data-active="${p.active ? "no" : "yes"}" ${disabled}>${p.active ? "إخفاء" : "إظهار"}</button></div>
+      </form>
+      <form data-form="product-sale" data-product-id="${escapeHTML(p.id)}" novalidate>
+        <label>طريقة البيع<select name="soldBy"><option value="unit" ${isWeightProduct(p) ? "" : "selected"}>بالقطعة</option><option value="weight" ${isWeightProduct(p) ? "selected" : ""}>بالوزن (السعر للكيلو)</option></select></label>
+        <label class="step-field" ${isWeightProduct(p) ? "" : "hidden"}>خطوة الوزن<select name="stepG">${WEIGHT_STEPS.map((g) => `<option value="${g}" ${Number(p.weight_step_g || 250) === g ? "selected" : ""}>${escapeHTML(formatWeight(g))}</option>`).join("")}</select></label>
+        ${p.category === "market" ? `<label>القسم (الرف)<select name="aisle"><option value="">بدون قسم</option>${Object.values(STORE_SECTORS).map((sec) => `<optgroup label="${escapeHTML(sec.title)}">${sec.groups.flatMap((g) => g.aisles.filter((a) => a !== "none").map((a) => `<option value="${a}" ${p.aisle === a ? "selected" : ""}>${escapeHTML(g.label === aisleLabel(a) ? g.label : g.label + " › " + aisleLabel(a))}</option>`)).join("")}</optgroup>`).join("")}</select></label>` : ""}
+        <label>خيارات للعميل (سطر لكل مجموعة)<textarea name="options" rows="3" maxlength="600" placeholder="التحميص*: فاتح، وسط، غامق&#10;النوع: سادة، محوج +5">${escapeHTML(optionsToText(p.options))}</textarea></label>
+        <p class="muted">النجمة بعد الاسم تعني اختيار إجباري. "+ رقم" بعد الخيار يزود السعر بالجنيه.</p>
+        <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ طريقة البيع</button></div>
       </form>
     </article>`);
   return `
     <section class="page-panel health-panel" id="merchant-products">
       <div class="section-heading"><div><span class="eyebrow">التاجر</span><h2>منتجاتي</h2></div></div>
       <p class="deposit-note">أنت تحدد الاسم والسعر والمخزون. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
+      ${productImportCard(disabled)}
       <form data-form="product-add" novalidate>
         <label>اسم المنتج<input name="name" maxlength="120" required></label>
         <label>التصنيف<select name="category" required><option value="market">ماركت</option><option value="food">مطعم</option><option value="supplies">مستلزمات طبية</option></select></label>
@@ -774,6 +1027,7 @@ function merchantProductsSection() {
         <label>المخزون<input type="number" name="stock" min="0" max="10000" value="1" required></label>
         <button class="btn btn-primary" type="submit" ${disabled}>أضف المنتج</button>
       </form>
+      ${merchantGroupBar(state.merchantProducts)}
       ${rows ? `<div class="orders-list">${rows}</div>` : '<p class="tracking-empty">لا توجد منتجات بعد.</p>'}
     </section>`;
 }
@@ -980,11 +1234,45 @@ function persistCart(category) {
   if (!key) return;
   const lines = state.carts?.[category] || [];
   try {
-    if (lines.length) localStorage.setItem(key, JSON.stringify(lines.map((line) => ({ id: Number(line.id), qty: Number(line.qty) }))));
+    if (lines.length) localStorage.setItem(key, JSON.stringify(lines.map((line) => ({ id: Number(line.id), qty: Number(line.qty), weightG: line.weightG ? Number(line.weightG) : undefined, opts: line.opts && Object.keys(line.opts).length ? line.opts : undefined, note: line.note || undefined }))));
     else localStorage.removeItem(key);
   } catch { /* private mode: the cart simply stays in memory */ }
 }
 // Only product ids and quantities are stored. Prices and stock are re-read live and checked again by the database at checkout.
+function cartProductIds() {
+  const ids = [];
+  for (const category of CART_CATEGORIES) {
+    try { for (const entry of JSON.parse(localStorage.getItem(cartKey(category)) || "[]")) if (Number.isInteger(Number(entry?.id))) ids.push(Number(entry.id)); } catch { /* ignore */ }
+  }
+  return ids;
+}
+
+function mergeProducts(rows) {
+  if (!Array.isArray(state.products) || !Array.isArray(rows)) return;
+  const have = new Set(state.products.map((p) => Number(p.id)));
+  const add = rows.filter((p) => !have.has(Number(p.id)));
+  if (add.length) state.products = [...state.products, ...add];
+}
+
+async function runStoreSearch(key, reset, over = {}) {
+  const category = key === "shop" ? "market" : key;
+  const prev = state.storeSearch[key] || {};
+  const q = over.q != null ? over.q : reset ? String(root.querySelector(`[data-store-q="${key}"]`)?.value || "") : prev.q || "";
+  const aisle = over.aisle != null ? over.aisle : reset ? String(root.querySelector(`[data-store-aisle="${key}"]`)?.value || "") : prev.aisle || "";
+  const offset = reset ? 0 : prev.offset || 0;
+  state.storeSearch[key] = { ...prev, q, aisle, loading: true, ids: reset ? prev.ids : prev.ids || [] };
+  render();
+  try {
+    const { rows, more } = await dataApi.searchProducts({ category, q, aisle, offset, limit: 24 });
+    mergeProducts(rows);
+    const ids = (reset ? [] : prev.ids || []).concat(rows.map((p) => Number(p.id)));
+    state.storeSearch[key] = { q, aisle, ids, offset: offset + rows.length, more, loading: false };
+  } catch (error) {
+    state.storeSearch[key] = { ...prev, q, aisle, loading: false, error: "تعذر البحث. جرّب تاني." };
+  }
+  render();
+}
+
 function restoreCarts() {
   state.carts = { market: [], food: [], supplies: [] };
   if (!state.user?.id || !Array.isArray(state.products)) return;
@@ -996,9 +1284,21 @@ function restoreCarts() {
     const lines = [];
     for (const entry of Array.isArray(saved) ? saved : []) {
       const product = state.products.find((p) => Number(p.id) === Number(entry?.id) && (p.category || "market") === category);
-      if (!product || lines.some((line) => Number(line.id) === Number(product.id))) continue;
-      const qty = Math.min(Number(entry.qty) || 0, 20, Number(product.stock) || 0);
-      if (qty >= 1 && lines.length < 10) lines.push({ id: product.id, qty });
+      if (!product) continue;
+      const opts = entry.opts && typeof entry.opts === "object" ? entry.opts : {};
+      if (!validSelection(product, opts) || missingRequired(product, opts)) continue;
+      const line = { id: product.id, qty: 1, opts, note: String(entry.note || "").slice(0, 60) };
+      if (isWeightProduct(product)) {
+        const step = Number(product.weight_step_g) || 250;
+        const w = Math.min(Number(entry.weightG) || 0, MAX_WEIGHT_G, Number(product.stock) || 0);
+        if (w < step || w % step !== 0) continue;
+        line.weightG = w;
+      } else {
+        line.qty = Math.min(Number(entry.qty) || 0, 20, Number(product.stock) || 0);
+        if (line.qty < 1) continue;
+      }
+      if (lines.some((l) => lineKey(l) === lineKey(line))) continue;
+      if (lines.length < 10) lines.push(line);
     }
     state.carts[category] = lines;
     persistCart(category);
@@ -1009,8 +1309,7 @@ function cartLines(category) {
   return (state.carts?.[category] || []).map((line) => {
     const product = (state.products || []).find((p) => String(p.id) === String(line.id));
     if (!product) return null;
-    const unit = product.discount_price_egp ?? product.price_egp;
-    return { product, qty: line.qty, unit, total: unit * line.qty, merchant: String(product.merchant_id || "") };
+    return { product, qty: line.qty, weightG: line.weightG, opts: line.opts || {}, note: line.note || "", key: lineKey(line), unit: unitPrice(product, line.opts), total: lineTotal(product, line), merchant: String(product.merchant_id || "") };
   }).filter(Boolean);
 }
 
@@ -1025,43 +1324,106 @@ function cartPanel(category) {
     index += 1;
     const name = state.merchantNames?.[merchant] || `متجر ${index}`;
     const subtotal = rows.reduce((sum, row) => sum + row.total, 0);
-    return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong>${escapeHTML(name)}</strong>
-      ${rows.map((row) => `<div class="cart-line"><span>${escapeHTML(row.product.name)} × ${escapeHTML(String(row.qty))}</span><span>${escapeHTML(formatEGP(row.total))}</span>
-        <button class="btn btn-outline btn-small" type="button" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}">حذف</button></div>`).join("")}
-      <div class="cart-subtotal"><span>إجمالي ${escapeHTML(name)}</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div></div>`;
+    const trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+    return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong class="cart-store">${escapeHTML(String(name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</strong>
+      ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); return `<div class="cart-line"><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span>
+        <div class="cl-step"><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="-1">−</button><b>${w ? escapeHTML(formatWeight(row.weightG)) : escapeHTML(String(row.qty))}</b><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="1">+</button></div>
+        <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
+        <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}
+      <div class="cart-subtotal"><span>إجمالي المتجر</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div></div>`;
   }).join("");
   const grand = lines.reduce((sum, row) => sum + row.total, 0);
   return `<div class="cart-panel" id="cart-${category}" data-cart-category="${category}"><h3>سلتك</h3>${blocks}
-    <p class="deposit-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
+    <p class="cart-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
     <div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div>
     <form data-form="cart-checkout" data-category="${category}" novalidate>
-      <label>عنوان التسليم<input name="address" maxlength="255" required></label>
-      <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
-      <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
-      <button class="btn btn-primary" type="submit" ${disabled}>تأكيد طلب السلة</button>
-      <button class="btn btn-outline" type="button" data-action="cart-clear" data-category="${category}">إفراغ السلة</button>
+      <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة"></label>
+      <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
+      ${locationFields("مكان التسليم", "المندوب")}
+      <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">الشروط (مسودة)</a> و<a href="./privacy.html" target="_blank" rel="noopener">الخصوصية (مسودة)</a>.</span></label>
+      <button class="btn btn-primary btn-cta" type="submit" ${disabled}>تأكيد طلب السلة</button>
+      <button class="cart-clear-link" type="button" data-action="cart-clear" data-category="${category}">إفراغ السلة</button>
     </form></div>`;
 }
 
-function storePanel(category, eyebrow, title, intro, showCart = true) {
-  const items = (state.products || []).filter((p) => (p.category || "market") === category);
-  if (!items.length) return "";
-  const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
+function storeHero(category, title, intro, sectorKey = category) {
+  const kick = category === "food" ? "المطاعم" : category === "supplies" ? "مستلزمات طبية" : sectorKey === "shop" ? "تسوق" : "سوبر ماركت";
+  const head = sectorKey === "shop" ? "تسوق براحتك،<br>توصل لبابك." : category === "market" ? "احتياجات بيتك،<br>توصل لبابك." : escapeHTML(title);
+  return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${kick}</span><h2>${head}</h2><p>${escapeHTML(intro)}</p></div>`;
+}
+
+function productCard(p, category) {
+  const price = p.discount_price_egp ?? p.price_egp;
+  const sheetProduct = needsSheet(p);
+  const inCart = (state.carts?.[category] || []).filter((line) => String(line.id) === String(p.id)).reduce((n, line) => n + (sheetProduct ? 1 : Number(line.qty) || 0), 0);
+  const store = state.merchantNames?.[p.merchant_id];
+  const aisle = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
+  const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
+  const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
+  const cleanName = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
+  const ctrl = sheetProduct
+    ? `<button type="button" class="add-btn" aria-label="اختر ${escapeHTML(cleanName)} وأضفه للسلة" data-action="ps-open" data-category="${category}" data-product="${escapeHTML(p.id)}">${inCart ? escapeHTML(String(inCart)) : "+"}</button>`
+    : inCart
+    ? `<div class="stepper ${String(state.popProduct) === String(p.id) ? "pop" : ""}"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
+    : `<button type="button" class="add-btn" aria-label="أضف ${escapeHTML(cleanName)} للسلة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button>`;
+  const wk = isWeightProduct(p);
+  const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
+  return `<article class="product-card pcv2" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
+    <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}<div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div></div>
+    <h3>${escapeHTML(cleanName)}</h3>
+    <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
+    <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
+  </article>`;
+}
+
+function cartBar(category) {
+  const lines = cartLines(category);
+  if (!lines.length) return "";
+  const count = lines.reduce((n, l) => n + l.qty, 0);
+  const total = lines.reduce((n, l) => n + l.total, 0);
+  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>التوصيل مجاني</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
+}
+
+function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
+  const all = (state.products || []).filter((p) => (p.category || "market") === category);
+  const ss = state.storeSearch?.[sectorKey];
+  if (!all.length && !ss) return "";
+  const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
+  const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
+  const searching = Boolean(ss?.q);
+  const showTiles = Boolean(def) && !group && !searching;
+  const items = ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : def ? [] : all.slice(0, 24);
+  const aisleNow = ss?.aisle || "";
+  const groupAisles = group ? group.aisles.join(",") : def ? sectorAisles(sectorKey).join(",") : "";
+  const placeholder = category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : group ? `دوّر في ${group.label}...` : sectorKey === "shop" ? "دوّر على منتج... مقلاة، تيشيرت" : "دوّر على منتج... زيت، رز، جبنة";
+  const groupChips = def && (group || searching) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
+  const aisleChips = group && group.aisles.filter((a) => a !== "none").length > 1 ? `<div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(group.aisles.filter((a) => a !== "none").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div>` : "";
+  const searchBox = `<div class="store-search store-search-v2">
+        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${sectorKey}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${placeholder}"></label>
+        <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${sectorKey}" ${ss?.loading ? "disabled" : ""}>بحث</button>
+        ${def ? `<input type="hidden" data-store-aisle="${sectorKey}" value="${escapeHTML(aisleNow || groupAisles)}">` : ""}
+        ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
+        ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
+        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? "لسه مفيش منتجات هنا" : "مفيش نتائج"}</strong><p>${group && !searching ? "التجار بيضيفوا منتجاتهم تدريجيًا. جرّب قسم تاني." : "جرّب كلمة تانية أو قسم تاني."}</p></div>` : ""}
+      </div>`;
+  const tiles = showTiles ? `<div class="grp-grid">${def.groups.map((g) => `<button type="button" class="grp-tile" data-aisle-ico="${escapeHTML(g.aisles[0] === "none" ? "other" : g.aisles[0])}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}"><span class="grp-art product-art">${aisleArt(g.aisles[0] === "none" ? "other" : g.aisles[0])}</span><strong>${escapeHTML(g.label)}</strong>${g.sub ? `<small>${escapeHTML(g.sub)}</small>` : ""}</button>`).join("")}</div>` : "";
+  const head2 = group ? `<div class="grp-head"><button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">› ${escapeHTML(def.back)}</button><h3>${escapeHTML(group.label)}</h3></div>` : "";
+  const moreBtn = ss?.more && !ss.loading ? `<button class="btn btn-outline btn-small" type="button" data-action="store-more" data-category="${sectorKey}">عرض المزيد</button>` : "";
+  const showList = !showTiles;
   {
-    const noun = category === "food" ? "الوجبة" : category === "supplies" ? "المستلزم" : "المنتج";
     return `
-    <section class="page-panel store-panel" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
-      <div class="section-heading"><div><span class="eyebrow">${eyebrow}</span><h2>${title}</h2></div></div>
-      <p>${intro} التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>
-      <form data-form="cart-add" data-category="${category}" novalidate>
-        <label>${noun}<select name="product" required>
-          <option value="">اختر ${noun}</option>
-          ${items.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} · ${escapeHTML(formatEGP(p.discount_price_egp ?? p.price_egp))} (متوفر ${escapeHTML(p.stock)})</option>`).join("")}
-        </select></label>
-        <label>الكمية<input type="number" name="qty" min="1" max="20" value="1" required></label>
-        <button class="btn btn-primary" type="submit" ${disabled}>أضف إلى السلة</button>
-      </form>
-      ${cartPanel(category)}
+    <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
+      ${group ? "" : storeHero(category, title, intro, sectorKey)}
+      ${group ? "" : '<p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>'}
+      ${head2}
+      ${searchBox}
+      ${groupChips}
+      ${aisleChips}
+      ${tiles}
+      ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
+      <div class="product-grid">${items.map((p) => productCard(p, category)).join("")}</div>
+      ${moreBtn}` : ""}
+      ${cartBar(category)}
     </section>`;
   }
 }
@@ -1079,7 +1441,8 @@ function nursingSection() {
         <button class="btn btn-primary" type="submit" ${disabled}>احفظ الموعد المقترح</button> <button class="btn btn-outline" type="button" data-action="nursing-time-skip">تخطي</button></form></div>` : ""}
       <form data-form="nursing-request" novalidate ${state.nursingTimeRetry ? 'hidden aria-hidden="true" style="display:none"' : ""}>
         <label>الخدمة<select name="item" required>${options}</select></label>
-        <label>عنوان الزيارة<input name="address" maxlength="300" required></label>
+        <label>عنوان الزيارة<input name="address" maxlength="300" required minlength="8" value="${escapeHTML(state.pendingAddress || "")}"></label>
+        ${locationFields("مكان الزيارة", "الممرض")}
         <label>ملاحظات (اختياري)<input name="notes" maxlength="300"></label>
         <label>الموعد المفضل (اختياري، مقترح فقط ولا يتأكد إلا من فريق وصلة)<input type="datetime-local" name="preferred_at"></label>
         <label class="check-row"><input type="checkbox" name="terms" value="yes"><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a> و<a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
@@ -1105,6 +1468,25 @@ function pagedRows(key, list, render) {
   return page.items.map(render).join("") + more;
 }
 
+function deliveryFeeLabel(item) {
+  if (item.promo_applied) return "مجاني (عرض)";
+  if (item.customer_fee_egp > 0) return `رسوم التوصيل ${formatEGP(item.customer_fee_egp)}`;
+  return "مجاني للعميل";
+}
+
+function deliveryPromoBanner() {
+  const p = state.deliveryPromo;
+  const fee = p && Number.isFinite(Number(p.out_list_fee)) ? Number(p.out_list_fee) : null;
+  if (p && p.out_open) {
+    const until = p.out_ends_at ? ` حتى ${escapeHTML(formatDate(p.out_ends_at))}` : "";
+    return `<p class="delivery-promo" data-delivery-promo="open"><strong>توصيل مجاني لفترة محدودة${until}.</strong> السعر المعتاد ${escapeHTML(formatEGP(fee ?? 20))}. العرض لعدد محدود من الطلبات.</p><p>لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>`;
+  }
+  if (fee !== null) return `<p class="delivery-promo" data-delivery-promo="closed">رسوم التوصيل ${escapeHTML(formatEGP(fee))}. لا يتم تحصيل أي مبلغ داخل وصلة، وطريقة الدفع يحددها فريق وصلة قبل التنفيذ.</p>`;
+  return "<p>التوصيل مجاني للعميل. لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>";
+}
+
+const WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
 function deliverySection() {
   if (!Array.isArray(state.deliveries)) return "";
   const cards = pagedRows("deliveries", state.deliveries, (item) => `
@@ -1113,21 +1495,22 @@ function deliverySection() {
       <div class="order-name">${escapeHTML(item.what_to_deliver)}</div>
       <div class="order-meta"><span>من: ${escapeHTML(item.pickup_address)}</span></div>
       <div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>
-      <div class="order-meta"><span>${escapeHTML(formatDate(item.created_at))}</span><strong>مجاني للعميل</strong></div>
+      <div class="order-meta"><span>${escapeHTML(formatDate(item.created_at))}</span><strong>${escapeHTML(deliveryFeeLabel(item))}</strong></div>
       ${item.status === "new" ? `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="customer-cancel-delivery" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التعيين</button></div>` : ""}
     </article>`);
   return `
     <section class="page-panel delivery-panel" id="delivery-request">
       <div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>اطلب توصيل</h2></div></div>
-      <p>التوصيل مجاني للعميل. لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>
+      ${deliveryPromoBanner()}
       <form data-form="delivery-request" novalidate>
+        ${(state.deliveryAreas || []).length ? `<label>المنطقة<select name="area" required><option value="">اختر المنطقة</option>${state.deliveryAreas.map((a) => `<option value="${escapeHTML(a.name)}">${escapeHTML(a.name)}</option>`).join("")}</select></label>` : ""}
         <label>عنوان الاستلام<input name="pickup" maxlength="255" required></label>
         <label>عنوان التسليم<input name="dropoff" maxlength="255" required></label>
         <label>ما الذي سيتم توصيله؟<input name="what" maxlength="300" required></label>
         <fieldset class="geo-card delivery-pins">
           <legend>الموقع على الخريطة (اختياري)</legend>
           <label class="check-row"><input type="checkbox" name="share_locations" data-delivery-share ${state.deliveryPins.share ? "checked" : ""}><span>أوافق على مشاركة موقعي الاستلام والتسليم مع المندوب المسند فقط.</span></label>
-          ${state.deliveryPins.share ? `<p class="geo-hint">حرّك كل دبوس إلى مكانه. الاستلام ثم التسليم.</p>
+          ${state.deliveryPins.share ? `<p class="geo-hint">حرّك كل دبوس إلى مكانه. الاستلام ثم التسليم. موضع دبوس التسليم يحدد داخل شبين ولا خارجها.</p>
           <span class="geo-label">الاستلام</span><div class="geo-map geo-picker" data-delivery-picker="pickup"></div>
           <span class="geo-label">التسليم</span><div class="geo-map geo-picker" data-delivery-picker="dropoff"></div>` : ""}
         </fieldset>
@@ -1141,26 +1524,37 @@ function deliverySection() {
 
 // Overview only: every section keeps its own cart and its own checkout. Nothing here merges carts.
 const CART_SECTION_TITLES = { market: "سلة الماركت", food: "سلة المطاعم", supplies: "سلة المستلزمات الطبية" };
+function cartCountAll() { return CART_CATEGORIES.reduce((n, category) => n + (state.carts?.[category] || []).reduce((m, l) => m + (Number(l.qty) || 0), 0), 0); }
+const LOYALTY_TIER = { basic: "عضو", silver: "فضي", gold: "ذهبي" };
+function loyaltyCard() {
+  const l = state.loyalty;
+  if (!l) return "";
+  const n = (v) => new Intl.NumberFormat("ar-EG").format(Number(v) || 0);
+  const next = l.next_tier_points ? `<span class="ly-next">باقي ${n(Math.max(0, l.next_tier_points - l.points))} نقطة للمستوى الجاي</span>` : '<span class="ly-next">وصلت لأعلى مستوى</span>';
+  return `<section class="ly-card"><div class="ly-top"><span class="ly-tier ly-${escapeHTML(l.tier)}">${LOYALTY_TIER[l.tier] || "عضو"}</span><strong>مكافآت وصلة</strong></div><div class="ly-nums"><div><b>${n(l.points)}</b><small>نقطة</small></div><div><b>${n(l.cashback_egp)} ج.م</b><small>رصيد تجريبي (غير قابل للصرف)</small></div><div><b>${n(l.confirmed_orders)}</b><small>طلب مؤكد</small></div></div>${next}<p class="ly-note">سجل تجريبي بيتحسب بعد ما تأكد استلام الطلب. الرصيد ده لسه ما ينفعش تستخدمه في الدفع ولا يتسحب نقدا. الخصم هيتفعّل لما نعلن عنه.</p></section>`;
+}
+
 function pendingCartsOverview() {
   const open = CART_CATEGORIES.filter((category) => cartLines(category).length);
-  if (!open.length) return "";
-  return `<div class="pending-carts"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
+  if (!open.length) return `<div class="pending-carts is-empty" id="my-cart"><span class="empty-art">${aisleArt("other")}</span><h3>سلتي</h3><p class="cart-empty">سلتك فاضية دلوقتي. ضيف منتجات من الماركت أو المطاعم وهتلاقيها هنا.</p><div class="cart-empty-actions"><button class="btn btn-primary btn-small" data-action="sector" data-sector="market">الماركت</button><button class="btn btn-outline btn-small" data-action="sector" data-sector="food">المطاعم</button></div></div>`;
+  return `<div class="pending-carts" id="my-cart"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
 }
 
 function ordersView() {
   if (!state.user) {
-    return '<section class="page-panel"><h1>طلباتي</h1><p>سجل الدخول لمشاهدة طلباتك.</p><button class="btn btn-primary" data-action="auth">تسجيل الدخول</button></section>';
+    return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">سلتي</span><h1>سلتي وطلباتي</h1></div></div>${pendingCartsOverview()}<div class="guest-orders-note"><p>سجل الدخول لتأكيد الطلب ومتابعة طلباتك.</p><button class="btn btn-primary" data-action="auth">تسجيل الدخول</button></div></section>`;
   }
 
   return `
     <section class="page-panel">
       <div class="section-heading"><div><span class="eyebrow">حساب العميل</span><h1>طلباتي</h1></div><button class="btn btn-outline btn-small" data-action="reload-orders">تحديث</button></div>
+      ${pendingCartsOverview()}
       ${appointmentAlert()}
+      ${loyaltyCard()}
       ${pushSection()}
       ${notificationsSection()}
-      ${pendingCartsOverview()}
       ${state.myOrders.length
-        ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${page.items.map(orderCard).join("")}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
+        ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${orderCardsGrouped(page.items)}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
         : '<div class="empty-state"><strong>لا توجد طلبات بعد</strong><p>عندما ترسل أول طلب ستظهر حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'}
     </section>
     ${clinicSection()}
@@ -1176,6 +1570,144 @@ function ordersView() {
   `;
 }
 
+function deliveryMoneyLine(item, role) {
+  if (role === "courier") return Number.isFinite(Number(item.courier_pay_egp)) ? `<div class="order-meta"><span>أجرك عن هذا التوصيل</span><strong>${escapeHTML(formatEGP(item.courier_pay_egp))}</strong></div>` : "";
+  if (item.customer_fee_egp === undefined) return "";
+  const zoneLabel = item.zone === "outside" ? " (خارج شبين)" : item.zone === "inside" ? " (داخل شبين)" : "";
+  const pay = Number.isFinite(Number(item.courier_pay_egp)) ? ` · أجر المندوب ${formatEGP(item.courier_pay_egp)}${zoneLabel}` : "";
+  return `<div class="order-meta"><span>${escapeHTML(deliveryFeeLabel(item))}${escapeHTML(pay)}${item.order_id ? " · طلب متجر" : ""}</span></div>`;
+}
+
+function staffDeliveryTools() {
+  const isAdmin = state.profile?.role === "admin";
+  const st = state.promoStatus;
+  const dispatched = new Set((state.deliveryQueue || []).filter((d) => d.order_id && d.status !== "cancelled").map((d) => d.order_id));
+  const ready = (state.operationsOrders || []).filter((o) => o.product_id && ["confirmed", "in_progress"].includes(o.status) && !dispatched.has(o.id));
+  const areaSelect = (state.deliveryAreas || []).length ? `<select name="area" required><option value="">المنطقة</option>${state.deliveryAreas.map((a) => `<option value="${escapeHTML(a.name)}">${escapeHTML(a.name)}</option>`).join("")}</select>` : "";
+  const dispatchCards = ready.map((o) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(o.ref)}</strong><span class="status-pill">${escapeHTML(statusLabel(o.status))}</span></div><div class="order-meta"><span>إلى: ${escapeHTML(o.address || "")}</span></div><form data-form="dispatch-order" data-order-id="${escapeHTML(o.id)}">${areaSelect}<button class="btn btn-primary btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>تحويل لمندوب توصيل</button></form></article>`).join("");
+  const num = (v) => (v == null ? "" : escapeHTML(v));
+  const promoPanel = !isAdmin ? "" : `
+    <section class="page-panel delivery-panel" id="delivery-promo-admin">
+      <div class="section-heading"><div><span class="eyebrow">عرض التوصيل</span><h2>التوصيل المجاني (بحد أقصى)</h2></div></div>
+      ${st ? `<p data-promo-status><strong>${st.out_open ? "العرض يعمل" : "العرض متوقف"}</strong> · المستخدم ${escapeHTML(st.out_free_used)} من ${escapeHTML(st.out_free_max)} توصيلة · الملتزم به ${escapeHTML(formatEGP(st.out_committed_egp))} من ${escapeHTML(formatEGP(st.out_budget_egp))} · المتبقي ${escapeHTML(formatEGP(st.out_remaining_egp))} · تم تسليم ${escapeHTML(st.out_delivered_free)} · داخل شبين ${escapeHTML(st.out_free_inside)} / خارجها ${escapeHTML(st.out_free_outside)} · أقصى تكلفة محتملة ${escapeHTML(formatEGP(st.out_worst_case_egp))}</p>` : ""}
+      <form data-form="delivery-promo">
+        <label class="check-row"><input type="checkbox" name="enabled" ${st && st.out_enabled ? "checked" : ""}><span>تشغيل العرض</span></label>
+        <label>السعر المعتاد (جنيه)<input name="listFee" type="number" min="0" max="500" value="${num(st ? st.out_list_fee : 20)}"></label>
+        <label>أجر المندوب داخل شبين (جنيه، اتجاه واحد)<input name="payInside" type="number" min="0" max="500" value="${num(st ? st.out_pay_inside : 20)}" required></label>
+        <label>أجر المندوب خارج شبين (جنيه، اتجاه واحد)<input name="payOutside" type="number" min="0" max="500" value="${num(st ? st.out_pay_outside : 35)}" required></label>
+        <label>أقصى عدد توصيلات مجانية<input name="maxFree" type="number" min="1" max="100000" value="${num(st ? st.out_free_max : "")}" required></label>
+        <label>الحد لكل عميل<input name="perCustomer" type="number" min="1" max="20" value="${num(st ? st.out_per_customer : 1)}" required></label>
+        <label>الميزانية القصوى (جنيه، حتى 5000)<input name="budget" type="number" min="1" max="5000" value="${num(st ? st.out_budget_egp : "")}" required></label>
+        <label>ينتهي في (اختياري)<input name="ends" type="datetime-local"></label>
+        <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ العرض</button>
+      </form>
+      <form data-form="delivery-areas"><p class="muted">المنطقة التي يختارها العميل (أو الموظف لطلبات المتجر) تحدد أجر المندوب: داخل شبين أو خارجها. بدون مناطق لا يمكن تشغيل العرض.</p><label>داخل شبين القناطر (واحدة في كل سطر)<textarea name="inside" rows="3">${escapeHTML((state.deliveryAreas || []).filter((a) => a.zone === "inside").map((a) => a.name).join("\n"))}</textarea></label><label>خارج شبين (واحدة في كل سطر)<textarea name="outside" rows="3">${escapeHTML((state.deliveryAreas || []).filter((a) => a.zone === "outside").map((a) => a.name).join("\n"))}</textarea></label><button class="btn btn-outline" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ المناطق</button></form>
+    </section>`;
+  const lc = state.loyaltyConfig;
+  const loyaltyPanel = !isAdmin || !lc ? "" : `
+    <section class="page-panel delivery-panel" id="loyalty-admin">
+      <div class="section-heading"><div><span class="eyebrow">المكافآت</span><h2>إعدادات نقاط وكاش باك العملاء</h2></div></div>
+      <p class="muted">إعدادات فقط. مفيش سحب نقدي ولا دفع. النقاط بتتسجل بعد ما العميل يأكد استلام الطلب.</p>
+      <form data-form="loyalty-config">
+        <label>نقاط لكل 100 جنيه<input name="pointsPer100" type="number" min="0" max="100" value="${num(lc.points_per_100egp)}" required></label>
+        <label>الكاش باك بالنسبة المئوية (بالـ bp: 100 = 1%)<input name="cashbackBp" type="number" min="0" max="1000" value="${num(lc.cashback_bp)}" required></label>
+        <label>حد المستوى الفضي (نقطة)<input name="silver" type="number" min="1" value="${num(lc.silver_points)}" required></label>
+        <label>حد المستوى الذهبي (نقطة)<input name="gold" type="number" min="2" value="${num(lc.gold_points)}" required></label>
+        <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ الإعدادات</button>
+      </form>
+    </section>`;
+  const supportPanel = !isAdmin ? "" : `
+    <section class="page-panel delivery-panel" id="support-admin">
+      <div class="section-heading"><div><span class="eyebrow">خدمة العملاء</span><h2>رقم الدعم الرسمي</h2></div></div>
+      <p class="muted">بيظهر في تبويب خدمة العملاء كزر اتصال وواتساب. سيبه فاضي لإخفائه.</p>
+      <form data-form="support-contact">
+        <label>رقم الدعم<input name="phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" value="${escapeHTML(state.supportPhone || "")}" placeholder="01XXXXXXXXX"></label>
+        <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ الرقم</button>
+      </form>
+    </section>`;
+  const doctors = (state.operationsProviders || []).filter((p) => p.kind === "doctor" && p.approved);
+  const feePanel = !isAdmin || !doctors.length ? "" : `
+    <section class="page-panel" id="clinic-fees-admin"><div class="section-heading"><div><span class="eyebrow">العيادات</span><h2>سعر الكشف لكل طبيب</h2></div></div>
+      ${doctors.map((p) => `<form data-form="clinic-fee" data-provider-id="${escapeHTML(p.id)}"><label>${escapeHTML(p.display_name)}${p.is_test ? " (تجريبي)" : ""}<input name="fee" type="number" min="1" max="100000" value="${num(state.clinicFees[p.id])}" placeholder="غير محدد"></label><button class="btn btn-outline btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ السعر</button></form>`).join("")}
+    </section>`;
+  return promoPanel + loyaltyPanel + supportPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">لا توجد طلبات متجر مؤكدة تنتظر مندوبًا.</p>'}</section>` + feePanel;
+}
+
+function clinicIntakeSection() {
+  if (state.profile?.role !== "doctor") return "";
+  const rows = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status)).sort((x, y) => String(x.scheduled_at || "").localeCompare(String(y.scheduled_at || ""))).slice(0, 6);
+  if (!rows.length) return "";
+  const cache = state.intakeView || {};
+  return `<section class="page-panel intake-panel"><div class="section-heading"><div><span class="eyebrow">قبل الكشف</span><h2>شكاوى المرضى وصورهم</h2></div></div>
+    <p class="geo-hint">بتظهر لك بس لأقرب 6 حجوزات جاية، وبتتحذف بعد 30 يوم من انتهاء الحجز.</p>
+    ${rows.map((o) => { const v = cache[o.id]; return `<article class="intake-card"><strong>${escapeHTML(o.ref || "")}</strong> <span>${o.scheduled_at ? escapeHTML(formatAppointment(o.scheduled_at)) : ""}</span>
+      ${v === undefined ? `<button class="btn btn-outline btn-small" data-action="open-intake" data-order-id="${escapeHTML(o.id)}">عرض الشكوى</button>` : v === null ? '<p class="geo-hint">المريض ما كتبش شكوى.</p>' : `<p>${escapeHTML(v.complaint)}</p><div class="intake-imgs">${(v.urls || []).map((u) => `<a href="${escapeHTML(u)}" target="_blank" rel="noopener"><img src="${escapeHTML(u)}" alt="صورة من المريض"></a>`).join("")}</div>`}
+    </article>`; }).join("")}</section>`;
+}
+
+function doctorScheduleSection() {
+  if (state.profile?.role !== "doctor" || !state.providerRecord?.id || !Array.isArray(state.mySchedule)) return "";
+  const byDay = Object.fromEntries(state.mySchedule.map((r) => [r.weekday, r]));
+  const hm = (v) => String(v || "").slice(0, 5);
+  const rows = WEEKDAYS_AR.map((name, i) => {
+    const r = byDay[i];
+    return `<form class="schedule-row" data-form="doctor-schedule" data-weekday="${i}"><strong>${name}</strong>
+      <label>من<input name="start" type="time" value="${r ? hm(r.start_time) : ""}" required></label>
+      <label>إلى<input name="end" type="time" value="${r ? hm(r.end_time) : ""}" required></label>
+      <label>مدة الكشف (دقيقة)<input name="slot" type="number" min="10" max="120" value="${r ? r.slot_minutes : 30}" required></label>
+      <button class="btn btn-outline btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ</button>
+      ${r ? `<button class="btn btn-outline btn-small" type="button" data-action="schedule-clear" data-weekday="${i}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>مسح اليوم</button>` : ""}</form>`;
+  }).join("");
+  return `<section class="page-panel" id="doctor-schedule"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>مواعيد الكشف الأسبوعية</h2></div></div><p>اختر ساعات عملك لكل يوم. المرضى يحجزون فقط داخل هذه الساعات.</p>${rows}</section>`;
+}
+
+function cashBlock(item, role) {
+  if (role !== "courier" || !["picked_up", "delivered"].includes(item.status) || !(item.customer_fee_egp > 0)) return "";
+  const c = (state.cash.rows || {})[item.id];
+  if (!c) return "";
+  if (c.status === "pending") {
+    const off = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
+    return `<div class="geo-card cash-box" data-cash-box="${escapeHTML(item.id)}"><strong>تحصيل الرسوم: ${escapeHTML(formatEGP(c.due))}</strong><span class="geo-hint">حصّل المبلغ من العميل قبل التحرك. لا يمكن تسليم الطلب قبل تسجيل التحصيل.</span><label>المبلغ الذي حصّلته<input name="cash_amount" type="number" min="0" max="5000" value="${escapeHTML(String(c.due))}"></label><label>ملاحظة (مطلوبة لو المبلغ مختلف أو لم تحصّل)<input name="cash_note" maxlength="200"></label><div class="geo-actions"><button class="btn btn-primary btn-small" data-action="courier-collect" data-collected="1" data-request-id="${escapeHTML(item.id)}" ${off}>تم التحصيل</button><button class="btn btn-outline btn-small" data-action="courier-collect" data-collected="0" data-request-id="${escapeHTML(item.id)}" ${off}>لم يتم التحصيل</button></div></div>`;
+  }
+  const label = c.status === "collected" ? `تم تحصيل ${formatEGP(c.collected)}${c.remitted ? " (تم توريده لوصلة)" : " (لم يتم توريده بعد)"}` : c.status === "waived" ? "تم التنازل عن الرسوم" : "لم يتم التحصيل";
+  return `<p class="geo-hint">${escapeHTML(label)}</p>`;
+}
+
+function burnHtml() {
+  const b = state.cash.burn;
+  if (!b) return "";
+  return `<div class="geo-card cash-burn"><strong>تكلفة تسويق / اكتساب عملاء (التوصيل)، تراكمي: ${escapeHTML(formatEGP(b.total))}</strong><span>عروض مجانية: ${escapeHTML(String(b.freeCount))} طلب بتكلفة ${escapeHTML(formatEGP(b.freeCost))} · دعم التوصيل داخل شبين: ${escapeHTML(String(b.subsidyCount))} طلب بتكلفة ${escapeHTML(formatEGP(b.subsidy))} ${b.cap > 0 ? `· سقف الميزانية ${escapeHTML(formatEGP(b.cap))} · المتبقي ${escapeHTML(formatEGP(b.remaining))}` : "· لا يوجد سقف ميزانية مفعّل"}</span><span class="geo-hint">بند منفصل، لعرضه فقط. يُقابَل لاحقًا بعمولات الخدمات الأخرى، ولا توجد إيرادات أخرى حتى الآن.</span></div>`;
+}
+
+function cashSummaryHtml(role) {
+  return (role === "staff" ? burnHtml() : "") + cashSummaryInner(role);
+}
+
+function cashSummaryInner(role) {
+  if (role === "courier" && state.cash.summary) {
+    const s = state.cash.summary;
+    return `<div class="geo-card cash-summary"><strong>النقدية معك: ${escapeHTML(formatEGP(s.holding))}</strong><span>لم تُورَّد لوصلة بعد. بانتظار تسجيل التحصيل: ${escapeHTML(String(s.pending))}. تم توريده: ${escapeHTML(formatEGP(s.remitted))}.</span></div>`;
+  }
+  if (role === "staff" && Array.isArray(state.cash.ledger) && state.cash.ledger.length) {
+    const off = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
+    return `<div class="geo-card cash-ledger"><strong>النقدية مع المناديب</strong>${state.cash.ledger.map((l) => `<div class="order-meta"><span>${escapeHTML(l.name)}: معه ${escapeHTML(formatEGP(l.holding))} · بانتظار التسجيل ${escapeHTML(String(l.pending))} · لم يحصّل ${escapeHTML(String(l.notCollected))} · تم توريد ${escapeHTML(formatEGP(l.remitted))} · أجر المندوب ${escapeHTML(formatEGP(l.courierPay))} · صافي وصلة ${escapeHTML(formatEGP(l.share))}${l.subsidy > 0 ? ` (دعم ${escapeHTML(formatEGP(l.subsidy))})` : ""}</span>${l.holding > 0 ? `<button class="btn btn-primary btn-small" data-action="staff-remit" data-courier="${escapeHTML(l.courier)}" data-amount="${escapeHTML(String(l.holding))}" ${off}>تسجيل توريد ${escapeHTML(formatEGP(l.holding))}</button>` : ""}</div>`).join("")}</div>`;
+  }
+  return "";
+}
+
+async function loadCash() {
+  const role = state.profile?.role;
+  try {
+    if (role === "courier") {
+      state.cash.summary = await dataApi.getCashSummary();
+      state.cash.rows = Object.fromEntries((await dataApi.getCourierCollections()).map((r) => [r.delivery, r]));
+    } else if (role === "admin" || role === "staff") {
+      state.cash.ledger = await dataApi.getStaffCashLedger();
+      state.cash.burn = await dataApi.getStaffBurn();
+    }
+  } catch { state.cash = { summary: null, rows: {}, ledger: null }; }
+}
+
 function deliveryQueueCards(role) {
   return state.deliveryQueue.map((item) => {
     const couriers = (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test);
@@ -1187,7 +1719,7 @@ function deliveryQueueCards(role) {
       action = `<button class="btn btn-primary btn-small" data-action="courier-delivery" data-to="picked_up" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>تم الاستلام من المرسل</button>`;
     }
     if (role === "courier" && item.status === "picked_up") {
-      action = `<button class="btn btn-primary btn-small" data-action="courier-delivery" data-to="delivered" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>تم التسليم</button>`;
+      action = `<button class="btn btn-primary btn-small" data-action="courier-delivery" data-to="delivered" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview || (state.cash.rows || {})[item.id]?.status === "pending" ? "disabled" : ""}>تم التسليم</button>`;
     }
     let mapBlock = "";
     if (["assigned", "picked_up"].includes(item.status) && (role === "courier" || role === "staff")) {
@@ -1200,14 +1732,14 @@ function deliveryQueueCards(role) {
       } else if (route && route.error) mapBlock = `<p class="form-error">${escapeHTML(route.error)}</p>`;
       else mapBlock = `<button class="btn btn-outline btn-small" data-action="delivery-map" data-request-id="${escapeHTML(item.id)}">عرض الاستلام والتسليم على الخريطة</button>`;
     }
-    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(item.ref)}</strong><span class="status-pill">${escapeHTML(statusLabel(item.status))}</span></div><div class="order-name">${escapeHTML(item.what_to_deliver)}</div>${mapBlock}<div class="order-meta"><span>من: ${escapeHTML(item.pickup_address)}</span></div><div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>${action}</article>`;
+    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(item.ref)}</strong><span class="status-pill">${escapeHTML(statusLabel(item.status))}</span></div><div class="order-name">${escapeHTML(item.what_to_deliver)}</div>${cashBlock(item, role)}${mapBlock}<div class="order-meta"><span>من: ${escapeHTML(item.pickup_address)}</span></div><div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>${item.area ? `<div class="order-meta"><span>المنطقة: ${escapeHTML(item.area)}</span></div>` : ""}${deliveryMoneyLine(item, role)}${action}</article>`;
   }).join("");
 }
 
 function deliveryQueueSection(role) {
   if (!Array.isArray(state.deliveryQueue)) return "";
   const cards = deliveryQueueCards(role);
-  return `<section class="page-panel delivery-panel"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>${role === "staff" ? "طلبات التوصيل" : "توصيلاتي"}</h2></div></div>${cards || '<p class="tracking-empty">لا توجد طلبات توصيل.</p>'}</section>`;
+  return `<section class="page-panel delivery-panel"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>${role === "staff" ? "طلبات التوصيل" : "توصيلاتي"}</h2></div></div>${cashSummaryHtml(role)}${cards || '<p class="tracking-empty">لا توجد طلبات توصيل.</p>'}</section>`;
 }
 
 function operationsView() {
@@ -1222,8 +1754,10 @@ function operationsView() {
     preview: CONFIG.isPublicPreview,
     saving: state.operationsSaving,
     approvalDrafts: state.approvalDrafts,
-    offers: state.operationsOffers
-  }) + deliveryQueueSection("staff");
+    offers: state.operationsOffers,
+    orderFilter: state.opsFilter,
+    ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
+  }) + staffProductImportSection() + notificationsSection() + deliveryQueueSection("staff") + staffDeliveryTools();
 }
 
 function crmView() {
@@ -1244,8 +1778,23 @@ function crmView() {
 }
 
 
+function intakeJumpCard() {
+  if (state.profile?.role !== "doctor") return "";
+  const n = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status)).length;
+  if (!n) return "";
+  return `<button type="button" class="intake-jump" data-action="goto-intake"><strong>شكاوى المرضى وصورهم</strong><span>${n} حجز جاي. اضغط تشوف الشكوى والصور قبل الكشف.</span></button>`;
+}
+
+function providerGuestView() {
+  const authed = !!state.profile;
+  return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>انضم كمقدم خدمة على وصلة</h1><p>لو عندك دعوة من فريق وصلة، فعّل حسابك وابدأ تستقبل طلبات في منطقتك.</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul>${authed ? '<button class="btn btn-primary btn-cta" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
+}
+
 function providerView() {
-  return renderProviderView({
+  if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
+  const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + intakeJumpCard() + renderProviderView({
+    art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
     orders: state.providerOrders,
@@ -1254,8 +1803,9 @@ function providerView() {
     saving: state.providerSaving,
     error: state.providerError,
     geoCards: state.geoCards,
-    clinicDraft: state.clinicDraft
-  }) + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection();
+    clinicDraft: state.clinicDraft,
+    orderFilter: state.providerFilter
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
@@ -1361,6 +1911,25 @@ function providerInviteModal() {
   `;
 }
 
+function locationFields(what, who = "مقدم الخدمة") {
+  const loc = state.pendingLocation;
+  const weak = loc && loc.accuracy > 150;
+  return `<div class="geo-box">
+          <div class="geo-actions">
+            <button class="btn btn-outline location-button" type="button" data-action="get-location" ${state.busy ? "disabled" : ""}>${ICON_SVG.pin} استخدم موقعي الحالي</button>
+            <button class="btn btn-outline" type="button" data-action="pick-on-map" ${state.busy ? "disabled" : ""}>حدد على الخريطة</button>
+          </div>
+          <p class="location-help">${loc
+            ? (loc.accuracy ? `تم تحديد موقعك بدقة تقريبية ${Math.round(loc.accuracy)} متر. اسحب الدبوس أو اضغط على الخريطة لتعديله.` : `اسحب الدبوس أو اضغط على الخريطة لتحديد ${what} بدقة.`)
+            : `اختياري: اضغط "استخدم موقعي الحالي" وسيطلب المتصفح إذنك. لو رفضت، اكتب العنوان بالتفصيل.`}</p>
+          ${weak ? '<p class="geo-warn">دقة الموقع ضعيفة. اكتب العنوان بالتفصيل ولا تعتمد على الدبوس وحده.</p>' : ""}
+          ${loc ? `<div class="geo-map" data-geo-picker aria-label="خريطة تحديد الموقع"></div>
+          <label>علامة مميزة قريبة (اختياري)<input data-geo="landmark" maxlength="200" value="${escapeHTML(state.geoForm.landmark)}" placeholder="مثال: بجوار مسجد الرحمة"></label>
+          <label>رقم موبايل للتواصل مع ${who}<input data-geo="phone" inputmode="tel" maxlength="11" value="${escapeHTML(state.geoForm.phone)}" placeholder="01XXXXXXXXX"></label>
+          <label class="check-row"><input type="checkbox" data-geo="consent" ${state.geoForm.consent ? "checked" : ""}><span>أوافق على مشاركة موقعي الدقيق ورقم موبايلي مع ${who} المسند للطلب فقط أثناء تنفيذه. يُحذف الموقع بعد 30 يومًا من انتهاء الطلب.</span></label>` : ""}
+        </div>`;
+}
+
 function orderModal() {
   const item = state.pendingService;
   if (!item) return "";
@@ -1373,24 +1942,14 @@ function orderModal() {
         <p class="modal-subtitle">السعر المعروض من قاعدة البيانات: <strong>${escapeHTML(formatEGP(item.price_egp))}</strong></p>
         <form data-form="order" novalidate>
           ${item.sector === "clinic" ? '<p class="geo-hint">موقع العيادة يظهر للمريض بعد تأكيد الموعد، والكشف يتم في عيادة الطبيب.</p>' : `
-          <div class="geo-actions">
-            <button class="btn btn-outline location-button" type="button" data-action="get-location" ${state.busy ? "disabled" : ""}>${ICON_SVG.pin} استخدم موقعي الحالي</button>
-            <button class="btn btn-outline" type="button" data-action="pick-on-map" ${state.busy ? "disabled" : ""}>حدد على الخريطة</button>
-          </div>
-          <p class="location-help">${state.pendingLocation
-            ? (state.pendingLocation.accuracy ? `تم تحديد موقعك بدقة تقريبية ${Math.round(state.pendingLocation.accuracy)} متر. اسحب الدبوس أو اضغط على الخريطة لتعديله.` : "اسحب الدبوس أو اضغط على الخريطة لتحديد مكان التنفيذ بدقة.")
-            : "حدد موقع تنفيذ الخدمة على الخريطة ليصل إليك مقدم الخدمة بسهولة."}</p>
-          ${state.pendingLocation ? `<div class="geo-map" data-geo-picker aria-label="خريطة تحديد الموقع"></div>
-          <label>علامة مميزة قريبة (اختياري)<input data-geo="landmark" maxlength="200" value="${escapeHTML(state.geoForm.landmark)}" placeholder="مثال: بجوار مسجد الرحمة"></label>
-          <label>رقم موبايل للتواصل مع مقدم الخدمة<input data-geo="phone" inputmode="tel" maxlength="11" value="${escapeHTML(state.geoForm.phone)}" placeholder="01XXXXXXXXX"></label>
-          <label class="check-row"><input type="checkbox" data-geo="consent" ${state.geoForm.consent ? "checked" : ""}><span>أوافق على مشاركة موقعي الدقيق ورقم موبايلي مع مقدم الخدمة المسند للطلب فقط أثناء تنفيذه. يُحذف الموقع بعد 30 يومًا من انتهاء الطلب.</span></label>` : ""}`}
+          ${locationFields("مكان تنفيذ الخدمة")}`}
           ${item.sector === "car" ? `<fieldset class="vehicle-fields"><legend>بيانات السيارة</legend>
             <label>الماركة<input data-geo="make" maxlength="40" value="${escapeHTML(state.geoForm.make)}" placeholder="تويوتا"></label>
             <label>الموديل<input data-geo="model" maxlength="40" value="${escapeHTML(state.geoForm.model)}" placeholder="كورولا"></label>
             <label>رقم اللوحة<input data-geo="plate" maxlength="20" value="${escapeHTML(state.geoForm.plate)}" placeholder="أ ب ج 1234"></label>
             <label>اللون (اختياري)<input data-geo="color" maxlength="30" value="${escapeHTML(state.geoForm.color)}"></label>
           </fieldset>` : ""}
-          <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || (state.pendingLocation ? "موقعي الحالي" : ""))}" placeholder="الشارع والمنطقة ورقم العقار"></label>
+          <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع والمنطقة ورقم العقار"></label>
           <label>ملاحظات إضافية<textarea name="notes" maxlength="500" rows="3" placeholder="تفاصيل تساعد مقدم الخدمة"></textarea></label>
           <div class="consent-panel">
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
@@ -1405,6 +1964,27 @@ function orderModal() {
   `;
 }
 
+function productSheetView() {
+  const sh = state.psheet;
+  if (!sh) return "";
+  const p = (state.products || []).find((x) => String(x.id) === String(sh.id));
+  if (!p) return "";
+  const w = isWeightProduct(p);
+  const total = lineTotal(p, { weightG: sh.weightG, qty: sh.qty, opts: sh.opts });
+  const name = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
+  const groups = (p.options || []).map((g) => `<fieldset class="ps-group"><legend>${escapeHTML(g.label)}${g.required ? " <small>مطلوب</small>" : ""}</legend><div class="ps-chips">${(g.choices || []).map((c) => { const on = sh.opts?.[g.label] === c.label; return `<button type="button" class="ps-chip ${on ? "is-on" : ""}" aria-pressed="${on}" data-action="ps-opt" data-group="${escapeHTML(g.label)}" data-choice="${escapeHTML(c.label)}">${escapeHTML(c.label)}${c.delta_egp ? ` <small>+${escapeHTML(formatEGP(c.delta_egp))}${w ? " / كجم" : ""}</small>` : ""}</button>`; }).join("")}</div></fieldset>`).join("");
+  const amount = w
+    ? `<div class="ps-qty"><button type="button" aria-label="إنقاص الوزن" data-action="ps-w" data-delta="-1">−</button><b>${escapeHTML(formatWeight(sh.weightG))}</b><button type="button" aria-label="زيادة الوزن" data-action="ps-w" data-delta="1">+</button></div>`
+    : `<div class="ps-qty"><button type="button" aria-label="إنقاص" data-action="ps-q" data-delta="-1">−</button><b>${escapeHTML(String(sh.qty))}</b><button type="button" aria-label="زيادة" data-action="ps-q" data-delta="1">+</button></div>`;
+  return `<div class="menu-scrim" data-action="ps-close"></div><div class="menu-sheet ps-sheet" role="dialog" aria-label="${escapeHTML(name)}"><span class="menu-grab"></span>
+    <div class="ps-head"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(formatEGP(p.discount_price_egp ?? p.price_egp))}${w ? " / كجم" : ""}</span></div>
+    <div class="ps-row"><span>${w ? "الوزن" : "الكمية"}</span>${amount}</div>
+    ${groups}
+    <label class="ps-note">ملاحظة (اختياري)<input data-ps-note maxlength="60" value="${escapeHTML(sh.note || "")}" placeholder="${w ? "مثال: طحن ناعم" : "مثال: من غير تغليف"}"></label>
+    <button type="button" class="btn btn-primary btn-cta" data-action="ps-add">أضف للسلة · ${escapeHTML(formatEGP(total))}</button>
+    <button type="button" class="cart-clear-link" data-action="ps-close">إلغاء</button></div>`;
+}
+
 function modalView() {
   if (state.modal === "auth") return authModal();
   if (state.modal === "password-reset") return passwordResetModal();
@@ -1414,12 +1994,70 @@ function modalView() {
   return "";
 }
 
+const NAV_ICON = {
+  home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>',
+  sections: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>',
+  orders: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg>',
+  support: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>',
+  account: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.8-3.8 3.7-5.8 7.5-5.8s6.7 2 7.5 5.8"/></svg>'
+};
+
+function showBottomNav() {
+  if (state.user?.id && state.profile?.role !== "customer") return false;
+  if (!state.user?.id && !state.profile && state.authLoading) return false;
+  return !["operations", "crm", "provider", "roadmap"].includes(state.view);
+}
+
+function bottomNav() {
+  if (!showBottomNav()) return "";
+  const cartCount = Object.values(state.carts || {}).reduce((n, lines) => n + (Array.isArray(lines) ? lines.length : 0), 0);
+  const active = state.view === "orders" ? "orders" : state.view === "support" ? "support" : state.view === "sector" ? "sections" : state.menuOpen ? "account" : "home";
+  const tab = (key, label, action, extra = "") => `<button type="button" class="bnav-tab ${active === key ? "is-active" : ""}" data-action="${action}" ${active === key ? 'aria-current="page"' : ""}><span class="bnav-ico">${NAV_ICON[key]}${extra}</span><span class="bnav-label">${label}</span></button>`;
+  return `<nav class="bnav" aria-label="التنقل الرئيسي">${tab("home", "الرئيسية", "home")}${tab("sections", "الأقسام", "nav-sections")}${tab("orders", "طلباتي", "orders", cartCount ? `<b class="bnav-badge">${cartCount > 9 ? "9+" : cartCount}</b>` : "")}${tab("support", "خدمة العملاء", "nav-support")}${tab("account", "حسابي", "nav-account")}</nav>`;
+}
+
+function supportDial(phone) {
+  const d = String(phone || "").replace(/\D/g, "");
+  if (/^01\d{9}$/.test(d)) return { tel: "+20" + d.slice(1), wa: "20" + d.slice(1), shown: d };
+  if (/^\d{9,15}$/.test(d)) return { tel: "+" + d, wa: d, shown: "+" + d };
+  return null;
+}
+
+function supportContactCard() {
+  const dial = supportDial(state.supportPhone);
+  if (!dial) return `<div class="support-soon" role="note"><span class="support-soon-tag">قريبًا</span><strong>قنوات الدعم المباشر لسه بتتجهز</strong><p>لما يتحدد رقم الدعم الرسمي هيظهر هنا.</p></div>`;
+  return `<div class="support-call"><strong>كلمنا مباشرة</strong><p>رقم خدمة العملاء <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi></p><div class="support-call-btns"><a class="btn btn-primary" href="tel:${dial.tel}">اتصل</a><a class="btn btn-secondary" href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a></div></div>`;
+}
+
+function supportView() {
+  const faq = [
+    ["إزاي أطلب؟", "اختار القسم، ضيف اللي محتاجه للسلة، واكتب عنوانك وأكد الطلب. الدفع عند الاستلام ومفيش تحصيل داخل وصلة."],
+    ["التوصيل بكام؟", "التوصيل مجاني للعميل. السعر النهائي بيحسبه النظام قبل التأكيد."],
+    ["أقدر ألغي الطلب؟", "تقدر تلغي قبل ما المتجر يقبله. التفاصيل في صفحة الإلغاء والاسترداد."],
+    ["مين المسؤول عن الطلب؟", "كل متجر بيستلم طلب منفصل، ووصلة هي اللي بتتابع التوصيل."]
+  ];
+  return `
+    <section class="support-page">
+      <div class="support-head"><span class="eyebrow">خدمة العملاء</span><h1>محتاج مساعدة؟</h1><p>هنا هتلاقي إجابات الأسئلة الشائعة وطريقة التواصل معانا.</p></div>
+      ${supportContactCard()}
+      <form class="support-form" data-form="support-draft" novalidate>
+        <label>اكتب مشكلتك أو سؤالك<textarea name="msg" rows="4" maxlength="500" placeholder="مثال: عايز أسأل عن طلب..." disabled></textarea></label>
+        <button class="btn btn-primary" type="button" disabled>الإرسال قريبًا</button>
+        <small class="muted">نموذج تجريبي: لا يتم إرسال أي رسالة حاليًا.</small>
+      </form>
+      <h2 class="support-h">أسئلة شائعة</h2>
+      <div class="support-faq">${faq.map((f) => `<details><summary>${escapeHTML(f[0])}</summary><p>${escapeHTML(f[1])}</p></details>`).join("")}</div>
+      <div class="support-links"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></div>
+    </section>`;
+}
+
 function render() {
   const view = state.view === "orders" ? ordersView()
     : state.view === "operations" ? operationsView()
     : state.view === "crm" ? crmView()
     : state.view === "provider" ? providerView()
     : state.view === "sector" ? sectorView()
+    : state.view === "support" ? supportView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : homeView();
 
@@ -1428,13 +2066,18 @@ function render() {
     ${CONFIG.isTestBackend ? `<div class="preview-banner" role="note">بيئة اختبار: بيانات تجريبية فقط، ولا تدخل أي بيانات حقيقية. ${CONFIG.isPublicPreview ? "الكتابة متوقفة من هذا العنوان." : "الدخول بحسابات الاختبار فقط."}</div>` : CONFIG.isPublicPreview ? '<div class="preview-banner" role="note">نسخة معاينة — يمكنك تصفح الخدمات وتسجيل الدخول للقراءة، لكن إنشاء الحسابات والطلبات وحفظ الموافقات متوقف لحماية قاعدة البيانات الحية.</div>' : ""}
     <main class="app-main">${view}</main>
     <footer class="site-footer">
-      <div class="footer-brand"><span class="brand-mark small" aria-hidden="true"><span>W</span></span><strong>WASLA <span>وصلة</span></strong></div>
-      <p>وصلة مش فاصلة، وصلة شغالة.</p>
+      <div class="footer-brand">${BRAND_SVG}</div>
       <nav class="footer-policy-links" aria-label="السياسات"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
-      <small>نسخة تشغيل أولية · شبين القناطر · ${new Date().getFullYear()}</small>
+      <small>وصلة · شبين القناطر</small>
     </footer>
+    ${bottomNav()}
     ${modalView()}
+    ${productSheetView()}
   `;
+  document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
+  document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
+  { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
+  if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
   mountGeoWidgets();
 }
 
@@ -1590,6 +2233,88 @@ function openSectorPage(code) {
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
+// Customer data is loaded once, in parallel, and cached. Opening a section renders at once from the cache;
+// a stale cache is refreshed in the background. A first load shows a skeleton, never a blank wait.
+const CUSTOMER_DATA_TTL_MS = 45000;
+
+async function fetchCustomerData() {
+  const soft = (fn, fallback) => fn().catch(() => fallback);
+  const hard = Promise.all([
+    dataApi.getMyOrders(state.user.id),
+    dataApi.getLocatedOrderIds(),
+    dataApi.getMyChangeRequests(),
+    dataApi.getMyNotifications()
+  ]);
+  hard.catch(() => {});
+  const sessionsP = (async () => {
+    try {
+      const [sessions, enrollments] = await Promise.all([dataApi.getSessions(), dataApi.getMyEnrollments(), loadSessionLinks()]);
+      state.sessions = sessions; state.enrollments = enrollments;
+    } catch { state.sessions = null; state.enrollments = null; }
+  })();
+  const labP = (async () => {
+    try {
+      const [tests, requests, prescriptions] = await Promise.all([dataApi.getLabTests(), dataApi.getMyLabRequests(), dataApi.getMyPrescriptions()]);
+      state.labTests = tests; state.labRequests = requests; state.prescriptions = prescriptions;
+      state.pharmacies = prescriptions ? await dataApi.getPharmacies() : null;
+      const leftover = await dataApi.retryPendingFileCleanups();
+      if (leftover) showToast("ملف مرفوع من طلب فاشل لم يُحذف بعد. سنعيد المحاولة عند فتح التطبيق.", "error");
+    } catch { state.labTests = null; state.prescriptions = null; state.pharmacies = null; }
+  })();
+  const productsP = (async () => {
+    try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
+    try {
+      const have = new Set((state.products || []).map((p) => Number(p.id)));
+      const missing = cartProductIds().filter((id) => !have.has(id));
+      if (missing.length && Array.isArray(state.products)) mergeProducts(await dataApi.getProductsByIds(missing));
+    } catch { /* the cart simply drops products it cannot find */ }
+    restoreCarts();
+    try { const ids = CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant).filter(Boolean); if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; } catch { /* names are cosmetic */ }
+  })();
+  const rest = Promise.all([
+    soft(() => dataApi.getMyDeliveries(), null).then((v) => { state.deliveries = v; }),
+    soft(() => dataApi.getDeliveryPromo(), null).then((v) => { state.deliveryPromo = v; }),
+    soft(() => dataApi.getDeliveryAreas(), []).then((v) => { state.deliveryAreas = v; }),
+    soft(() => dataApi.getDoctors(), null).then((v) => { state.doctors = v; }),
+    soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
+    soft(() => dataApi.getNursingItems(), null).then((v) => { state.nursingItems = v; }),
+    soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }),
+    soft(() => dataApi.getMyConfirmedOrderIds(), []).then((v) => { state.confirmedOrderIds = v; }),
+    loadMedicalNotes(), loadCourses(), sessionsP, labP, productsP
+  ]);
+  const [orders, located, changes, notifications] = await hard;
+  await rest;
+  state.myOrders = orders; state.locatedOrderIds = located; state.changeRequests = changes; state.notifications = notifications;
+  if (!state.clinicDay) state.clinicDay = cairoDay(1);
+  state.customerDataAt = Date.now();
+}
+
+function loadCustomerData() {
+  if (!state.customerDataPromise) {
+    const owner = state.user?.id;
+    state.customerDataPromise = fetchCustomerData().finally(() => { if (state.user?.id === owner) state.customerDataPromise = null; else state.customerDataPromise = null; });
+  }
+  return state.customerDataPromise;
+}
+
+// Re-render after a background refresh only when it cannot wipe what the user is typing.
+function renderIfIdle() {
+  const el = document.activeElement;
+  const typing = el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  if (typing || state.modal || state.busy) return;
+  if (state.view === "home" || state.view === "sector") {
+    const y = window.scrollY;
+    render();
+    window.scrollTo({ top: y, behavior: "auto" });
+  }
+}
+
+function prefetchCustomerData() {
+  if (!state.user?.id || state.profile?.role !== "customer") return;
+  if (state.customerDataAt && Date.now() - state.customerDataAt < CUSTOMER_DATA_TTL_MS) return;
+  loadCustomerData().then(renderIfIdle).catch(() => { /* the section open path reports errors */ });
+}
+
 async function refreshMyOrders() {
   if (!state.user?.id) {
     openAuth("login");
@@ -1600,23 +2325,8 @@ async function refreshMyOrders() {
     return;
   }
   try {
-    state.myOrders = await dataApi.getMyOrders(state.user.id);
-    state.locatedOrderIds = await dataApi.getLocatedOrderIds();
-    state.changeRequests = await dataApi.getMyChangeRequests();
-    state.notifications = await dataApi.getMyNotifications();
-    try { state.deliveries = await dataApi.getMyDeliveries(); } catch { state.deliveries = null; }
-    try { state.doctors = await dataApi.getDoctors(); } catch { state.doctors = null; }
-    try { state.clinicLocations = Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])); } catch { state.clinicLocations = {}; }
-    try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
-    restoreCarts();
-    try { const ids = CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant).filter(Boolean); if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; } catch { /* names are cosmetic */ }
-    try { state.sessions = await dataApi.getSessions(); state.enrollments = await dataApi.getMyEnrollments(); await loadSessionLinks(); } catch { state.sessions = null; state.enrollments = null; }
-    await loadMedicalNotes();
-    await loadCourses();
-    try { state.nursingItems = await dataApi.getNursingItems(); } catch { state.nursingItems = null; }
-    try { state.labTests = await dataApi.getLabTests(); state.labRequests = await dataApi.getMyLabRequests(); state.prescriptions = await dataApi.getMyPrescriptions(); state.pharmacies = state.prescriptions ? await dataApi.getPharmacies() : null; const leftover = await dataApi.retryPendingFileCleanups(); if (leftover) showToast("ملف مرفوع من طلب فاشل لم يُحذف بعد. سنعيد المحاولة عند فتح التطبيق.", "error"); } catch { state.labTests = null; state.prescriptions = null; state.pharmacies = null; }
-    if (!state.clinicDay) state.clinicDay = cairoDay(1);
-    if (state.view !== "sector") state.view = "orders";
+    await loadCustomerData();
+    // No forced view switch here: a slow load must not pull the user back to "orders" after they navigated away. Callers that want the orders view set it before awaiting.
   } catch (error) {
     showToast(error.message, "error");
   }
@@ -1641,6 +2351,12 @@ async function refreshOperations() {
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
     try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
     try { state.deliveryQueue = await dataApi.getDeliveryQueue(); } catch { state.deliveryQueue = null; }
+    await loadCash();
+    try { state.promoStatus = state.profile?.role === "admin" ? await dataApi.getDeliveryPromoStatus() : null; } catch { state.promoStatus = null; }
+    try { state.supportPhone = await dataApi.getSupportContact(); } catch { state.supportPhone = ""; }
+    try { state.loyaltyConfig = state.profile?.role === "admin" ? await dataApi.adminGetLoyaltyConfig() : null; } catch { state.loyaltyConfig = null; }
+    try { state.deliveryAreas = await dataApi.getDeliveryAreas(); } catch { state.deliveryAreas = []; }
+    try { state.clinicFees = state.profile?.role === "admin" ? await dataApi.getClinicFees() : {}; } catch { state.clinicFees = {}; }
     state.opsChangeRequests = await dataApi.getMyChangeRequests();
     state.view = "operations";
   } catch (error) {
@@ -1661,10 +2377,16 @@ async function refreshProvider() {
     const result = await dataApi.getProviderWorkspace();
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
+    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
     await loadClinicDraft();
+    state.mySchedule = null;
+    if (state.profile?.role === "doctor" && state.providerRecord?.id) {
+      try { state.mySchedule = await dataApi.getMySchedule(state.providerRecord.id); } catch { state.mySchedule = null; }
+    }
     state.deliveryQueue = null;
     if (state.profile?.role === "courier") {
       try { state.deliveryQueue = await dataApi.getDeliveryQueue(); } catch { state.deliveryQueue = null; }
+    await loadCash();
     }
     await loadHealthWork();
     state.teacherSessions = null;
@@ -1753,6 +2475,7 @@ async function afterLogin() {
   } else {
     state.view = "home";
     render();
+    prefetchCustomerData();
   }
 }
 
@@ -1847,7 +2570,7 @@ function mountGeoWidgets() {
       if (!el) return;
       const start = state.deliveryPins[key] || { lat: DEFAULT_CENTER.lat + (key === "dropoff" ? 0.004 : 0), lng: DEFAULT_CENTER.lng + (key === "dropoff" ? 0.004 : 0) };
       state.deliveryPins[key] = start;
-      mountMap(el, { lat: start.lat, lng: start.lng, editable: true, zoom: 15, onChange: (point) => { state.deliveryPins[key] = { lat: point.lat, lng: point.lng }; } });
+      mountMap(el, { lat: start.lat, lng: start.lng, editable: true, zoom: 15, onChange: (point) => { state.deliveryPins[key] = { lat: point.lat, lng: point.lng }; if (key === "dropoff") state.deliveryPins.dropoffMoved = true; } });
     });
   }
   root.querySelectorAll("[data-route-map]").forEach((el) => {
@@ -1959,9 +2682,8 @@ async function captureDeviceLocation() {
     lng: longitude,
     accuracy: Number.isFinite(accuracy) ? accuracy : 0
   };
-  if (!state.pendingAddress.trim()) state.pendingAddress = "موقعي الحالي";
   render();
-  showToast("تم تحديد موقعك. راجع العنوان قبل إرسال الطلب.", "success");
+  showToast("تم تحديد موقعك. اكتب عنوانك بالتفصيل واراجع الدبوس قبل التأكيد.", "success");
 }
 
 async function submitOrder(form) {
@@ -2055,15 +2777,99 @@ async function submitOrder(form) {
   });
 }
 
+for (const type of ["pointerdown", "touchstart", "mouseover"]) {
+  root.addEventListener(type, (event) => { if (event.target.closest?.('[data-action="sector"]')) prefetchCustomerData(); }, { passive: true });
+}
+
 root.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
 
   const action = button.dataset.action;
+  // The brand link points at "./"; without this a tap reloads the whole page (drops the cart and the open section).
+  if ((action === "home" || action === "open-cart") && button.tagName === "A") event.preventDefault();
   if (action === "backdrop" && event.target !== button) return;
 
   try {
+    if (action === "page-tab") { state.pageTabs[state.view] = Number(button.dataset.tabIndex) || 0; render(); window.scrollTo({ top: 0 }); return; }
+    if (action === "edu-view") { state.edu = { ...state.edu, view: button.dataset.view === "list" ? "list" : "grid" }; render(); return; }
+    if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
+    if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (action === "provider-filter") { state.providerFilter = button.dataset.filter || ""; state.listLimits = { ...(state.listLimits || {}), providerOrders: ORDERS_PAGE_SIZE }; render(); return; }
+    if (typeof action === "string" && action.startsWith("ps-")) {
+      try {
+        if (action === "ps-open") {
+          if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+          if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
+          const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
+          if (!product) throw new Error("المنتج مش متاح.");
+          state.psheet = { id: product.id, category: button.dataset.category, weightG: Number(product.weight_step_g) || 250, qty: 1, opts: {}, note: "" };
+          render();
+          return;
+        }
+        const sh = state.psheet;
+        if (!sh) return;
+        const product = (state.products || []).find((p) => String(p.id) === String(sh.id));
+        sh.note = root.querySelector("[data-ps-note]")?.value ?? sh.note;
+        if (action === "ps-close" || !product) { state.psheet = null; render(); return; }
+        if (action === "ps-opt") {
+          const g = button.dataset.group, c = button.dataset.choice;
+          const def = (product.options || []).find((x) => x.label === g);
+          if (sh.opts[g] === c) { if (!def?.required) delete sh.opts[g]; } else sh.opts[g] = c;
+        } else if (action === "ps-w") {
+          const step = Number(product.weight_step_g) || 250;
+          const cap = Math.min(MAX_WEIGHT_G, Math.floor(Number(product.stock) / step) * step);
+          sh.weightG = Math.max(step, Math.min(cap, sh.weightG + (Number(button.dataset.delta) < 0 ? -step : step)));
+        } else if (action === "ps-q") {
+          sh.qty = Math.max(1, Math.min(20, Number(product.stock) || 1, sh.qty + (Number(button.dataset.delta) < 0 ? -1 : 1)));
+        } else if (action === "ps-add") {
+          const miss = missingRequired(product, sh.opts);
+          if (miss) throw new Error(`اختار ${miss} الأول.`);
+          const category = sh.category;
+          if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
+          const lines = state.carts[category] || [];
+          const fresh = { id: product.id, qty: sh.qty, weightG: isWeightProduct(product) ? sh.weightG : undefined, opts: { ...sh.opts }, note: String(sh.note || "").trim().slice(0, 60) };
+          const existing = lines.find((line) => lineKey(line) === lineKey(fresh));
+          if (isWeightProduct(product)) {
+            const w = (existing?.weightG || 0) + fresh.weightG;
+            if (w > MAX_WEIGHT_G) throw new Error("الحد الأقصى 20 كجم للصنف.");
+            if (w > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + formatWeight(product.stock) + ".");
+            fresh.weightG = w; fresh.qty = 1;
+          } else {
+            const q = (existing?.qty || 0) + fresh.qty;
+            if (q > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
+            if (q > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
+            fresh.qty = q;
+          }
+          if (!existing && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
+          state.carts[category] = existing ? lines.map((line) => (line === existing ? fresh : line)) : [...lines, fresh];
+          persistCart(category);
+          state.psheet = null;
+          const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
+          if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
+          showToast("اتضاف للسلة");
+        }
+        render();
+      } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
+      return;
+    }
+    if (action === "menu") { state.menuOpen = !state.menuOpen; render(); return; }
+    if (state.menuOpen) state.menuOpen = false;
     if (action === "auth") openAuth("login");
+    else if (action === "goto-intake") {
+      const tab = Array.from(root.querySelectorAll(".page-tab")).find((b) => b.textContent.includes("شكاوى"));
+      tab?.click();
+      setTimeout(() => root.querySelector(".intake-panel")?.scrollIntoView({ block: "start" }), 150);
+    }
+    else if (action === "open-intake") {
+      const id = button.dataset.orderId;
+      try {
+        const v = await dataApi.getVisitIntake(id);
+        state.intakeView = { ...(state.intakeView || {}), [id]: v ? { complaint: v.complaint, urls: await Promise.all((v.image_paths || []).map((x) => dataApi.getIntakeImageUrl(x).catch(() => null))).then((a) => a.filter(Boolean)) } : null };
+      } catch (error) { showToast(error.message || "تعذر فتح الشكوى.", "error"); }
+      render();
+    }
     else if (action === "get-location") {
       const currentAddress = root.querySelector('input[name="address"]')?.value ?? state.pendingAddress;
       state.pendingAddress = currentAddress;
@@ -2144,7 +2950,7 @@ root.addEventListener("click", async (event) => {
         } catch { /* best effort; logout must not fail */ }
       }
       await authApi.signOut();
-      state.user = state.profile = state.session = null;
+      state.user = state.profile = state.session = null; state.customerDataAt = 0; state.customerDataPromise = null;
       state.myOrders = [];
       state.nursingTimeRetry = null;
       state.trackingOrderId = "";
@@ -2163,10 +2969,26 @@ root.addEventListener("click", async (event) => {
     } else if (action === "roadmap" || action === "reload-roadmap") {
       if (!canSeeRoadmap()) return;
       await refreshRoadmap();
-    } else if (action === "orders" || action === "reload-orders") {
+    } else if (action === "toggle-theme") {
+      setTheme(isDarkTheme() ? "light" : "dark");
+      render();
+    } else if (action === "open-notifs") {
+      const role = state.profile?.role;
+      if (role === "customer") state.view = "orders";
+      else if (["doctor", "technician", "teacher", "courier", "merchant"].includes(role)) state.view = "provider";
+      else if (["staff", "admin"].includes(role)) state.view = "operations";
+      state.menuOpen = false;
+      if (role === "customer") await refreshMyOrders(); else render();
+      const box = document.getElementById("my-notifications");
+      if (box) { box.style.scrollMarginTop = "84px"; box.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      else showToast("مفيش تنبيهات جديدة دلوقتي.", "info");
+    } else if (action === "open-cart" && !state.user?.id) {
+      state.view = "orders"; state.menuOpen = false; render(); window.scrollTo({ top: 0 });
+    } else if (action === "orders" || action === "open-cart" || action === "reload-orders") {
       // From a section page the nav entry must leave the section and open the cart and orders overview.
-      if (action === "orders" && state.user?.id && state.profile?.role === "customer") state.view = "orders";
+      if ((action === "orders" || action === "open-cart") && state.user?.id && state.profile?.role === "customer") state.view = "orders";
       await refreshMyOrders();
+      if (action === "open-cart") window.scrollTo({ top: 0 });
     } else if (action === "open-notification-order") {
       const card = document.getElementById(`order-${button.dataset.orderId}`);
       if (!card) throw new Error("الطلب مش ظاهر في القائمة.");
@@ -2269,6 +3091,80 @@ root.addEventListener("click", async (event) => {
         showToast("تم التحديث.", "success");
       });
       render();
+    } else if (action === "store-aisle") {
+      const category = button.dataset.category;
+      const input = root.querySelector(`[data-store-aisle="${category}"]`);
+      if (input) input.value = button.dataset.aisle || "";
+      await runStoreSearch(category, true);
+    } else if (action === "merchant-group") {
+      state.merchantGroup = button.dataset.group || "";
+      state.listLimits = { ...(state.listLimits || {}), merchantProducts: ORDERS_PAGE_SIZE };
+      render();
+    } else if (action === "store-group") {
+      const key = button.dataset.category;
+      const code = button.dataset.group || "";
+      state.storeGroup = { ...(state.storeGroup || {}), [key]: code };
+      const g = storeGroup(key, code);
+      if (g) await runStoreSearch(key, true, { q: "", aisle: g.aisles.join(",") });
+      else { state.storeSearch[key] = undefined; render(); }
+      window.scrollTo({ top: 0 });
+    } else if (action === "cart-step") {
+      try {
+        if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+        if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
+        const category = button.dataset.category;
+        if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
+        const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
+        if (!product || (product.category || "market") !== category) throw new Error("المنتج مش متاح.");
+        const delta = Number(button.dataset.delta) < 0 ? -1 : 1;
+        const lines = state.carts[category] || [];
+        const key = button.dataset.key || lineKey({ id: product.id });
+        const existing = lines.find((line) => lineKey(line) === key);
+        if (!existing && delta > 0) { state.popProduct = String(product.id); setTimeout(() => { state.popProduct = null; }, 700); }
+        let next;
+        if (isWeightProduct(product)) {
+          if (!existing) throw new Error("اختر الوزن والخيارات الأول.");
+          const step = Number(product.weight_step_g) || 250;
+          next = (existing.weightG || 0) + delta * step;
+          if (next > MAX_WEIGHT_G) throw new Error("الحد الأقصى 20 كجم للصنف.");
+          if (next > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + formatWeight(product.stock) + ".");
+          state.carts[category] = next < step ? lines.filter((line) => line !== existing) : lines.map((line) => (line === existing ? { ...line, weightG: next } : line));
+        } else {
+          next = (existing?.qty || 0) + delta;
+          if (next > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
+          if (next > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
+          if (!existing && delta > 0 && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
+          state.carts[category] = next <= 0 ? lines.filter((line) => line !== existing) : existing ? lines.map((line) => (line === existing ? { ...line, qty: next } : line)) : [...lines, { id: product.id, qty: next, opts: {}, note: "" }];
+        }
+        persistCart(category);
+        const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
+        if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
+        render();
+        if (!existing && next > 0) showToast("اتضاف للسلة");
+      } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
+    } else if (action === "store-search") {
+      await runStoreSearch(button.dataset.category, true);
+    } else if (action === "store-more") {
+      await runStoreSearch(button.dataset.category, false);
+    } else if (action === "import-template") {
+      const url = URL.createObjectURL(new Blob([templateCsv()], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a"); a.href = url; a.download = "wasla-products-template.csv"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } else if (action === "import-cancel") {
+      state[importStateKey(button.dataset.scope)] = null;
+      render();
+    } else if (action === "import-confirm") {
+      const scope = button.dataset.scope === "staff" ? "staff" : "self";
+      const imp = state[importStateKey(scope)];
+      if (!imp?.chunks || imp.result?.errors) return;
+      await runWithBusyState(state, async () => {
+        render();
+        for (const chunk of imp.chunks) await (scope === "staff" ? dataApi.staffImportProducts(imp.merchant, chunk, true) : dataApi.importProducts(chunk, true));
+        state[importStateKey(scope)] = null;
+        if (scope === "self") await loadHealthWork();
+        showToast("تم استيراد المنتجات.", "success");
+      });
+      render();
     } else if (action === "toggle-product") {
       await runWithBusyState(state, async () => {
         render();
@@ -2368,6 +3264,26 @@ root.addEventListener("click", async (event) => {
         showToast("تم إلغاء الحصة.", "success");
       });
       render();
+    } else if (action === "courier-collect") {
+      if (state.profile?.role !== "courier") throw new Error("هذه العملية للمندوب فقط.");
+      const box = button.closest("[data-cash-box]");
+      const collected = button.dataset.collected === "1";
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.courierRecordCollection(button.dataset.requestId, collected, box?.querySelector('[name="cash_amount"]')?.value, box?.querySelector('[name="cash_note"]')?.value);
+        await loadCash();
+        showToast("تم تسجيل التحصيل.", "success");
+      });
+      render();
+    } else if (action === "staff-remit") {
+      if (!["admin", "staff"].includes(state.profile?.role)) throw new Error("هذه العملية لفريق وصلة فقط.");
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.staffRecordRemittance(button.dataset.courier, button.dataset.amount);
+        await loadCash();
+        showToast("تم تسجيل التوريد.", "success");
+      });
+      render();
     } else if (action === "courier-delivery") {
       if (state.profile?.role !== "courier") throw new Error("هذه العملية للمندوب فقط.");
       const to = button.dataset.to;
@@ -2376,7 +3292,17 @@ root.addEventListener("click", async (event) => {
         render();
         await dataApi.courierSetDeliveryStatus(button.dataset.requestId, to);
         state.deliveryQueue = await dataApi.getDeliveryQueue();
+        await loadCash();
         showToast("تم تحديث حالة التوصيل.", "success");
+      });
+      render();
+    } else if (action === "schedule-clear") {
+      if (state.profile?.role !== "doctor") throw new Error("هذه العملية للطبيب فقط.");
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.doctorClearScheduleDay(button.dataset.weekday);
+        state.mySchedule = await dataApi.getMySchedule(state.providerRecord.id);
+        showToast("تم مسح اليوم.", "success");
       });
       render();
     } else if (action === "customer-cancel-delivery") {
@@ -2392,6 +3318,16 @@ root.addEventListener("click", async (event) => {
     } else if (action === "nursing-time-skip") {
       state.nursingTimeRetry = null;
       render();
+    } else if (action === "confirm-receipt") {
+      const orderId = button.dataset.orderId;
+      if (!orderId) throw new Error("الطلب غير محدد.");
+      await runWithBusyState(state, async () => {
+        await dataApi.confirmOrderReceipt(orderId);
+        state.confirmedOrderIds = await dataApi.getMyConfirmedOrderIds();
+        state.loyalty = await dataApi.getMyLoyalty();
+        showToast("تم تأكيد الاستلام، شكرًا ليك", "success");
+        render();
+      });
     } else if (action === "customer-cancel-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
       if (CONFIG.isPublicPreview) throw new Error("إلغاء الطلبات متوقف في نسخة المعاينة.");
@@ -2477,7 +3413,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "cart-remove") {
       const category = button.dataset.category;
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
-      state.carts[category] = (state.carts[category] || []).filter((line) => String(line.id) !== String(button.dataset.product));
+      state.carts[category] = (state.carts[category] || []).filter((line) => lineKey(line) !== (button.dataset.key || lineKey({ id: button.dataset.product })));
       persistCart(category);
       render();
     } else if (action === "cart-clear") {
@@ -2566,6 +3502,18 @@ root.addEventListener("click", async (event) => {
       state.view = "home";
       render();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (action === "nav-sections") {
+      state.view = "home";
+      render();
+      document.getElementById("sectors")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (action === "nav-support") {
+      if (state.supportPhone === null) dataApi.getSupportContact().then((v) => { state.supportPhone = v; if (state.view === "support") render(); });
+      state.view = "support";
+      state.menuOpen = false;
+      render();
+      window.scrollTo({ top: 0 });
+    } else if (action === "nav-account") {
+      if (state.user?.id) { state.menuOpen = true; render(); } else openAuth("login");
     } else if (action === "request-service") {
       const item = state.services.find((service) => Number(service.id) === Number(button.dataset.itemId));
       if (item && canRequestService(item)) openOrder(item);
@@ -2576,6 +3524,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "sector" || action === "offer") {
       const code = button.dataset.sector;
       state.activeOffer = action === "offer" ? (state.offers.find((o) => String(o.id) === button.dataset.offerId) || null) : null;
+      if (code === "market" || code === "shop") { state.storeGroup = { ...(state.storeGroup || {}), [code]: "" }; state.storeSearch[code] = undefined; }
       const customer = state.profile?.role === "customer";
       let plan = sectorEntryPlan({ code, signedIn: Boolean(state.user?.id), isCustomer: customer, present: new Set() });
       if (plan.kind === "services") {
@@ -2586,10 +3535,16 @@ root.addEventListener("click", async (event) => {
       } else if (plan.kind === "customer-only") {
         showToast("أقسام الخدمات دي بتظهر لحسابات العملاء.", "info");
       } else {
+        // Open from the cache at once. Only a first load (nothing cached yet) shows a skeleton.
+        const cached = Boolean(state.customerDataAt);
+        state.sectorLoading = !cached;
+        state.sectorError = false;
         openSectorPage(code);
-        state.sectorLoading = true;
-        render();
-        try { await refreshMyOrders(); } finally { state.sectorLoading = false; render(); }
+        const stale = !cached || Date.now() - state.customerDataAt >= CUSTOMER_DATA_TTL_MS;
+        if (stale) {
+          try { await loadCustomerData(); } catch (error) { state.sectorError = !cached; showToast(error.message, "error"); } finally { state.sectorLoading = false; }
+          if (state.view === "sector" && state.activeSector === code) { if (cached) renderIfIdle(); else render(); }
+        }
       }
     } else if (action === "reload") {
       await loadCatalog();
@@ -2618,7 +3573,7 @@ root.addEventListener("submit", async (event) => {
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
-        const requestId = await dataApi.placeDeliveryRequest(values.pickup, values.dropoff, values.what);
+        const requestId = await dataApi.placeDeliveryRequest(values.pickup, values.dropoff, values.what, values.area, state.deliveryPins.share && state.deliveryPins.dropoffMoved ? state.deliveryPins.dropoff : null);
         let pinsSaved = true;
         if (state.deliveryPins.share && state.deliveryPins.pickup && state.deliveryPins.dropoff) {
           try { await dataApi.saveDeliveryLocations(String(requestId).replace(/"/g, ""), state.deliveryPins.pickup, state.deliveryPins.dropoff, true); } catch { pinsSaved = false; }
@@ -2638,11 +3593,20 @@ root.addEventListener("submit", async (event) => {
       if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
       await runWithBusyState(state, async () => {
         render();
+        const files = Array.from(form.querySelector('input[name="intake_images"]')?.files || []);
+        const complaint = String(values.complaint || "").trim();
+        if (files.length > 3) throw new Error("الحد الأقصى 3 صور.");
+        if ((complaint || files.length) && values.intake_consent !== "on") throw new Error("وافق على مشاركة الشكوى والصور مع الدكتور الأول.");
+        if (files.length && complaint.length < 3) throw new Error("اكتب الشكوى مع الصور.");
         await dataApi.acceptRequiredConsents();
-        await dataApi.bookClinicSlot(values.doctor, values.slot, values.notes);
+        const booked = await dataApi.bookClinicSlot(values.doctor, values.slot, "");
+        const orderId = (Array.isArray(booked) ? booked[0] : booked)?.out_order_id;
+        let intakeFailed = false;
+        if (orderId && complaint) { try { await dataApi.saveVisitIntake(orderId, complaint, files, true); } catch { intakeFailed = true; } }
+        if (intakeFailed) showToast("اتحجز الموعد، لكن تعذر حفظ الشكوى والصور. كلم الدكتور مباشرة.", "info");
         state.myOrders = await dataApi.getMyOrders(state.user.id);
         await loadClinicSlots();
-        showToast("تم حجز الموعد. بانتظار تأكيد الطبيب.", "success");
+        if (!intakeFailed) showToast("تم حجز الموعد. بانتظار تأكيد الطبيب.", "success");
       });
       render();
     }
@@ -2740,10 +3704,19 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "nursing-request") {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+      if (state.pendingLocation && !state.geoForm.consent) throw new Error("وافق على مشاركة موقعك مع الممرض أو احذف الموقع المحدد.");
       const data = new FormData(form);
       await runWithBusyState(state, async () => {
         render();
         const sent = await dataApi.requestNursingVisit({ itemId: data.get("item"), address: data.get("address"), notes: data.get("notes"), consent: data.get("consent") === "yes", terms: data.get("terms") === "yes", preferredAt: data.get("preferred_at") || null });
+        let nurseGeoFailed = false;
+        const nLoc = state.pendingLocation;
+        if (nLoc && sent?.out_order_id) {
+          if (!state.geoForm.consent) nurseGeoFailed = true;
+          else { try { await dataApi.saveOrderLocation(sent.out_order_id, { lat: nLoc.lat, lng: nLoc.lng, accuracy: nLoc.accuracy || null, landmark: state.geoForm.landmark, contactPhone: state.geoForm.phone, consent: true }); } catch { nurseGeoFailed = true; } }
+        }
+        state.pendingLocation = null; state.pendingAddress = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
+        if (nurseGeoFailed) showToast("اتبعت الطلب، لكن الموقع ما اتحفظش. اكتب العنوان للممرض لو سألك.", "info");
         state.myOrders = await dataApi.getMyOrders(state.user?.id);
         if (sent && sent.preferredTimeSaved === false) {
           state.nursingTimeRetry = { orderId: sent.out_order_id, ref: sent.out_ref };
@@ -2754,12 +3727,26 @@ root.addEventListener("submit", async (event) => {
       });
       render();
     }
+    if (form.dataset.form === "product-sale") {
+      if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
+      const data = new FormData(form);
+      const parsed = parseOptionsText(data.get("options"));
+      if (parsed.error) throw new Error(parsed.error);
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.setProductSaleOptions(form.dataset.productId, { soldBy: data.get("soldBy"), stepG: data.get("stepG"), options: parsed.options });
+        if (data.has("aisle")) await dataApi.setProductAisle(form.dataset.productId, data.get("aisle"));
+        await loadHealthWork();
+        showToast("تم حفظ طريقة البيع.", "success");
+      });
+      render();
+    }
     if (form.dataset.form === "product-stock") {
       if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
       const data = new FormData(form);
       await runWithBusyState(state, async () => {
         render();
-        await dataApi.updateProduct(form.dataset.productId, { stock: data.get("stock") });
+        await dataApi.updateProduct(form.dataset.productId, { stock: form.dataset.weight ? Math.round(Number(data.get("stock")) * 1000) : data.get("stock") });
         await loadHealthWork();
         showToast("تم حفظ المخزون.", "success");
       });
@@ -2835,6 +3822,7 @@ root.addEventListener("submit", async (event) => {
       const product = (state.products || []).find((p) => String(p.id) === String(values.product));
       if (!product) throw new Error("اختر المنتج.");
       if ((product.category || "market") !== category) throw new Error("هذا المنتج ليس من هذا القسم.");
+      if (needsSheet(product)) throw new Error("اختر الوزن والخيارات من بطاقة المنتج.");
       const qty = Number(values.qty);
       if (!Number.isInteger(qty) || qty < 1 || qty > 20) throw new Error("الكمية من 1 إلى 20.");
       const lines = state.carts[category] || [];
@@ -2855,24 +3843,45 @@ root.addEventListener("submit", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
       if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
-      if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
+      if (values.terms !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
       const category = form.dataset.category;
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
-      const lines = (state.carts[category] || []).map((line) => ({ product: line.id, qty: line.qty }));
+      const lines = (state.carts[category] || []).map((line) => toRpcLine((state.products || []).find((p) => String(p.id) === String(line.id)) || {}, line));
       if (!lines.length) throw new Error("السلة فارغة.");
+      const addr = String(values.address ?? "").trim();
+      if (addr.length < 5 || /^موقعي( الحالي)?$/.test(addr)) throw new Error("اكتب عنوان التسليم بالتفصيل: الشارع ورقم العقار والدور.");
+      syncGeoForm(form);
+      const geo = state.geoForm;
+      const point = state.pendingLocation;
+      if (point) {
+        if (!isValidPoint(point.lat, point.lng)) throw new Error("موقع الخريطة غير صالح.");
+        if (!geo.consent) throw new Error("وافق على مشاركة موقعك مع المندوب أو امسح الموقع المحدد.");
+        if (geo.phone && !isValidEgyptPhone(geo.phone)) throw new Error("رقم الموبايل غير صحيح. اكتب 11 رقمًا يبدأ بـ 01.");
+      }
+      const courierNote = String(values.courier_note ?? "").trim().slice(0, 120);
       let placed = [];
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
-        placed = await dataApi.placeCartOrder(lines, values.address, null);
+        placed = await dataApi.placeCartOrder(lines, addr, courierNote ? `ملاحظة للمندوب: ${courierNote}` : null);
+        if (point) {
+          let failed = 0;
+          for (const row of (Array.isArray(placed) ? placed : [])) {
+            try { await dataApi.saveOrderLocation(row.out_order_id, { lat: point.lat, lng: point.lng, accuracy: point.accuracy || null, landmark: geo.landmark, contactPhone: geo.phone, consent: true }); } catch { failed += 1; }
+          }
+          if (failed) showToast("اتسجل الطلب لكن تعذر حفظ الموقع. المندوب هيعتمد على العنوان المكتوب.", "info");
+        }
+        state.pendingLocation = null; state.pendingAddress = ""; state.courierNote = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
         state.carts[category] = [];
         persistCart(category);
         try { state.myOrders = await dataApi.getMyOrders(state.user.id); } catch { /* refreshed on next load */ }
         try { state.products = await dataApi.getProducts(); } catch { /* keep current list */ }
         const count = Array.isArray(placed) ? placed.length : 0;
         showToast(`تم استلام ${count} طلب (طلب لكل متجر/صنف). الدفع عند الاستلام.`, "success");
+        state.view = "orders"; state.activeSector = null;
       });
       render();
+      window.scrollTo({ top: 0 });
       return;
     }
     if (form.dataset.form === "store-order") {
@@ -2906,7 +3915,7 @@ root.addEventListener("submit", async (event) => {
       if (password !== String(values.confirm_password || "")) throw new Error("تأكيد كلمة المرور غير مطابق.");
       await authApi.updatePassword(password);
       try { await authApi.signOut(); } catch { /* Password change already succeeded; local session is cleared in signOut's finally block. */ }
-      state.user = state.profile = state.session = null;
+      state.user = state.profile = state.session = null; state.customerDataAt = 0; state.customerDataPromise = null;
       state.modal = "auth";
       state.authMode = "login";
       render();
@@ -3133,6 +4142,86 @@ root.addEventListener("submit", async (event) => {
         render();
       }
     }
+    if (form.dataset.form === "dispatch-order") {
+      if (CONFIG.isPublicPreview) throw new Error("التحويل متوقف في نسخة المعاينة.");
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح.");
+      const values = Object.fromEntries(new FormData(form).entries());
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.staffDispatchOrder(form.dataset.orderId, values.area);
+        state.deliveryQueue = await dataApi.getDeliveryQueue();
+        if (state.profile?.role === "admin") state.promoStatus = await dataApi.getDeliveryPromoStatus().catch(() => state.promoStatus);
+        showToast("تم تحويل الطلب لقائمة التوصيل.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "delivery-promo") {
+      if (state.profile?.role !== "admin") throw new Error("هذه العملية للمؤسس فقط.");
+      const data = Object.fromEntries(new FormData(form).entries());
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.adminSetDeliveryPromo({ enabled: data.enabled === "on", listFee: data.listFee, payInside: data.payInside, payOutside: data.payOutside, maxFree: data.maxFree, perCustomer: data.perCustomer, budget: data.budget, ends: data.ends ? new Date(data.ends).toISOString() : null });
+        state.promoStatus = await dataApi.getDeliveryPromoStatus();
+        showToast("تم حفظ عرض التوصيل.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "support-contact") {
+      if (state.profile?.role !== "admin") throw new Error("هذه العملية للمؤسس فقط.");
+      const phone = String(new FormData(form).get("phone") || "");
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.adminSetSupportContact(phone);
+        state.supportPhone = await dataApi.getSupportContact();
+        showToast("تم حفظ رقم الدعم.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "loyalty-config") {
+      if (state.profile?.role !== "admin") throw new Error("هذه العملية للمؤسس فقط.");
+      const data = Object.fromEntries(new FormData(form).entries());
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.adminSetLoyaltyConfig(data);
+        state.loyaltyConfig = await dataApi.adminGetLoyaltyConfig();
+        showToast("تم حفظ إعدادات المكافآت.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "delivery-areas") {
+      if (state.profile?.role !== "admin") throw new Error("هذه العملية للمؤسس فقط.");
+      const lines = (k) => String(new FormData(form).get(k) || "").split("\n").map((x) => x.trim()).filter(Boolean);
+      const inside = lines("inside"); const outside = lines("outside");
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.adminSetDeliveryAreas(inside, outside);
+        state.deliveryAreas = await dataApi.getDeliveryAreas();
+        showToast("تم حفظ مناطق التوصيل.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "clinic-fee") {
+      if (state.profile?.role !== "admin") throw new Error("هذه العملية للمؤسس فقط.");
+      const data = Object.fromEntries(new FormData(form).entries());
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.adminSetClinicFee(form.dataset.providerId, data.fee);
+        state.clinicFees = await dataApi.getClinicFees();
+        showToast("تم حفظ سعر الكشف.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "doctor-schedule") {
+      if (state.profile?.role !== "doctor") throw new Error("هذه العملية للطبيب فقط.");
+      const data = Object.fromEntries(new FormData(form).entries());
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.doctorSetSchedule(form.dataset.weekday, data.start, data.end, data.slot);
+        state.mySchedule = await dataApi.getMySchedule(state.providerRecord.id);
+        showToast("تم حفظ الموعد.", "success");
+      });
+      render();
+    }
     if (form.dataset.form === "delivery-assign") {
       if (CONFIG.isPublicPreview) throw new Error("التعيين متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بتعيين المندوب.");
@@ -3181,7 +4270,63 @@ root.addEventListener("submit", async (event) => {
   }
 });
 
+document.addEventListener("focusin", (e) => { if (e.target?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.add("kb-open"); });
+document.addEventListener("focusout", () => { setTimeout(() => { if (!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.remove("kb-open"); }, 120); });
+// The floating cart bar hides while the cart itself is on screen, so it never covers the order button.
+let cartBarTick = 0;
+const syncCartBar = () => {
+  cartBarTick = 0;
+  const bar = document.querySelector(".cart-bar"); if (!bar) return;
+  const panel = document.querySelector(".cart-panel"); if (!panel) return;
+  const r = panel.getBoundingClientRect();
+  bar.classList.toggle("is-hidden", r.top < window.innerHeight - 120 && r.bottom > 80);
+};
+window.addEventListener("scroll", () => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }, { passive: true });
+window.addEventListener("hashchange", () => setTimeout(syncCartBar, 400));
+new MutationObserver(() => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }).observe(root, { childList: true, subtree: true });
 root.addEventListener("change", async (event) => {
+  if (event.target?.name === "soldBy") { const lab = event.target.closest("form")?.querySelector(".step-field"); if (lab) lab.hidden = event.target.value !== "weight"; }
+  if (event.target.matches?.("[data-edu-subject]")) { state.edu = { ...state.edu, subject: event.target.value }; render(); return; }
+  if (event.target.matches?.("[data-ops-status], [data-ops-sector]")) {
+    const k = event.target.matches("[data-ops-status]") ? "status" : "sector";
+    state.opsFilter = { ...state.opsFilter, [k]: event.target.value };
+    state.listLimits = { ...(state.listLimits || {}), opsOrders: ORDERS_PAGE_SIZE };
+    render();
+    return;
+  }
+  const aisleSel = event.target.matches?.("[data-store-aisle]") ? event.target : null;
+  if (aisleSel) { await runStoreSearch(aisleSel.dataset.storeAisle, true); return; }
+  if (event.target.matches?.("[data-import-round]")) {
+    const scope = event.target.dataset.importRound === "staff" ? "staff" : "self";
+    const imp = state[importStateKey(scope)];
+    if (!imp?.raw) return;
+    state[importStateKey(scope)] = { ...imp, working: true, round: event.target.checked };
+    render();
+    try { await runImportPreview(imp.raw, event.target.checked, imp.file, scope); } catch (error) { state[importStateKey(scope)] = { ...imp, round: event.target.checked, error: error?.message || "تعذرت مراجعة الملف." }; }
+    render();
+    return;
+  }
+  if (event.target.matches?.("[data-staff-merchant]")) { state.staffImportMerchant = event.target.value; state.staffImport = null; render(); return; }
+  const productFile = event.target.matches?.("[data-product-file]") ? event.target : null;
+  if (productFile) {
+    const scope = productFile.dataset.productFile === "staff" ? "staff" : "self";
+    const key = importStateKey(scope);
+    const file = productFile.files?.[0];
+    if (!file) return;
+    if (scope === "staff" && !String(root.querySelector("[data-staff-merchant]")?.value || "")) { state.staffImport = { error: "اختر التاجر الأول." }; render(); return; }
+    if (file.size > 5 * 1024 * 1024) { state[key] = { error: "الملف أكبر من 5 ميجا." }; render(); return; }
+    state[key] = { working: true, file: file.name };
+    render();
+    try {
+      const parsed = rowsFromCsv(await file.text());
+      if (parsed.error) { state[key] = { error: parsed.error }; render(); return; }
+      await runImportPreview(parsed.rows, false, file.name, scope);
+    } catch (error) {
+      state[key] = { error: error?.message || "تعذرت مراجعة الملف." };
+    }
+    render();
+    return;
+  }
   const approvalSector = event.target.closest?.("[data-approval-sector]");
   if (approvalSector) {
     const form = approvalSector.closest("form");
@@ -3217,6 +4362,29 @@ root.addEventListener("input", (event) => {
   }
   if (event.target.matches('input[name="address"]')) {
     state.pendingAddress = event.target.value;
+    return;
+  }
+  if (event.target.matches('input[name="courier_note"]')) {
+    state.courierNote = event.target.value;
+    return;
+  }
+  if (event.target.matches?.("[data-ops-q]")) {
+    const cur = event.target.selectionStart;
+    state.opsFilter = { ...state.opsFilter, q: event.target.value };
+    state.listLimits = { ...(state.listLimits || {}), opsOrders: ORDERS_PAGE_SIZE };
+    render();
+    const n = root.querySelector("[data-ops-q]");
+    n?.focus();
+    if (cur !== null) n?.setSelectionRange(cur, cur);
+    return;
+  }
+  if (event.target.matches?.("[data-edu-q]")) {
+    const cur = event.target.selectionStart;
+    state.edu = { ...state.edu, q: event.target.value };
+    render();
+    const n = root.querySelector("[data-edu-q]");
+    n?.focus();
+    if (cur !== null) n?.setSelectionRange(cur, cur);
     return;
   }
   if (!event.target.matches("[data-search]")) return;
@@ -3291,6 +4459,7 @@ async function init() {
       state.operationsServices = Array.isArray(services) ? services : [];
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
+      try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
     } catch (error) {
       showToast(error.message, "error");
     }
@@ -3307,12 +4476,12 @@ async function init() {
     });
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
+    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
     await loadClinicDraft();
-  } else if (state.view === "provider") {
-    state.view = "home";
   }
 
   render();
+  prefetchCustomerData();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {

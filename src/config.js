@@ -23,5 +23,7 @@ export const CONFIG = Object.freeze({
   isTestBackend: ON_TEST_ALIAS,
   // Clinic booking needs book_clinic_slot, which is revoked on production on purpose. Closed there until a reviewed replacement is applied.
   clinicBookingEnabled: ON_TEST_ALIAS,
+  // Receipt confirmation and loyalty exist only on the test backend. Production lacks confirm_order_receipt, so the button stays hidden there.
+  receiptConfirmEnabled: ON_TEST_ALIAS,
   isPublicPreview: isPreviewHost(window.location.hostname, SUPABASE_URL)
 });

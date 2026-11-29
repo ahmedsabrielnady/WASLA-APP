@@ -2,7 +2,8 @@ export const SECTORS = Object.freeze([
   { code: "clinic", title: "العيادات", description: "حجز كشف ومتابعة طبية", mode: "review" },
   { code: "nursing", title: "التمريض المنزلي", description: "يُتاح بعد استكمال متطلبات الخصوصية والبيانات الصحية", mode: "review" },
   { code: "food", title: "المطاعم", description: "مطاعم وأكلات محلية", mode: "soon" },
-  { code: "market", title: "الماركت", description: "احتياجات البيت والبقالة", mode: "soon" },
+  { code: "market", title: "سوبر ماركت", description: "بقالة وفاكهة وخضار", mode: "soon" },
+  { code: "shop", title: "تسوق", description: "أدوات منزلية وملابس ومنوعات", mode: "soon" },
   { code: "maintenance", title: "الصيانة المنزلية", description: "سباكة وكهرباء وخدمات منزلية", mode: "order" },
   { code: "education", title: "التعليم", description: "مدرسون ومتابعة تعليمية", mode: "soon" },
   { code: "car", title: "خدمات السيارات", description: "غسيل وبطارية وخدمات للسيارة", mode: "order" },
@@ -55,7 +56,7 @@ export function isValidCoordinates(latitude, longitude) {
 
 export function formatEGP(value) {
   if (value === null || value === undefined || value === "") {
-    return "يتحدد بعد المعاينة";
+    return "السعر يتحدد بالاتفاق";
   }
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "السعر غير محدد";
@@ -201,7 +202,7 @@ export const TEST_BACKEND = "https://mekeirlgmergmzsdkaon.supabase.co";
  * host: the Cloudflare Pages project host that serves the dev branch (per-deployment hosts stay read-only). Empty means no host may write (fail closed).
  * Only that alias is switched to the test backend (see config.js); every other host keeps the production backend and the production rule above.
  */
-export const TEST_WRITE_HOST = "wasla-app-d5v.pages.dev";
+export const TEST_WRITE_HOST = "test-delivery-dispatch.wasla-app-d5v.pages.dev";
 
 export function isPreviewHost(hostname, backendUrl = PRODUCTION_BACKEND) {
   const host = String(hostname ?? "").trim().toLowerCase();
@@ -229,6 +230,7 @@ export const ICON_SVG = Object.freeze({
   clinic: svg('<path d="M12 6v12M6 12h12"/><rect x="3.5" y="3.5" width="17" height="17" rx="4"/>'),
   nursing: svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6"/><path d="M12 15.5v3M10.5 17h3"/>'),
   food: svg('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2.4 1.6-3.5 4.2-3.5 7.5V14H17"/>'),
+  shop: svg('<path d="M5 8h14l-1.2 11H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'),
   market: svg('<path d="M3 4h2.4l2 10.2h9.4L19 7.5H6.3"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>'),
   maintenance: svg('<path d="M14.5 6.2a4 4 0 0 0 4.8 4.8L11 19.3a2.1 2.1 0 0 1-3-3l8.3-8.3a4 4 0 0 0-1.8-1.8z"/>'),
   education: svg('<path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 12v4.2c1.4 1.3 3.1 2 5 2s3.6-.7 5-2V12"/>'),
@@ -247,6 +249,7 @@ export const SECTOR_ANCHORS = Object.freeze({
   nursing: ["nursing"],
   food: ["food"],
   market: ["store"],
+  shop: ["store"],
   education: ["education", "course-catalogue"],
   delivery: ["delivery-request", "store", "food"]
 });
@@ -281,4 +284,82 @@ export function pageSlice(list, limit = FILE_PAGE_SIZE) {
   const all = Array.isArray(list) ? list : [];
   const n = Math.max(1, Number(limit) || FILE_PAGE_SIZE);
   return { items: all.slice(0, n), remaining: Math.max(0, all.length - n) };
+}
+
+// Staff order list filter: status, sector and free text (ref, address, notes, labels). Pure, so it is unit tested.
+export function filterOrders(orders, filter = {}) {
+  const list = Array.isArray(orders) ? orders : [];
+  const status = String(filter.status || "");
+  const sector = String(filter.sector || "");
+  const q = String(filter.q || "").trim().toLowerCase();
+  return list.filter((o) => {
+    if (status === "active" && ["done", "cancelled"].includes(o.status)) return false;
+    if (status && status !== "active" && o.status !== status) return false;
+    if (sector && o.sector !== sector) return false;
+    if (!q) return true;
+    const hay = [o.ref, o.address, o.notes, sectorLabel(o.sector), statusLabel(o.status)].map((v) => String(v ?? "").toLowerCase()).join(" ");
+    return hay.includes(q);
+  });
+}
+
+// Education catalogue: text + subject filter, and a NEW badge for courses added in the last 14 days.
+export function filterCourses(courses, filter = {}) {
+  const list = Array.isArray(courses) ? courses : [];
+  const subject = String(filter.subject || "");
+  const q = String(filter.q || "").trim().toLowerCase();
+  return list.filter((c) => {
+    if (subject && c.subject !== subject) return false;
+    if (!q) return true;
+    return [c.title, c.subject, c.description, c.teacher?.display_name].map((v) => String(v ?? "").toLowerCase()).join(" ").includes(q);
+  });
+}
+
+export function isNewCourse(course, now = Date.now()) {
+  const t = Date.parse(course?.created_at || "");
+  return Number.isFinite(t) && now - t >= 0 && now - t <= 14 * 86400000;
+}
+
+// One label for course/session prices. Empty (null) is "by agreement", never "free". Only an explicit 0 is free.
+export function coursePriceLabel(price) {
+  if (price === null || price === undefined || price === "") return "السعر يتحدد بالاتفاق";
+  const n = Number(price);
+  if (!Number.isFinite(n)) return "السعر يتحدد بالاتفاق";
+  return n > 0 ? formatEGP(n) : "مجانية";
+}
+
+// Doctor "today" screen: clinic appointments on the current Cairo calendar day, soonest first, cancelled ones excluded.
+export function cairoDateKey(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+export function todaysAppointments(orders, now = Date.now()) {
+  const today = cairoDateKey(now);
+  return (Array.isArray(orders) ? orders : [])
+    .filter((o) => o && o.sector === "clinic" && o.scheduled_at && o.status !== "cancelled" && cairoDateKey(o.scheduled_at) === today)
+    .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
+}
+
+// Provider order list filter. "needs_reply" = new store orders waiting for the merchant to accept or reject.
+export function needsReply(order) {
+  return Boolean(order) && order.sector === "store" && order.product_id != null && order.status === "new";
+}
+
+export function filterProviderOrders(orders, filter = "") {
+  const list = Array.isArray(orders) ? orders : [];
+  if (filter === "needs_reply") return list.filter(needsReply);
+  if (filter === "active") return list.filter((o) => !["done", "cancelled"].includes(o.status));
+  if (filter === "done") return list.filter((o) => o.status === "done");
+  return list;
+}
+
+// Merchant sales summary from the merchant's own visible orders. No commission is applied here:
+// the platform commission is booked by the database when an order is marked done.
+export function merchantSalesSummary(orders) {
+  const store = (Array.isArray(orders) ? orders : []).filter((o) => o && o.sector === "store");
+  const sum = (list) => list.reduce((t, o) => t + (Number(o.price_egp) > 0 ? Number(o.price_egp) : 0), 0);
+  const done = store.filter((o) => o.status === "done");
+  const open = store.filter((o) => ["confirmed", "in_progress", "accepted", "preparing"].includes(o.status));
+  return { doneCount: done.length, doneTotal: sum(done), openCount: open.length, openTotal: sum(open), replyCount: store.filter(needsReply).length };
 }

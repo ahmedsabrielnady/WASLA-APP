@@ -7,6 +7,7 @@ const SESSION_KEY = "wasla.auth.session.v1";
 const PENDING_CONSENT_KEY = "wasla.pending-consent.v1";
 const OAUTH_VERIFIER_KEY = "wasla.auth.google-pkce-verifier.v1";
 const HEALTH_CONSENT_VERSION = "draft-2026-11-24.2";
+const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options";
 const POLICY_VERSION = "draft-2026-11-24.2";
 const API_ROOT = CONFIG.supabaseUrl.replace(/\/$/, "");
 
@@ -413,6 +414,25 @@ export function cairoLocalProblem(value) {
   return "";
 }
 
+const DELIVERY_FEE_COLUMNS = ",customer_fee_egp,list_fee_egp,promo_applied,courier_pay_egp,order_id,area,zone";
+
+
+// Shrinks a photo to at most 1280px and about 0.7 JPEG quality (under 1 MB) before upload. Stripping EXIF happens because the canvas re-encodes.
+async function compressIntakeImage(file) {
+  if (!file || !/^image\//.test(file.type || "")) throw new Error("الملف لازم يكون صورة.");
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  for (const q of [0.7, 0.55, 0.4]) {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", q));
+    if (blob && blob.size <= 1000000) return blob;
+  }
+  throw new Error("الصورة كبيرة، جرب صورة تانية.");
+}
+
 export const dataApi = {
   async getProfile(userId) {
     const session = await getValidSession();
@@ -546,7 +566,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض طلباتك.");
 
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes";
     const build = (select) => new URLSearchParams({
       select,
       customer_id: `eq.${userId}`,
@@ -592,6 +612,39 @@ export const dataApi = {
   },
 
   // Requests to change or cancel a confirmed nursing order. A request is not a change: only 'applied' means staff did it.
+  async getSupportContact() {
+    try { const r = await request("/rest/v1/rpc/support_contact", { method: "POST", body: {} }); return String(r?.phone || ""); } catch { return ""; }
+  },
+  async adminSetSupportContact(phone) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول الأول.");
+    return request("/rest/v1/rpc/admin_set_support_contact", { method: "POST", token: session.access_token, body: { p_phone: String(phone || "") } });
+  },
+  async adminGetLoyaltyConfig() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try { return await request("/rest/v1/rpc/admin_get_loyalty_config", { method: "POST", token: session.access_token, body: {} }); } catch { return null; }
+  },
+  async adminSetLoyaltyConfig({ pointsPer100, cashbackBp, silver, gold }) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول الأول.");
+    return request("/rest/v1/rpc/admin_set_loyalty_config", { method: "POST", token: session.access_token, body: { p_points_per_100egp: Number(pointsPer100), p_cashback_bp: Number(cashbackBp), p_silver: Number(silver), p_gold: Number(gold) } });
+  },
+  async getMyLoyalty() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try { return await request("/rest/v1/rpc/my_loyalty", { method: "POST", token: session.access_token, body: {} }); } catch { return null; }
+  },
+  async getMyConfirmedOrderIds() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    try { const rows = await request("/rest/v1/rpc/my_confirmed_order_ids", { method: "POST", token: session.access_token, body: {} }); return Array.isArray(rows) ? rows.map((r) => (typeof r === "string" ? r : Object.values(r)[0])) : []; } catch { return []; }
+  },
+  async confirmOrderReceipt(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول الأول.");
+    return request("/rest/v1/rpc/confirm_order_receipt", { method: "POST", token: session.access_token, body: { p_order_id: orderId } });
+  },
   async getMyNotifications() {
     const session = await getValidSession();
     if (!session?.access_token) return [];
@@ -999,12 +1052,18 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return null;
     const query = new URLSearchParams({
-      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,created_at",
+      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,created_at" + DELIVERY_FEE_COLUMNS,
       order: "created_at.desc",
       limit: "20"
     });
     try {
-      return await request(`/rest/v1/delivery_requests?${query}`, { token: session.access_token });
+      try {
+        return await request(`/rest/v1/delivery_requests?${query}`, { token: session.access_token });
+      } catch (inner) {
+        if (!/customer_fee_egp|promo_applied|courier_pay_egp|order_id|area|zone/.test(String(inner?.message))) throw inner;
+        query.set("select", "id,ref,pickup_address,dropoff_address,what_to_deliver,status,created_at");
+        return await request(`/rest/v1/delivery_requests?${query}`, { token: session.access_token });
+      }
     } catch (error) {
       // Table absent (schema not migrated): hide the delivery section instead of failing the page.
       if (/delivery_requests/.test(String(error?.message))) return null;
@@ -1016,7 +1075,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return null;
     const query = new URLSearchParams({
-      select: "id,title,subject,description,lessons,mode,price_egp,seats,active,teacher_id,teacher:providers(display_name)",
+      select: "id,title,subject,description,lessons,mode,price_egp,seats,active,teacher_id,created_at,teacher:providers(display_name)",
       order: "created_at.desc", limit: "50"
     });
     if (teacherId) query.set("teacher_id", `eq.${teacherId}`); else query.set("active", "eq.true");
@@ -1216,6 +1275,44 @@ export const dataApi = {
     }
   },
 
+  async saveVisitIntake(orderId, complaint, files, consent) {
+    assertLiveWritesAllowed("حفظ شكوى الكشف");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const list = Array.from(files || []).slice(0, 3);
+    const headers = { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}` };
+    const paths = [];
+    try {
+      for (let i = 0; i < list.length; i += 1) {
+        const blob = await compressIntakeImage(list[i]);
+        const path = `${orderId}/${i + 1}.jpg`;
+        const up = await fetch(`${API_ROOT}/storage/v1/object/visit-intake/${path}`, { method: "POST", headers: { ...headers, "Content-Type": "image/jpeg", "x-upsert": "true" }, body: blob });
+        if (!up.ok) throw new Error("تعذر رفع إحدى الصور.");
+        paths.push(path);
+      }
+      return await request("/rest/v1/rpc/save_visit_intake", { method: "POST", token: session.access_token, body: { p_order: orderId, p_complaint: String(complaint || "").trim().slice(0, 1000), p_paths: paths, p_consent: consent === true } });
+    } catch (error) {
+      for (const path of paths) { try { await fetch(`${API_ROOT}/storage/v1/object/visit-intake/${path}`, { method: "DELETE", headers }); } catch { /* best effort */ } }
+      throw error;
+    }
+  },
+
+  async getVisitIntake(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const rows = await request("/rest/v1/rpc/get_visit_intake", { method: "POST", token: session.access_token, body: { p_order: orderId } });
+    return Array.isArray(rows) ? rows[0] || null : null;
+  },
+
+  async getIntakeImageUrl(path) {
+    if (!/^[0-9a-f-]{36}\/[1-3]\.jpg$/.test(String(path || ""))) throw new Error("مسار الصورة غير صالح.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const response = await fetch(`${API_ROOT}/storage/v1/object/authenticated/visit-intake/${path}`, { headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}` }, cache: "no-store" });
+    if (!response.ok) throw new Error("تعذر فتح الصورة.");
+    return URL.createObjectURL(await response.blob());
+  },
+
   async getLabResultFileUrl(path) {
     if (!/^[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80}$/.test(String(path || ""))) throw new Error("مسار الملف غير صالح.");
     const session = await getValidSession();
@@ -1345,7 +1442,7 @@ export const dataApi = {
   async getMyProducts(providerId) {
     const session = await getValidSession();
     if (!session?.access_token || !providerId) return null;
-    const query = new URLSearchParams({ select: "id,name,price_egp,stock,active,category", merchant_id: `eq.${providerId}`, order: "id.desc", limit: "100" });
+    const query = new URLSearchParams({ select: "id,name,price_egp,stock,active,category,aisle,sold_by,weight_step_g,options", merchant_id: `eq.${providerId}`, order: "id.desc", limit: "100" });
     return request(`/rest/v1/products?${query}`, { token: session.access_token });
   },
 
@@ -1361,6 +1458,20 @@ export const dataApi = {
     const rows = await request("/rest/v1/rpc/merchant_add_product", { method: "POST", token: session.access_token, body: { p_name: name, p_category: values.category, p_price: price, p_stock: stock } });
     if (!Array.isArray(rows) || rows.length !== 1) throw new Error("لم يتم حفظ المنتج.");
     return rows[0];
+  },
+
+  async importProducts(rows, commit) {
+    if (commit) assertLiveWritesAllowed("استيراد منتجات");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/merchant_import_products", { method: "POST", token: session.access_token, body: { p_rows: rows, p_commit: commit === true } });
+  },
+
+  async staffImportProducts(merchantId, rows, commit) {
+    if (commit) assertLiveWritesAllowed("استيراد منتجات");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/staff_import_products", { method: "POST", token: session.access_token, body: { p_merchant: merchantId, p_rows: rows, p_commit: commit === true } });
   },
 
   async updateProduct(productId, changes) {
@@ -1384,7 +1495,7 @@ export const dataApi = {
     }
     if (changes && "stock" in changes) {
       const stock = Number(changes.stock);
-      if (!Number.isInteger(stock) || stock < 0 || stock > 10000) throw new Error("المخزون من 0 إلى 10000.");
+      if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) throw new Error("المخزون من 0 إلى 1000000.");
       body.stock = stock;
     }
     if (!Object.keys(body).length) throw new Error("لا يوجد تغيير.");
@@ -1537,11 +1648,100 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return null;
     const query = new URLSearchParams({
-      select: "id,display_name,specialty,area",
+      select: "id,display_name,specialty,area,clinic_fee_egp",
       kind: "eq.doctor", approved: "eq.true", active: "eq.true", is_test: "eq.false",
       order: "display_name.asc", limit: "20"
     });
-    return request(`/rest/v1/providers?${query}`, { token: session.access_token });
+    try {
+      return await request(`/rest/v1/providers?${query}`, { token: session.access_token });
+    } catch (error) {
+      // Per-doctor fee column exists only after the fee draft.
+      if (!/clinic_fee_egp/.test(String(error?.message))) throw error;
+      query.set("select", "id,display_name,specialty,area");
+      return request(`/rest/v1/providers?${query}`, { token: session.access_token });
+    }
+  },
+
+  async getClinicFees() {
+    const session = await getValidSession();
+    if (!session?.access_token) return {};
+    const rows = await request(`/rest/v1/providers?${new URLSearchParams({ select: "id,clinic_fee_egp", kind: "eq.doctor", limit: "100" })}`, { token: session.access_token });
+    return Object.fromEntries((Array.isArray(rows) ? rows : []).map((r) => [r.id, r.clinic_fee_egp]));
+  },
+
+  async adminSetClinicFee(providerId, fee) {
+    assertLiveWritesAllowed("سعر الكشف");
+    const n = Number(fee);
+    if (!Number.isInteger(n) || n < 1 || n > 100000) throw new Error("اكتب سعر كشف صحيح بالجنيه.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/admin_set_clinic_fee", { method: "POST", token: session.access_token, body: { p_provider: providerId, p_fee: n } });
+  },
+
+  async getMySchedule(providerId) {
+    const session = await getValidSession();
+    if (!session?.access_token || !providerId) return [];
+    const rows = await request(`/rest/v1/provider_schedules?${new URLSearchParams({ select: "weekday,start_time,end_time,slot_minutes,active", provider_id: `eq.${providerId}`, order: "weekday.asc", limit: "20" })}`, { token: session.access_token });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async doctorSetSchedule(weekday, start, end, slot) {
+    assertLiveWritesAllowed("جدول المواعيد");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_set_schedule", { method: "POST", token: session.access_token, body: { p_weekday: Number(weekday), p_start: start, p_end: end, p_slot: Number(slot) } });
+  },
+
+  async doctorClearScheduleDay(weekday) {
+    assertLiveWritesAllowed("جدول المواعيد");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_clear_schedule_day", { method: "POST", token: session.access_token, body: { p_weekday: Number(weekday) } });
+  },
+
+  async getDeliveryPromo() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    const rows = await request("/rest/v1/rpc/delivery_promo_public", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? (rows[0] || null) : rows;
+  },
+
+  async getDeliveryAreas() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/delivery_areas_public", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows.map((r) => ({ name: r.out_name, zone: r.out_zone || "inside" })) : [];
+  },
+
+  async getDeliveryPromoStatus() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    const rows = await request("/rest/v1/rpc/admin_delivery_promo_status", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? (rows[0] || null) : rows;
+  },
+
+  async adminSetDeliveryPromo(v) {
+    assertLiveWritesAllowed("عرض التوصيل");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const int = (x) => (x === "" || x == null ? null : Number(x));
+    return request("/rest/v1/rpc/admin_set_delivery_promo", { method: "POST", token: session.access_token, body: {
+      p_enabled: v.enabled === true, p_list_fee: int(v.listFee), p_starts: v.starts || null, p_ends: v.ends || null,
+      p_max_free: int(v.maxFree), p_per_customer: int(v.perCustomer), p_pay_inside: int(v.payInside), p_pay_outside: int(v.payOutside), p_budget: int(v.budget) } });
+  },
+
+  async adminSetDeliveryAreas(inside, outside) {
+    assertLiveWritesAllowed("مناطق التوصيل");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/admin_set_delivery_areas", { method: "POST", token: session.access_token, body: { p_inside: inside, p_outside: outside } });
+  },
+
+  async staffDispatchOrder(orderId, area) {
+    assertLiveWritesAllowed("تحويل الطلب لمندوب");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/staff_dispatch_order", { method: "POST", token: session.access_token, body: area ? { p_order: orderId, p_area: area } : { p_order: orderId } });
   },
 
   async getClinicSlots(providerId, day) {
@@ -1583,15 +1783,46 @@ export const dataApi = {
   async getProducts() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
-    const build = (select) => new URLSearchParams({ select, active: "eq.true", stock: "gt.0", order: "id.asc", limit: "50" });
+    const build = (select, category) => { const p = new URLSearchParams({ select, active: "eq.true", stock: "gt.0", order: "id.asc", limit: "50" }); if (category) p.set("category", `eq.${category}`); return p; };
     try {
-      return await request(`/rest/v1/products?${build("id,name,price_egp,discount_price_egp,stock,category,merchant_id")}`, { token: session.access_token });
+      // One small page per category, so a big market catalogue cannot crowd out restaurants or supplies.
+      const pages = await Promise.all(["market", "food", "supplies"].map((c) => request(`/rest/v1/products?${build(PRODUCT_SELECT, c)}`, { token: session.access_token })));
+      return pages.flat();
     } catch (error) {
-      // Before the category draft is applied every product is a market product.
-      if (!/category/.test(String(error?.message))) throw error;
+      // Before the category/aisle drafts are applied the extra columns do not exist.
+      if (!/category|aisle|unit|image_url|barcode|sold_by|weight_step_g|options/.test(String(error?.message))) throw error;
       const rows = await request(`/rest/v1/products?${build("id,name,price_egp,discount_price_egp,stock")}`, { token: session.access_token });
       return Array.isArray(rows) ? rows.map((row) => ({ ...row, category: "market" })) : rows;
     }
+  },
+
+  // Server-side search and paging for big catalogues. Asks for one extra row to know whether more exist.
+  async searchProducts({ category, q, aisle, offset = 0, limit = 24 }) {
+    const session = await getValidSession();
+    if (!session?.access_token) return { rows: [], more: false };
+    if (!["market", "food", "supplies"].includes(category)) return { rows: [], more: false };
+    const p = new URLSearchParams({ select: PRODUCT_SELECT, active: "eq.true", stock: "gt.0", category: `eq.${category}`, order: "id.asc", limit: String(limit + 1), offset: String(Math.max(0, Number(offset) || 0)) });
+    const term = String(q || "").replace(/[%*,()\\]/g, " ").trim().slice(0, 60);
+    if (term) p.set("name", `ilike.*${term}*`);
+    const tokens = String(aisle || "").split(",").map((t) => t.trim()).filter((t) => /^[a-z]{3,12}$/.test(t));
+    const named = [...new Set(tokens.filter((t) => t !== "none"))];
+    const wantNone = tokens.includes("none");
+    if (named.length && wantNone) p.set("or", `(aisle.in.(${named.join(",")}),aisle.is.null)`);
+    else if (named.length === 1) p.set("aisle", `eq.${named[0]}`);
+    else if (named.length > 1) p.set("aisle", `in.(${named.join(",")})`);
+    else if (wantNone) p.set("aisle", "is.null");
+    const rows = await request(`/rest/v1/products?${p}`, { token: session.access_token });
+    const list = Array.isArray(rows) ? rows : [];
+    return { rows: list.slice(0, limit), more: list.length > limit };
+  },
+
+  async getProductsByIds(ids) {
+    const session = await getValidSession();
+    const list = [...new Set((ids || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 30);
+    if (!session?.access_token || !list.length) return [];
+    const p = new URLSearchParams({ select: PRODUCT_SELECT, active: "eq.true", stock: "gt.0", id: `in.(${list.join(",")})` });
+    const rows = await request(`/rest/v1/products?${p}`, { token: session.access_token });
+    return Array.isArray(rows) ? rows : [];
   },
 
   async getMerchantNames(ids) {
@@ -1607,9 +1838,15 @@ export const dataApi = {
 
   async placeCartOrder(lines, address, notes) {
     assertLiveWritesAllowed("طلب منتجات");
-    const clean = (Array.isArray(lines) ? lines : []).map((line) => ({ product: Number(line.product), qty: Number(line.qty) }));
+    const clean = (Array.isArray(lines) ? lines : []).map((line) => {
+      const out = { product: Number(line.product) };
+      if (line.weight_g != null) out.weight_g = Number(line.weight_g); else out.qty = Number(line.qty);
+      if (line.options && typeof line.options === "object" && Object.keys(line.options).length) out.options = line.options;
+      if (line.note) out.note = String(line.note).slice(0, 60);
+      return out;
+    });
     if (!clean.length || clean.length > 10) throw new Error("السلة من 1 إلى 10 أصناف.");
-    if (clean.some((line) => !Number.isInteger(line.product) || !Number.isInteger(line.qty) || line.qty < 1 || line.qty > 20)) throw new Error("الكمية من 1 إلى 20.");
+    if (clean.some((line) => !Number.isInteger(line.product) || (line.weight_g != null ? (!Number.isInteger(line.weight_g) || line.weight_g < 50 || line.weight_g > 20000) : (!Number.isInteger(line.qty) || line.qty < 1 || line.qty > 20)))) throw new Error("الكمية أو الوزن غير صالح.");
     const a = String(address || "").trim();
     if (a.length < 5) throw new Error("اكتب عنوان التسليم بوضوح.");
     const session = await getValidSession();
@@ -1618,6 +1855,22 @@ export const dataApi = {
       method: "POST", token: session.access_token,
       body: { p_lines: clean, p_address: a, p_notes: String(notes || "").trim().slice(0, 300) || null, p_source: "web" }
     });
+  },
+
+  async setProductSaleOptions(productId, { soldBy, stepG, options }) {
+    assertLiveWritesAllowed("تعديل طريقة بيع منتج");
+    if (!Number.isInteger(Number(productId))) throw new Error("اختر المنتج.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/set_product_sale_options", { method: "POST", token: session.access_token, body: { p_product: Number(productId), p_sold_by: soldBy === "weight" ? "weight" : "unit", p_step_g: Number(stepG) || 250, p_options: Array.isArray(options) ? options : [] } });
+  },
+
+  async setProductAisle(productId, aisle) {
+    assertLiveWritesAllowed("تعديل قسم منتج");
+    if (!Number.isInteger(Number(productId))) throw new Error("اختر المنتج.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/set_product_aisle", { method: "POST", token: session.access_token, body: { p_product: Number(productId), p_aisle: String(aisle || "") } });
   },
 
   async merchantRespondStoreOrder(orderId, accept, note = null) {
@@ -1696,7 +1949,7 @@ export const dataApi = {
     await request("/rest/v1/rpc/set_nursing_preferred_time", { method: "POST", token: session.access_token, body: { p_order: orderId, p_at: cairoLocalToDate(value).toISOString() } });
   },
 
-  async placeDeliveryRequest(pickup, dropoff, what) {
+  async placeDeliveryRequest(pickup, dropoff, what, area, pin) {
     assertLiveWritesAllowed("طلب التوصيل");
     const p = String(pickup || "").trim(), q = String(dropoff || "").trim(), w = String(what || "").trim();
     if (p.length < 4 || q.length < 4) throw new Error("اكتب عنوان الاستلام وعنوان التسليم بوضوح.");
@@ -1706,7 +1959,7 @@ export const dataApi = {
     return request("/rest/v1/rpc/place_delivery_request", {
       method: "POST",
       token: session.access_token,
-      body: { p_pickup: p, p_dropoff: q, p_what: w }
+      body: { p_pickup: p, p_dropoff: q, p_what: w, ...(area ? { p_area: String(area) } : {}), ...(pin && Number.isFinite(Number(pin.lat)) && Number.isFinite(Number(pin.lng)) ? { p_lat: Number(pin.lat), p_lng: Number(pin.lng) } : {}) }
     });
   },
 
@@ -1743,12 +1996,19 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return null;
     const query = new URLSearchParams({
-      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,courier_id,created_at",
+      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,courier_id,created_at" + DELIVERY_FEE_COLUMNS,
       order: "created_at.desc",
       limit: "50"
     });
     try {
-      return await request(`/rest/v1/delivery_requests?${query}`, { token: session.access_token });
+      try {
+        return await request(`/rest/v1/delivery_requests?${query}`, { token: session.access_token });
+      } catch (inner) {
+        // Fee columns exist only after the promo draft; fall back to the base columns.
+        if (!/customer_fee_egp|promo_applied|courier_pay_egp|order_id|area|zone/.test(String(inner?.message))) throw inner;
+        query.set("select", "id,ref,pickup_address,dropoff_address,what_to_deliver,status,courier_id,created_at");
+        return await request(`/rest/v1/delivery_requests?${query}`, { token: session.access_token });
+      }
     } catch (error) {
       if (/delivery_requests/.test(String(error?.message))) return null;
       throw error;
@@ -1765,6 +2025,52 @@ export const dataApi = {
       token: session.access_token,
       body: { p_request: requestId, p_courier: courierId }
     });
+  },
+
+  async getCashSummary() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    const rows = await request("/rest/v1/rpc/courier_cash_summary", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) && rows[0] ? { pending: rows[0].out_pending, holding: rows[0].out_holding_egp, remitted: rows[0].out_remitted_egp, notCollected: rows[0].out_not_collected } : null;
+  },
+
+  async getCourierCollections() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/courier_my_collections", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows.map((r) => ({ delivery: r.out_delivery, ref: r.out_ref, due: r.out_due, status: r.out_status, collected: r.out_collected, remitted: r.out_remitted })) : [];
+  },
+
+  async courierRecordCollection(deliveryId, collected, amount, note) {
+    assertLiveWritesAllowed("تسجيل التحصيل");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const body = { p_delivery: deliveryId, p_collected: Boolean(collected) };
+    if (collected && Number.isFinite(Number(amount)) && String(amount).trim() !== "") body.p_amount = Math.round(Number(amount));
+    if (String(note || "").trim()) body.p_note = String(note).trim();
+    return request("/rest/v1/rpc/courier_record_collection", { method: "POST", token: session.access_token, body });
+  },
+
+  async getStaffBurn() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    const rows = await request("/rest/v1/rpc/staff_delivery_burn", { method: "POST", token: session.access_token, body: {} });
+    const r = Array.isArray(rows) ? rows[0] : null;
+    return r ? { freeCount: r.out_free_count, freeCost: r.out_free_cost_egp, subsidyCount: r.out_subsidy_count, subsidy: r.out_subsidy_egp, total: r.out_total_burn_egp, cap: r.out_cap_egp, remaining: r.out_remaining_egp } : null;
+  },
+
+  async getStaffCashLedger() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/staff_cash_ledger", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows.map((r) => ({ courier: r.out_courier, name: r.out_name, pending: r.out_pending, holding: r.out_holding_egp, remitted: r.out_remitted_egp, notCollected: r.out_not_collected, waived: r.out_waived, courierPay: r.out_courier_pay_egp, share: r.out_platform_share_egp, subsidy: r.out_subsidy_egp })) : [];
+  },
+
+  async staffRecordRemittance(courierId, amount) {
+    assertLiveWritesAllowed("تسجيل التوريد");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/staff_record_remittance", { method: "POST", token: session.access_token, body: { p_courier: courierId, p_amount: Math.round(Number(amount)) } });
   },
 
   async courierSetDeliveryStatus(requestId, status) {

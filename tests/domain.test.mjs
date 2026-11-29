@@ -40,9 +40,9 @@ test("public order catalogue requires an explicit provider-backed orderability f
   assert.deepEqual(filterOrderableServices(null), []);
 });
 
-test("the eight intended WASLA sectors are present", () => {
+test("the nine intended WASLA sectors are present", () => {
   assert.deepEqual(SECTORS.map((sector) => sector.code), [
-    "clinic", "nursing", "food", "market",
+    "clinic", "nursing", "food", "market", "shop",
     "maintenance", "education", "car", "delivery"
   ]);
 });
@@ -77,7 +77,7 @@ test("sector and status labels have safe fallbacks", () => {
 });
 
 test("EGP formatter handles absent and numeric values", () => {
-  assert.equal(formatEGP(null), "يتحدد بعد المعاينة");
+  assert.equal(formatEGP(null), "السعر يتحدد بالاتفاق");
   assert.match(formatEGP(150), /١٥٠|150/);
 });
 

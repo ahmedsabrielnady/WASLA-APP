@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
 
 test("customer order navigation is role-gated while guests retain the sign-in entry point", () => {
-  assert.ok(main.includes('authenticated && state.profile?.role === "customer"'));
+  assert.ok(main.includes('authenticated && role === "customer"'));
   assert.ok(main.includes('(!state.user || state.profile?.role === "customer") ?'));
 });
 
