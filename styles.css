@@ -1563,3 +1563,16 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .sector-hero { padding: 18px 20px; }
 .sector-hero h2 { margin: 6px 0; font-size: var(--t-xl); }
 .hdr { z-index: 1200; }
+.intake-box { border: 1px solid #d8e3dd; border-radius: 14px; padding: 12px; display: grid; gap: 10px; margin: 6px 0; }
+.intake-box legend { padding: 0 6px; font-weight: 700; color: #1d6b4a; }
+.intake-box textarea { width: 100%; font: inherit; padding: 10px; border: 1px solid #cfd9d3; border-radius: 10px; resize: vertical; }
+.intake-card { border-top: 1px solid #e3ebe6; padding: 10px 0; display: grid; gap: 6px; }
+.intake-imgs { display: flex; gap: 8px; flex-wrap: wrap; }
+.intake-imgs img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid #d8e3dd; }
+/* Animated ad strip: calm, pauses on touch or hover, still when reduced motion is requested. */
+.ad-ticker { display: block; overflow: hidden; margin: 0 0 14px; }
+.ad-track { display: flex; gap: 10px; width: max-content; animation: ad-slide var(--ticker-dur, 24s) linear infinite; }
+.ad-ticker .ad-card { flex: 0 0 auto; white-space: nowrap; }
+.ad-ticker:hover .ad-track, .ad-ticker:focus-within .ad-track, .ad-ticker:active .ad-track { animation-play-state: paused; }
+@keyframes ad-slide { from { transform: translateX(0); } to { transform: translateX(50%); } }
+@media (prefers-reduced-motion: reduce) { .ad-track { animation: none; width: auto; overflow-x: auto; } .ad-ticker { overflow-x: auto; } .ad-ticker .ad-card[aria-hidden="true"] { display: none; } }
