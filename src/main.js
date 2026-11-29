@@ -4087,6 +4087,18 @@ root.addEventListener("submit", async (event) => {
   }
 });
 
+// The floating cart bar hides while the cart itself is on screen, so it never covers the order button.
+let cartBarTick = 0;
+const syncCartBar = () => {
+  cartBarTick = 0;
+  const bar = document.querySelector(".cart-bar"); if (!bar) return;
+  const panel = document.querySelector(".cart-panel"); if (!panel) return;
+  const r = panel.getBoundingClientRect();
+  bar.classList.toggle("is-hidden", r.top < window.innerHeight - 120 && r.bottom > 80);
+};
+window.addEventListener("scroll", () => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }, { passive: true });
+window.addEventListener("hashchange", () => setTimeout(syncCartBar, 400));
+new MutationObserver(() => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }).observe(root, { childList: true, subtree: true });
 root.addEventListener("change", async (event) => {
   if (event.target?.name === "soldBy") { const lab = event.target.closest("form")?.querySelector(".step-field"); if (lab) lab.hidden = event.target.value !== "weight"; }
   if (event.target.matches?.("[data-edu-subject]")) { state.edu = { ...state.edu, subject: event.target.value }; render(); return; }
