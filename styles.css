@@ -1601,7 +1601,7 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .secb-txt strong { font-size: 18px; font-weight: 800; line-height: 1.25; color: #fff; }
 .secb-txt small { font-size: 12.5px; color: rgba(255,255,255,.9); font-weight: 400; }
 .secb.is-soon { opacity: .82; }
-.secb .sec-soon { top: 10px; inset-inline-start: 10px; inset-inline-end: auto; background: rgba(255,255,255,.25); color: #fff; }
+.secb .sec-soon, .sec .sec-soon { top: auto; bottom: 12px; inset-inline-start: auto; inset-inline-end: 12px; background: #e7efe9; color: #3f5247; font-weight: 700; }
 .secb[data-theme="clinic"] { --th: #1d6fe0; --th-d: #0f4aa6; } .secb[data-theme="nursing"] { --th: #d6336c; --th-d: #9c1f4c; }
 .secb[data-theme="food"] { --th: #f2690d; --th-d: #b84a00; } .secb[data-theme="market"] { --th: #17a05d; --th-d: #0d703f; }
 .secb[data-theme="maintenance"] { --th: #c98a0b; --th-d: #8c5d00; } .secb[data-theme="education"] { --th: #6741d9; --th-d: #4429a6; }
@@ -2323,3 +2323,5 @@ html[data-theme=dark] .hero .btn-primary, html[data-theme=dark] .hero.hero-v2 .b
 html[data-theme=dark] .brand-svg text { fill: #e8f0eb; }
 .hdr-badge.is-bell { top: -5px; inset-inline-start: -5px; min-width: 18px; height: 18px; font-size: 11px; direction: ltr; }
 html[data-theme=dark] .support-call-btns .btn-primary { background: #fff; color: #0f766e; }
+
+html[data-theme=dark] .secb .sec-soon, html[data-theme=dark] .sec .sec-soon { background: #2a3a30; color: #cfe3d6; }
