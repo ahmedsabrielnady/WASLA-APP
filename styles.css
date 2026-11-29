@@ -1614,3 +1614,31 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .intake-box .check-row span { font-size: 12.5px; line-height: 1.6; }
 .intake-box input[type="file"] { font-size: 13px; }
 .intake-card { padding: 8px 0; gap: 4px; }
+.intake-jump { display: grid; gap: 2px; width: 100%; text-align: start; margin: 12px 0; padding: 14px 16px; border: 0; border-radius: 18px; color: #fff; background: linear-gradient(150deg, #1d6fe0, #0f4aa6); box-shadow: 0 6px 16px rgba(29,111,224,.28); }
+.intake-jump strong { font-size: 16px; font-weight: 800; } .intake-jump span { font-size: 12.5px; opacity: .92; }
+
+/* Inner pages, variant B: coloured section header, richer service cards. */
+.sh { position: relative; overflow: hidden; margin: 12px 0 14px; padding: 16px 18px 18px; border-radius: 24px; color: #fff; background: linear-gradient(150deg, var(--th), var(--th-d)); box-shadow: 0 6px 16px color-mix(in srgb, var(--th) 26%, transparent); }
+.sh .secb-art { position: absolute; top: 12px; inset-inline-end: 12px; width: 84px; height: 84px; color: var(--th-d); }
+.sh .sh-back { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 0; border-radius: 99px; background: rgba(255,255,255,.2); color: #fff; font-weight: 700; font-size: 13px; }
+.sh h1 { margin: 12px 0 4px; font-size: 26px; font-weight: 900; line-height: 1.25; color: #fff; }
+.sh p { margin: 0 0 12px; font-size: 14px; color: rgba(255,255,255,.92); max-width: 70%; }
+.sh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-chips span { padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.2); font-size: 12px; font-weight: 700; }
+.sh[data-theme="clinic"], .sh[data-theme="nursing"], .sh[data-theme="food"], .sh[data-theme="market"], .sh[data-theme="maintenance"], .sh[data-theme="education"], .sh[data-theme="car"], .sh[data-theme="delivery"] { --th: var(--bth); --th-d: var(--bthd); }
+[data-theme="clinic"] { --bth: #1d6fe0; --bthd: #0f4aa6; } [data-theme="nursing"] { --bth: #d6336c; --bthd: #9c1f4c; }
+[data-theme="food"] { --bth: #f2690d; --bthd: #b84a00; } [data-theme="market"] { --bth: #17a05d; --bthd: #0d703f; }
+[data-theme="maintenance"] { --bth: #c98a0b; --bthd: #8c5d00; } [data-theme="education"] { --bth: #6741d9; --bthd: #4429a6; }
+[data-theme="car"] { --bth: #0c8599; --bthd: #075a69; } [data-theme="delivery"] { --bth: #2f3e9e; --bthd: #1f2a73; }
+.sector-page.has-sh .sector-back { display: none; }
+.service-card[data-theme] { --th: var(--bth, var(--ds-brand)); --th-d: var(--bthd, var(--ds-brand-d)); border-radius: 20px; border: 1px solid var(--ds-line); border-inline-start: 6px solid var(--th); background: #fff; box-shadow: 0 3px 12px rgba(16,28,21,.06); }
+.service-card[data-theme] .service-icon { background: linear-gradient(150deg, var(--th), var(--th-d)); color: #fff; border-radius: 16px; }
+.service-card[data-theme] .service-icon svg { stroke: #fff; }
+.service-card[data-theme] h3 { font-size: 17px; font-weight: 800; }
+.service-card[data-theme] .price { display: inline-block; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--th) 12%, #fff); color: var(--th-d); font-weight: 800; }
+.service-card[data-theme] .btn-primary { background: var(--th); border-color: var(--th); }
+/* One palette everywhere (B). */
+[data-theme="clinic"] { --th: #1d6fe0; --th-d: #0f4aa6; } [data-theme="nursing"] { --th: #d6336c; --th-d: #9c1f4c; }
+[data-theme="food"] { --th: #f2690d; --th-d: #b84a00; } [data-theme="market"] { --th: #17a05d; --th-d: #0d703f; }
+[data-theme="maintenance"] { --th: #c98a0b; --th-d: #8c5d00; } [data-theme="education"] { --th: #6741d9; --th-d: #4429a6; }
+[data-theme="car"] { --th: #0c8599; --th-d: #075a69; } [data-theme="delivery"] { --th: #2f3e9e; --th-d: #1f2a73; }
