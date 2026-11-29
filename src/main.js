@@ -245,7 +245,7 @@ function serviceCards(onlySector = null) {
     const price = formatEGP(item.price_egp);
 
     return `
-      <article class="service-card" data-sector-card="${escapeHTML(item.sector)}">
+      <article class="service-card" data-theme="${escapeHTML(item.sector)}" data-sector-card="${escapeHTML(item.sector)}">
         <div class="service-icon">${iconBySector}</div>
         <div class="service-content">
           <span class="eyebrow">${escapeHTML(sectorLabel(item.sector))}</span>
@@ -264,7 +264,7 @@ function serviceCards(onlySector = null) {
 }
 
 // Variant B of the home screen (for the owner to compare). Original drawings, no outside images.
-const HOME_B = (() => { try { const q = new URLSearchParams(location.search).get("home"); if (q) sessionStorage.setItem("wasla.home", q); return sessionStorage.getItem("wasla.home") === "b"; } catch { return false; } })();
+const HOME_B = (() => { try { const q = new URLSearchParams(location.search).get("home"); if (q) sessionStorage.setItem("wasla.home", q); return sessionStorage.getItem("wasla.home") !== "a"; } catch { return true; } })();
 const SEC_ART = Object.freeze({
   clinic: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><rect x="38" y="20" width="20" height="56" rx="6" fill="#fff"/><rect x="20" y="38" width="56" height="20" rx="6" fill="#fff"/><circle cx="48" cy="48" r="7" fill="currentColor"/></svg>',
   nursing: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><path d="M18 50 48 24l30 26v26H18z" fill="#fff"/><path d="M48 70c-9-6-14-10-14-16a8 8 0 0 1 14-5 8 8 0 0 1 14 5c0 6-5 10-14 16z" fill="currentColor"/></svg>',
@@ -371,8 +371,11 @@ function sectorView() {
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
+  const trust = { maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"], car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"], nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"], education: ["مدرسون ودورات", "حصص أونلاين أو حضوري", "المدرس بيحدد سعره"], delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"] }[sector.code];
+  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${SEC_ART[sector.code] || ""}</span><button class="sh-back" data-action="home">‹ كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
   return `
-    <section class="sector-page" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
+    <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
+      ${hero}
       <div class="sector-back">
         <button class="back-link" data-action="home">‹ كل الأقسام</button>
         <h1 class="sr-only">${escapeHTML(sector.title)}</h1>
@@ -1620,8 +1623,15 @@ function crmView() {
 }
 
 
+function intakeJumpCard() {
+  if (state.profile?.role !== "doctor") return "";
+  const n = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status)).length;
+  if (!n) return "";
+  return `<button type="button" class="intake-jump" data-action="goto-intake"><strong>شكاوى المرضى وصورهم</strong><span>${n} حجز جاي. اضغط تشوف الشكوى والصور قبل الكشف.</span></button>`;
+}
+
 function providerView() {
-  return renderProviderView({
+  return intakeJumpCard() + renderProviderView({
     profile: state.profile,
     provider: state.providerRecord,
     orders: state.providerOrders,
@@ -2539,6 +2549,11 @@ root.addEventListener("click", async (event) => {
     if (action === "menu") { state.menuOpen = !state.menuOpen; render(); return; }
     if (state.menuOpen) state.menuOpen = false;
     if (action === "auth") openAuth("login");
+    else if (action === "goto-intake") {
+      const tab = Array.from(root.querySelectorAll(".page-tab")).find((b) => b.textContent.includes("شكاوى"));
+      tab?.click();
+      setTimeout(() => root.querySelector(".intake-panel")?.scrollIntoView({ block: "start" }), 150);
+    }
     else if (action === "open-intake") {
       const id = button.dataset.orderId;
       try {
@@ -4020,36 +4035,4 @@ async function init() {
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
-    } catch (error) {
-      showToast(error.message, "error");
-    }
-  } else if (state.view === "operations") {
-    state.view = "home";
-  } else if (state.view === "crm" && ["staff", "admin"].includes(state.profile?.role)) {
-    await refreshCrm();
-  } else if (state.view === "crm") {
-    state.view = "home";
-  } else if (state.view === "provider" && ["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) {
-    const result = await dataApi.getProviderWorkspace().catch((error) => {
-      state.providerError = error.message || "تعذر تحميل مساحة مقدم الخدمة.";
-      return { provider: null, orders: [] };
-    });
-    state.providerRecord = result.provider || null;
-    state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
-    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
-    await loadClinicDraft();
-  } else if (state.view === "provider") {
-    state.view = "home";
-  }
-
-  render();
-  prefetchCustomerData();
-
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
-      // Offline install is optional; the online app remains usable.
-    });
-  }
-}
-
-init();
+    } catch (erro
