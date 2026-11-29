@@ -1610,3 +1610,7 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .hb-promises > div { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: center; padding: 12px 14px; background: #fff; border: 1px solid var(--ds-line); border-radius: 16px; }
 .hb-promises b { grid-row: 1 / 3; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ds-brand); color: #fff; font-weight: 800; }
 .hb-promises strong { font-size: 15px; font-weight: 800; } .hb-promises span { font-size: 12.5px; color: var(--ds-muted); }
+.intake-box label:not(.check-row) { font-size: 13px; font-weight: 700; }
+.intake-box .check-row span { font-size: 12.5px; line-height: 1.6; }
+.intake-box input[type="file"] { font-size: 13px; }
+.intake-card { padding: 8px 0; gap: 4px; }
