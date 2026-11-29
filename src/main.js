@@ -145,6 +145,21 @@ function offerTicker() {
   return `<div class="ad-row ad-ticker" aria-label="إعلانات" style="--ticker-dur:${Math.max(18, offers.length * 9)}s"><div class="ad-track">${once}${twice}</div></div>`;
 }
 
+const SVGH = (b) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
+const BELL_SVG = SVGH('<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
+const MOON_SVG = SVGH('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>');
+const SUN_SVG = SVGH('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>');
+function isDarkTheme() { return document.documentElement.getAttribute("data-theme") === "dark"; }
+function setTheme(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+  try { localStorage.setItem("wasla-theme", mode); } catch {}
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0b1117" : "#087b61");
+}
+function unreadNotifCount() {
+  const seen = new Set();
+  return (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind] && !n.read_at).filter((n) => { const k = `${n.kind}:${n.ref_id || ""}`; if (seen.has(k)) return false; seen.add(k); return true; }).length;
+}
+
 function header() {
   const displayName = state.profile?.full_name || state.user?.email || "حسابي";
   const authenticated = Boolean(state.user);
@@ -166,7 +181,8 @@ function header() {
     <header class="hdr">
       <a class="hdr-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">${BRAND_SVG}</a>
       <div class="hdr-end">
-        ${authenticated && role === "customer" ? `<button class="hdr-icon hdr-cart" data-action="open-cart" aria-label="سلتي${cartCountAll() ? ` (${cartCountAll()} قطعة)` : ""}">${icon(ICON_SVG.market)}${cartCountAll() ? `<b class="hdr-badge">${cartCountAll()}</b>` : ""}</button>` : ""}
+        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unreadNotifCount() ? ` (${unreadNotifCount()} جديد)` : ""}">${BELL_SVG}${unreadNotifCount() ? `<b class="hdr-badge is-bell">${unreadNotifCount() > 9 ? "9+" : unreadNotifCount()}</b>` : ""}</button>` : ""}
+        <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
           : `<button class="btn btn-primary btn-small" data-action="auth">${CONFIG.isPublicPreview || CONFIG.isTestBackend ? "تسجيل الدخول" : "دخول / حساب جديد"}</button>`}
@@ -1336,7 +1352,7 @@ function cartBar(category) {
   if (!lines.length) return "";
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + l.total, 0);
-  return `<a class="cart-bar" href="#cart-${category}"><span><b>عرض السلة · ${count}</b><small>التوصيل مجاني</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
+  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>التوصيل مجاني</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
 }
 
 function storePanel(category, eyebrow, title, intro, showCart = true) {
@@ -1366,7 +1382,6 @@ function storePanel(category, eyebrow, title, intro, showCart = true) {
       <div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${aisleNow ? `<button type="button" class="link-btn" data-action="store-aisle" data-category="${category}" data-aisle="">كل الأقسام</button>` : ""}</div>
       <div class="product-grid">${items.map((p) => productCard(p, category)).join("")}</div>
       ${moreBtn}
-      ${cartPanel(category)}
       ${cartBar(category)}
     </section>`;
   }
@@ -1486,7 +1501,7 @@ function pendingCartsOverview() {
 
 function ordersView() {
   if (!state.user) {
-    return '<section class="page-panel"><h1>طلباتي</h1><p>سجل الدخول لمشاهدة طلباتك.</p><button class="btn btn-primary" data-action="auth">تسجيل الدخول</button></section>';
+    return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">سلتي</span><h1>سلتي وطلباتي</h1></div></div>${pendingCartsOverview()}<div class="guest-orders-note"><p>سجل الدخول لتأكيد الطلب ومتابعة طلباتك.</p><button class="btn btn-primary" data-action="auth">تسجيل الدخول</button></div></section>`;
   }
 
   return `
@@ -2913,6 +2928,21 @@ root.addEventListener("click", async (event) => {
     } else if (action === "roadmap" || action === "reload-roadmap") {
       if (!canSeeRoadmap()) return;
       await refreshRoadmap();
+    } else if (action === "toggle-theme") {
+      setTheme(isDarkTheme() ? "light" : "dark");
+      render();
+    } else if (action === "open-notifs") {
+      const role = state.profile?.role;
+      if (role === "customer") state.view = "orders";
+      else if (["doctor", "technician", "teacher", "courier", "merchant"].includes(role)) state.view = "provider";
+      else if (["staff", "admin"].includes(role)) state.view = "operations";
+      state.menuOpen = false;
+      if (role === "customer") await refreshMyOrders(); else render();
+      const box = document.getElementById("my-notifications");
+      if (box) { box.style.scrollMarginTop = "84px"; box.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      else showToast("مفيش تنبيهات جديدة دلوقتي.", "info");
+    } else if (action === "open-cart" && !state.user?.id) {
+      state.view = "orders"; state.menuOpen = false; render(); window.scrollTo({ top: 0 });
     } else if (action === "orders" || action === "open-cart" || action === "reload-orders") {
       // From a section page the nav entry must leave the section and open the cart and orders overview.
       if ((action === "orders" || action === "open-cart") && state.user?.id && state.profile?.role === "customer") state.view = "orders";
