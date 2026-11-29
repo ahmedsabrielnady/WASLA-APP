@@ -1675,3 +1675,5 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .pending-carts .cart-empty { margin: 4px 0 12px; color: var(--ds-muted); font-size: 14px; }
 .cart-empty-actions { display: flex; gap: 8px; justify-content: center; }
 .cart-panel form input:not([type="checkbox"]):not([type="radio"]) { width: 100%; box-sizing: border-box; }
+.prov-wrap .sh .secb-art { width: 64px; height: 64px; opacity: .55; }
+.prov-wrap .sh h1 { margin-inline-end: 72px; }
