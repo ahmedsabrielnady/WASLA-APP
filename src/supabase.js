@@ -1804,7 +1804,13 @@ export const dataApi = {
     const p = new URLSearchParams({ select: PRODUCT_SELECT, active: "eq.true", stock: "gt.0", category: `eq.${category}`, order: "id.asc", limit: String(limit + 1), offset: String(Math.max(0, Number(offset) || 0)) });
     const term = String(q || "").replace(/[%*,()\\]/g, " ").trim().slice(0, 60);
     if (term) p.set("name", `ilike.*${term}*`);
-    if (aisle && /^[a-z]{3,12}$/.test(aisle)) p.set("aisle", `eq.${aisle}`);
+    const tokens = String(aisle || "").split(",").map((t) => t.trim()).filter((t) => /^[a-z]{3,12}$/.test(t));
+    const named = [...new Set(tokens.filter((t) => t !== "none"))];
+    const wantNone = tokens.includes("none");
+    if (named.length && wantNone) p.set("or", `(aisle.in.(${named.join(",")}),aisle.is.null)`);
+    else if (named.length === 1) p.set("aisle", `eq.${named[0]}`);
+    else if (named.length > 1) p.set("aisle", `in.(${named.join(",")})`);
+    else if (wantNone) p.set("aisle", "is.null");
     const rows = await request(`/rest/v1/products?${p}`, { token: session.access_token });
     const list = Array.isArray(rows) ? rows : [];
     return { rows: list.slice(0, limit), more: list.length > limit };
