@@ -1900,3 +1900,5 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 #order-change-requests .order-card-actions { width: 100%; }
 .cash-ledger { display: grid; gap: 10px; }
 .cash-ledger .btn { width: 100%; }
+.cash-ledger .order-meta { display: grid !important; gap: 10px; justify-items: stretch; }
+.cash-ledger .order-meta span { text-align: start; line-height: 1.7; }
