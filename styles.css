@@ -1894,3 +1894,9 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 #staff-products > :not(.section-heading) .section-heading { display: none; }
 #order-change-requests button { width: 100%; justify-self: stretch; }
 #order-change-requests .order-card-actions { display: grid; grid-template-columns: 1fr; } #order-change-requests .order-card-actions .btn { width: 100% !important; max-width: none !important; }
+.search-box input, .operations-page .search-box input { border: 0 !important; box-shadow: none !important; background: transparent !important; padding: 0 8px !important; border-radius: 0 !important; }
+.ops-provider-card { flex-wrap: wrap; }
+#order-change-requests .ops-provider-card { flex-direction: column; align-items: stretch; }
+#order-change-requests .order-card-actions { width: 100%; }
+.cash-ledger { display: grid; gap: 10px; }
+.cash-ledger .btn { width: 100%; }
