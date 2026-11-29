@@ -1434,7 +1434,7 @@ export const dataApi = {
   async getMyProducts(providerId) {
     const session = await getValidSession();
     if (!session?.access_token || !providerId) return null;
-    const query = new URLSearchParams({ select: "id,name,price_egp,stock,active,category,sold_by,weight_step_g,options", merchant_id: `eq.${providerId}`, order: "id.desc", limit: "100" });
+    const query = new URLSearchParams({ select: "id,name,price_egp,stock,active,category,aisle,sold_by,weight_step_g,options", merchant_id: `eq.${providerId}`, order: "id.desc", limit: "100" });
     return request(`/rest/v1/products?${query}`, { token: session.access_token });
   },
 
@@ -1849,6 +1849,14 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
     return request("/rest/v1/rpc/set_product_sale_options", { method: "POST", token: session.access_token, body: { p_product: Number(productId), p_sold_by: soldBy === "weight" ? "weight" : "unit", p_step_g: Number(stepG) || 250, p_options: Array.isArray(options) ? options : [] } });
+  },
+
+  async setProductAisle(productId, aisle) {
+    assertLiveWritesAllowed("تعديل قسم منتج");
+    if (!Number.isInteger(Number(productId))) throw new Error("اختر المنتج.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/set_product_aisle", { method: "POST", token: session.access_token, body: { p_product: Number(productId), p_aisle: String(aisle || "") } });
   },
 
   async merchantRespondStoreOrder(orderId, accept, note = null) {
