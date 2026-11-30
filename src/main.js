@@ -1767,7 +1767,7 @@ function operationsView() {
     offers: state.operationsOffers,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
-  }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
+  }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview, (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test)) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
 }
 
 function crmView() {
@@ -4249,6 +4249,8 @@ root.addEventListener("submit", async (event) => {
       else if (kind === "return-refund") await runReturnAction(() => dataApi.recordReturnRefund(id, values.amount), "اتسجل رد المبلغ، والمرتجع مستني تأكيد العميل.", `return-refund:${id}`);
       else if (kind === "return-fee") await runReturnAction(() => dataApi.staffRecordFeeRefund(id, values.amount, values.note), "اتسجل رد رسوم التوصيل من وصلة.", `return-fee:${id}`);
       else if (kind === "return-staff") await runReturnAction(() => dataApi.staffResolveReturn(id, values.action, values.note), "اتسجل قرار الدعم.", `return-staff:${id}`);
+      else if (kind === "return-fee-custody-issue") await runReturnAction(() => dataApi.staffIssueFeeCustody(id, values.courier_id, values.amount, values.note), "اتسجلت عهدة رد الرسوم مع المندوب.", `return-fee-custody-issue:${id}`);
+      else if (kind === "return-fee-custody-return") await runReturnAction(() => dataApi.staffReturnFeeCustody(form.dataset.custodyId, state.user?.id, values.note), "اتسجل رجوع العهدة للإدارة.", `return-fee-custody-return:${form.dataset.custodyId}`);
       return;
     }
     if (form.dataset.form === "dispatch-order") {
