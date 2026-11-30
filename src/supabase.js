@@ -2172,6 +2172,7 @@ export const dataApi = {
     return returnRpc("merchant_record_return_refund", { p_return: returnId, p_amount: n });
   },
   async confirmReturnRefund(returnId, received, note = "") { return returnRpc("customer_confirm_return_refund", { p_return: returnId, p_received: !!received, p_note: String(note || "").trim() || null }); },
+  async confirmFeeRefund(returnId, received, note = "") { return returnRpc("customer_confirm_fee_refund", { p_return: returnId, p_received: !!received, p_note: String(note || "").trim() || null }); },
   async staffRecordFeeRefund(returnId, amount, note = "") {
     const n = Number(amount);
     if (!Number.isInteger(n) || n < 1) throw new Error("اكتب مبلغ صحيح بالجنيه.");
