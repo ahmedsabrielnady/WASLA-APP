@@ -2385,3 +2385,6 @@ html[data-theme=dark] .status-pill.ret-st-requested, html[data-theme=dark] .stat
 html[data-theme=dark] .status-pill.ret-st-approved, html[data-theme=dark] .status-pill.ret-st-handed_over, html[data-theme=dark] .status-pill.ret-st-inspected, html[data-theme=dark] .status-pill.ret-st-refund_recorded { background: #1d3550; color: #9cc8ff; }
 html[data-theme=dark] .status-pill.ret-st-rejected, html[data-theme=dark] .status-pill.ret-st-escalated { background: #3f1a17; color: #de6f65; }
 html[data-theme=dark] .status-pill.ret-st-refund_confirmed, html[data-theme=dark] .status-pill.ret-st-closed { background: #233f2e; color: #93efc2; }
+.ret-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ret-photos img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.ret-form input[type=file] { font-size: 13px; }
