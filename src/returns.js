@@ -107,10 +107,11 @@ function facts(r, role) {
     const partial = Number(r.order_qty) > 0 && Number(r.qty) < Number(r.order_qty);
     const feeLabel = partial ? `رسوم التوصيل بنسبة الكمية المرتجعة (${escapeHTML(String(r.qty))} من ${escapeHTML(String(r.order_qty))})` : "رسوم التوصيل الأصلية";
     let t;
-    if (r.wasla_fee_refund_recorded_egp == null) t = `لأن ده عيب أو عدم مطابقة، وصلة هترد ${feeLabel} ${fee} من حسابها، مش من التاجر. لسه ما اتسجلش.`;
-    else if (r.wasla_fee_refund_confirmed_at) t = `وصلة رددت ${feeLabel} ${fee} من حسابها، وانت أكدت استلامها.`;
-    else if (r.wasla_fee_refund_disputed_at) t = `وصلة سجلت رد ${fee}، وانت بلّغت إنك ما استلمتهوش. دعم وصلة بيراجع ومحتاج يسجل تفاصيل الرد.`;
-    else t = `وصلة سجلت رد ${fee} (${feeLabel}) من حسابها، مش من التاجر. تسجيلها مش إثبات إنك استلمته: أكد الاستلام أو بلّغ إنه ما وصلش.`;
+    // The owner chose cash with the courier as the way Wasla hands this refund over; the customer confirms receipt in the app.
+    if (r.wasla_fee_refund_recorded_egp == null) t = `لأن ده عيب أو عدم مطابقة، وصلة هترد ${feeLabel} ${fee} كاش مع المندوب من حسابها، مش من التاجر. لسه ما اتسجلش.`;
+    else if (r.wasla_fee_refund_confirmed_at) t = `وصلة رددت ${feeLabel} ${fee} كاش مع المندوب، وانت أكدت استلامها.`;
+    else if (r.wasla_fee_refund_disputed_at) t = `وصلة سجلت رد ${fee} كاش مع المندوب، وانت بلّغت إنك ما استلمتهوش. دعم وصلة بيراجع ومحتاج يسجل تفاصيل الرد.`;
+    else t = `وصلة سجلت رد ${fee} كاش مع المندوب (${feeLabel}) من حسابها، مش من التاجر. تسجيلها مش إثبات إنك استلمته: أكد الاستلام أو بلّغ إنه ما وصلش.`;
     out.push(`<p class="order-detail"><b>رد رسوم التوصيل:</b> ${t}</p>`);
     if (r.status === "refund_confirmed") out.push(`<p class="order-detail">قيمة السلع اتأكدت، والمرتجع مفتوح لحد ما يتأكد رد رسوم التوصيل.</p>`);
   }
