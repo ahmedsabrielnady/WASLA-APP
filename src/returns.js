@@ -96,6 +96,8 @@ function facts(r, role) {
   if (r.refund_due_egp != null) out.push(`<p class="order-detail"><b>قيمة المرتجع المستحقة:</b> ${escapeHTML(formatEGP(r.refund_due_egp))} (قيمة الكمية المرجعة بس)</p>`);
   if (r.refund_recorded_egp != null && r.status !== "inspected") out.push(`<p class="order-detail"><b>المبلغ اللي سجله التاجر:</b> ${escapeHTML(formatEGP(r.refund_recorded_egp))}${Number(r.dispute_egp) > 0 ? ` · الفرق المتنازع عليه ${escapeHTML(formatEGP(r.dispute_egp))}` : ""}</p>`);
   if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
+  if (Number(r.delivery_fee_egp) > 0) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))}. مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
+  if (Array.isArray(r.photo_paths) && r.photo_paths.length) out.push(`<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-photos" data-return-id="${escapeHTML(r.id)}" data-paths="${escapeHTML(r.photo_paths.join("|"))}">عرض الصور (${r.photo_paths.length})</button></div><div class="ret-photos" aria-live="polite"></div>`);
   if (r.status === "closed") out.push(`<p class="order-detail">${r.outcome === "refunded" ? "اتقفل بتأكيد العميل استلام المبلغ." : r.outcome === "cancelled_by_customer" ? "العميل ألغى الطلب." : "اتقفل بقرار دعم وصلة."}</p>`);
   return out.join("");
 }
@@ -106,7 +108,7 @@ function customerActions(r, busy) {
   const d = disabledAttr(busy);
   const id = escapeHTML(r.id);
   if (r.status === "rejected") return `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-dispute" data-return-id="${id}" ${d}>اعتراض على الرفض</button></div>`;
-  if (r.status === "refund_recorded") return `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="return-confirm" data-received="yes" data-return-id="${id}" ${d}>استلمت المبلغ</button><button class="btn btn-outline btn-small" data-action="return-confirm" data-received="no" data-return-id="${id}" ${d}>ما استلمتش</button></div>`;
+  if (r.status === "refund_recorded") return `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="return-confirm" data-received="yes" data-return-id="${id}" ${d}>استلمت المبلغ</button><button class="btn btn-outline btn-small" data-action="return-confirm" data-received="no" data-return-id="${id}" ${d}>ما استلمتش</button><button class="btn btn-outline btn-small" data-action="return-other-amount" data-return-id="${id}" ${d}>استلمت قيمة الأصناف وفيه مبلغ تاني</button></div>`;
   if (["requested", "under_review", "approved"].includes(r.status)) return `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-cancel" data-return-id="${id}" ${d}>إلغاء طلب المرتجع</button></div>`;
   return "";
 }
@@ -161,13 +163,14 @@ export function customerReturnPanel(order, returns, busy = false) {
     html += `<details class="ret-request"><summary>طلب مرتجع</summary>
       <form class="ret-form" data-form="return-request" data-order-id="${escapeHTML(order.id)}">
         <p class="muted">مسودة سياسة تحت المراجعة القانونية. المرتجع للسلع بس. الفلوس بترجع كاش من التاجر وانت بتأكد استلامها.</p>
-        <p class="muted ret-note">في النسخة التجريبية: رفع الصور مش متاح لسه، ورسوم التوصيل مش داخلة في حساب الرد التجريبي. ده مش بيلغي أي حق ليك قانونًا.</p>
+        <p class="muted ret-note">في النسخة التجريبية: رسوم التوصيل مش داخلة في حساب الرد التجريبي وبتتراجع مع دعم وصلة. ده مش بيلغي أي حق ليك قانونًا.</p>
         ${qtyField}
         <fieldset><legend>السبب</legend>
           <label class="check-row"><input type="radio" name="kind" value="defect" required><span>${escapeHTML(RETURN_KIND_LABEL.defect)} (المدة أطول، من غير تكلفة عليك)</span></label>
           <label class="check-row"><input type="radio" name="kind" value="change_of_mind"><span>${escapeHTML(RETURN_KIND_LABEL.change_of_mind)} (في استثناءات منصوص عليها)</span></label>
         </fieldset>
         <label>تفاصيل (اختياري)<textarea name="note" rows="2" maxlength="500"></textarea></label>
+        <label>صور (اختياري، لحد 3)<input type="file" name="photos" accept="image/*" multiple></label>
         <button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>ابعت طلب المرتجع</button>
       </form></details>`;
   }
