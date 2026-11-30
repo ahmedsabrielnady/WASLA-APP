@@ -104,15 +104,17 @@ function facts(r, role) {
   if (Number(r.delivery_fee_egp) > 0 && !(Number(r.wasla_fee_refund_due_egp) > 0)) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))} مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
   if (Number(r.wasla_fee_refund_due_egp) > 0) {
     const fee = escapeHTML(formatEGP(r.wasla_fee_refund_due_egp));
+    const partial = Number(r.order_qty) > 0 && Number(r.qty) < Number(r.order_qty);
+    const feeLabel = partial ? `رسوم التوصيل بنسبة الكمية المرتجعة (${escapeHTML(String(r.qty))} من ${escapeHTML(String(r.order_qty))})` : "رسوم التوصيل الأصلية";
     let t;
-    if (r.wasla_fee_refund_recorded_egp == null) t = `لأن ده عيب أو عدم مطابقة، وصلة هترد رسوم التوصيل الأصلية ${fee} من حسابها، مش من التاجر. لسه ما اتسجلش.`;
-    else if (r.wasla_fee_refund_confirmed_at) t = `وصلة رددت رسوم التوصيل الأصلية ${fee} من حسابها، وانت أكدت استلامها.`;
+    if (r.wasla_fee_refund_recorded_egp == null) t = `لأن ده عيب أو عدم مطابقة، وصلة هترد ${feeLabel} ${fee} من حسابها، مش من التاجر. لسه ما اتسجلش.`;
+    else if (r.wasla_fee_refund_confirmed_at) t = `وصلة رددت ${feeLabel} ${fee} من حسابها، وانت أكدت استلامها.`;
     else if (r.wasla_fee_refund_disputed_at) t = `وصلة سجلت رد ${fee}، وانت بلّغت إنك ما استلمتهوش. دعم وصلة بيراجع ومحتاج يسجل تفاصيل الرد.`;
-    else t = `وصلة سجلت رد ${fee} (رسوم التوصيل الأصلية) من حسابها، مش من التاجر. تسجيلها مش إثبات إنك استلمته: أكد الاستلام أو بلّغ إنه ما وصلش.`;
+    else t = `وصلة سجلت رد ${fee} (${feeLabel}) من حسابها، مش من التاجر. تسجيلها مش إثبات إنك استلمته: أكد الاستلام أو بلّغ إنه ما وصلش.`;
     out.push(`<p class="order-detail"><b>رد رسوم التوصيل:</b> ${t}</p>`);
     if (r.status === "refund_confirmed") out.push(`<p class="order-detail">قيمة السلع اتأكدت، والمرتجع مفتوح لحد ما يتأكد رد رسوم التوصيل.</p>`);
   }
-  else if (r.fee_partial_open) out.push(`<p class="order-detail"><b>رسوم التوصيل:</b> رد الرسوم في المرتجع الجزئي لسه مش محسوم، وبيتراجع مع دعم وصلة.</p>`);
+  else if (r.fee_partial_open) out.push(`<p class="order-detail"><b>رسوم التوصيل:</b> نسبة الكمية المرتجعة من الرسوم أقل من جنيه، فمفيش مبلغ مسجل، وبتتراجع مع دعم وصلة.</p>`);
   if (Array.isArray(r.photo_paths) && r.photo_paths.length) out.push(`<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-photos" data-return-id="${escapeHTML(r.id)}" data-paths="${escapeHTML(r.photo_paths.join("|"))}">عرض الصور (${r.photo_paths.length})</button></div><div class="ret-photos" aria-live="polite"></div>`);
   if (r.status === "closed") out.push(`<p class="order-detail">${r.outcome === "refunded" ? "اتقفل بتأكيد العميل استلام المبلغ." : r.outcome === "cancelled_by_customer" ? "العميل ألغى الطلب." : "اتقفل بقرار دعم وصلة."}</p>`);
   return out.join("");
