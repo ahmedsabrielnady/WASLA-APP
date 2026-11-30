@@ -179,3 +179,30 @@ test("amount dispute wording follows the facts, and the day-6 alert is internal 
   assert.match(sql, /returns_alert_defect_days/);
   assert.doesNotMatch(sql, /set status = 'closed'/);
 });
+
+test("Wasla-funded delivery fee refund: scope, display and staff recording", async (t) => {
+  const due = { ...base, reason_kind: "defect", qty: 3, status: "inspected", refund_due_egp: 120, delivery_fee_egp: 20, wasla_fee_refund_due_egp: 20, wasla_fee_refund_recorded_egp: null };
+  const customerView = R.returnCard(due, "customer");
+  assert.match(customerView, /رد رسوم التوصيل/);
+  assert.match(customerView, /من حسابها، مش من التاجر/);
+  assert.match(R.returnCard(due, "staff"), /data-form="return-fee"/);
+  assert.match(R.returnCard(due, "staff"), /name="amount" value="20"/);
+  assert.doesNotMatch(R.returnCard(due, "merchant"), /data-form="return-fee"/, "the merchant never records or bears the Wasla fee refund");
+  const done = { ...due, wasla_fee_refund_recorded_egp: 20 };
+  assert.doesNotMatch(R.returnCard(done, "staff"), /data-form="return-fee"/);
+  assert.match(R.returnCard(done, "customer"), /وصلة سجلت رد/);
+  const mind = { ...due, reason_kind: "change_of_mind", wasla_fee_refund_due_egp: null };
+  assert.doesNotMatch(R.returnCard(mind, "customer") + R.returnCard(mind, "staff"), /data-form="return-fee"|هترد رسوم التوصيل الأصلية/);
+  const partial = { ...due, qty: 1, wasla_fee_refund_due_egp: null, fee_partial_open: true };
+  assert.match(R.returnCard(partial, "customer"), /المرتجع الجزئي لسه مش محسوم/);
+  assert.doesNotMatch(R.returnCard(partial, "staff"), /data-form="return-fee"/);
+  const calls = withSession(t);
+  await dataApi.staffRecordFeeRefund("r1", 20, "تم");
+  assert.match(calls[0].url, /\/rpc\/staff_record_fee_refund$/);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { p_return: "r1", p_amount: 20, p_note: "تم" });
+  await assert.rejects(() => dataApi.staffRecordFeeRefund("r1", 0));
+  const sql = readFileSync(new URL("../supabase/drafts/20261130000800_return_fee_funded.sql", import.meta.url), "utf8");
+  assert.match(sql, /status = 'delivered'/);
+  assert.match(sql, /r\.reason_kind = 'defect' and r\.qty = o\.quantity/);
+  assert.match(sql, /if not public\.is_staff\(\)/);
+});
