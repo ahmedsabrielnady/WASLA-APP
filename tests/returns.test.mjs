@@ -185,6 +185,7 @@ test("Wasla-funded delivery fee refund: scope, display and staff recording", asy
   const customerView = R.returnCard(due, "customer");
   assert.match(customerView, /رد رسوم التوصيل/);
   assert.match(customerView, /من حسابها، مش من التاجر/);
+  assert.doesNotMatch(customerView, /وبتتراجع مع دعم وصلة/, "no contradicting generic fee line when Wasla funds the fee refund");
   assert.match(R.returnCard(due, "staff"), /data-form="return-fee"/);
   assert.match(R.returnCard(due, "staff"), /name="amount" value="20"/);
   assert.doesNotMatch(R.returnCard(due, "merchant"), /data-form="return-fee"/, "the merchant never records or bears the Wasla fee refund");
