@@ -102,6 +102,10 @@ function facts(r, role) {
   if (r.refund_recorded_egp != null && r.status !== "inspected") out.push(`<p class="order-detail"><b>المبلغ اللي سجله التاجر:</b> ${escapeHTML(formatEGP(r.refund_recorded_egp))}${Number(r.dispute_egp) > 0 ? ` · الفرق المتنازع عليه ${escapeHTML(formatEGP(r.dispute_egp))}` : ""}</p>`);
   if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
   if (Number(r.delivery_fee_egp) > 0) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))} مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
+  if (Number(r.wasla_fee_refund_due_egp) > 0) out.push(r.wasla_fee_refund_recorded_egp != null
+    ? `<p class="order-detail"><b>رد رسوم التوصيل:</b> وصلة سجلت رد ${escapeHTML(formatEGP(r.wasla_fee_refund_recorded_egp))} (رسوم التوصيل الأصلية) من حسابها، مش من التاجر.</p>`
+    : `<p class="order-detail"><b>رد رسوم التوصيل:</b> لأن ده عيب أو عدم مطابقة، وصلة هترد رسوم التوصيل الأصلية ${escapeHTML(formatEGP(r.wasla_fee_refund_due_egp))} من حسابها، مش من التاجر. لسه ما اتسجلش.</p>`);
+  else if (r.fee_partial_open) out.push(`<p class="order-detail"><b>رسوم التوصيل:</b> رد الرسوم في المرتجع الجزئي لسه مش محسوم، وبيتراجع مع دعم وصلة.</p>`);
   if (Array.isArray(r.photo_paths) && r.photo_paths.length) out.push(`<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-photos" data-return-id="${escapeHTML(r.id)}" data-paths="${escapeHTML(r.photo_paths.join("|"))}">عرض الصور (${r.photo_paths.length})</button></div><div class="ret-photos" aria-live="polite"></div>`);
   if (r.status === "closed") out.push(`<p class="order-detail">${r.outcome === "refunded" ? "اتقفل بتأكيد العميل استلام المبلغ." : r.outcome === "cancelled_by_customer" ? "العميل ألغى الطلب." : "اتقفل بقرار دعم وصلة."}</p>`);
   return out.join("");
@@ -135,7 +139,19 @@ function merchantActions(r, busy) {
   return "";
 }
 
+// Wasla-funded refund of the original delivery fee (defect or non-conformity, whole line). Staff records the exact due amount only.
+function feeRefundForm(r, busy) {
+  const due = Number(r.wasla_fee_refund_due_egp);
+  if (!(due > 0) || r.wasla_fee_refund_recorded_egp != null) return "";
+  if (!["inspected", "refund_recorded", "refund_confirmed"].includes(r.status) && !(r.status === "closed" && r.outcome === "refunded")) return "";
+  return `<form class="ret-form" data-form="return-fee" data-return-id="${escapeHTML(r.id)}"><p class="muted">رد رسوم التوصيل الأصلية للعميل من حساب وصلة: ${escapeHTML(formatEGP(due))}. سجّل بعد ما ترد للعميل فعلًا.</p><input type="hidden" name="amount" value="${escapeHTML(String(due))}"><label>ملاحظة (اختياري)<input name="note" maxlength="300"></label><button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>سجّل رد الرسوم (${escapeHTML(formatEGP(due))})</button></form>`;
+}
+
 function staffActions(r, busy) {
+  return staffDecisionForm(r, busy) + feeRefundForm(r, busy);
+}
+
+function staffDecisionForm(r, busy) {
   const d = disabledAttr(busy);
   const referred = r.status === "refund_recorded" && r.referred_at;
   if (r.status !== "escalated" && !referred) return "";
@@ -168,7 +184,7 @@ export function customerReturnPanel(order, returns, busy = false) {
     html += `<details class="ret-request"><summary>طلب مرتجع</summary>
       <form class="ret-form" data-form="return-request" data-order-id="${escapeHTML(order.id)}">
         <p class="muted">مسودة سياسة تحت المراجعة القانونية. المرتجع للسلع بس. الفلوس بترجع كاش من التاجر وانت بتأكد استلامها.</p>
-        <p class="muted ret-note">في النسخة التجريبية: رسوم التوصيل مش داخلة في حساب الرد التجريبي وبتتراجع مع دعم وصلة. ده مش بيلغي أي حق ليك قانونًا.</p>
+        <p class="muted ret-note">في النسخة التجريبية: لو المرتجع عيب أو عدم مطابقة، وصلة بترد رسوم التوصيل الأصلية من حسابها. غير كده رسوم التوصيل مش داخلة في حساب الرد وبتتراجع مع دعم وصلة. ده مش بيلغي أي حق ليك قانونًا.</p>
         ${qtyField}
         <fieldset><legend>السبب</legend>
           <label class="check-row"><input type="radio" name="kind" value="defect" required><span>${escapeHTML(RETURN_KIND_LABEL.defect)} (المدة أطول، من غير تكلفة عليك)</span></label>
