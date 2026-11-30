@@ -1,7 +1,7 @@
--- TEST only. Internal alert on day 6 after the item reached the merchant. Staff notification and history note only:
+-- TEST only. Internal alert shortly before the legal week. Staff notification and history note only:
 -- it never changes the status, the customer's rights or any legal deadline (the law's 7 days are not shortened or extended by it).
 alter table public.return_requests add column if not exists internal_alert_at timestamptz;
-insert into public.app_settings(key, value) values ('returns_alert_days', '6') on conflict (key) do nothing;
+insert into public.app_settings(key, value) values ('returns_alert_days', '6'), ('returns_alert_defect_days', '5') on conflict (key) do nothing;
 
 create or replace function public.return_sweep_overdue() returns integer
 language plpgsql security definer set search_path = '' as $$
@@ -20,13 +20,15 @@ begin
     perform public.return_notify_staff(r.id);
     n := n + 1;
   end loop;
-  -- Day-6 internal alert: the item was handed over to the merchant and no refund is recorded yet.
+  -- Internal alert before the legal week runs out (alert only, no status change). Defect: the executive regulation art. 16 counts one week from the day the
+  -- consumer approached the supplier, so we count from the request. Change of mind: art. 40 counts 7 days from the day the item is returned, so we count from the handover.
   for r in select rr.id, rr.status from public.return_requests rr
-    where rr.status in ('handed_over','inspected') and rr.internal_alert_at is null
-      and exists (select 1 from public.return_events e where e.return_id = rr.id and e.to_status = 'handed_over' and e.created_at < pg_catalog.now() - pg_catalog.make_interval(days => public.return_cfg('returns_alert_days','6')::integer))
+    where rr.status in ('approved','handed_over','inspected') and rr.internal_alert_at is null
+      and ((rr.reason_kind = 'defect' and rr.created_at < pg_catalog.now() - pg_catalog.make_interval(days => public.return_cfg('returns_alert_defect_days','5')::integer))
+        or (rr.reason_kind = 'change_of_mind' and exists (select 1 from public.return_events e where e.return_id = rr.id and e.to_status = 'handed_over' and e.created_at < pg_catalog.now() - pg_catalog.make_interval(days => public.return_cfg('returns_alert_days','6')::integer))))
     for update of rr skip locked loop
     update public.return_requests set internal_alert_at = pg_catalog.now() where id = r.id;
-    perform public.return_log(r.id, r.status, r.status, 'تنبيه داخلي: قرب اليوم السابع من استلام المنتج ولسه مفيش رد مسجل. ده تنبيه من وصلة ومش بيغير أي مدة قانونية.');
+    perform public.return_log(r.id, r.status, r.status, 'تنبيه داخلي: قربت مهلة الأسبوع المنصوص عليها ولسه مفيش رد مسجل. ده تنبيه من وصلة ومش بيغير أي مدة قانونية.');
     perform public.return_notify_staff(r.id);
     n := n + 1;
   end loop;
