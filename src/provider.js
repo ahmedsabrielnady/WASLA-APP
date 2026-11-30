@@ -47,6 +47,7 @@ function todaySection(orders, disabled, now) {
       '<span class="status-pill">' + e(statusLabel(o.status)) + '</span>' +
       (o.notes ? '<small>ملاحظات العميل: ' + e(o.notes) + '</small>' : '') + '</div>' +
       (action ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="clinic" data-order-id="' + e(o.id) + '" data-status="' + action[0] + '"' + (disabled ? ' disabled' : '') + '>' + action[1] + '</button>' : '') +
+      (o.status === "in_progress" ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>تسجيل إجراءات الزيارة</button>' : '') +
       '</article>';
   }).join("");
   return '<section class="ops-section today-section"><div class="section-heading"><div><span class="eyebrow">النهارده</span><h2>مواعيد النهارده</h2></div><span class="today-count">' + list.length + '</span></div>' +
@@ -118,6 +119,9 @@ export function renderProviderView(options = {}) {
     const actionMarkup = storeMarkup ? storeMarkup : action
       ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="' + (isClinic ? "clinic" : "order") + '" data-order-id="' + e(order.id) + '" data-status="' + action[0] + '"' + (preview || saving ? " disabled" : "") + '>' + action[1] + '</button>'
       : "";
+    const visitMarkup = isClinic && order.status === "in_progress"
+      ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>تسجيل إجراءات الزيارة</button>'
+      : "";
 
     return '<article class="provider-order-card">' +
       '<div class="provider-order-head"><div><strong>' + e(order.ref || "طلب وصلة") + '</strong><small>' + e(sectorLabel(order.sector)) + '</small>' + (order.product_id != null ? '<small class="provider-order-product">' + e(order.product_name || "منتج") + ' × ' + e(String(Number(order.quantity) || 1)) + '</small>' : "") + '</div>' +
@@ -128,7 +132,7 @@ export function renderProviderView(options = {}) {
       '<span>السعر: ' + (order.price_egp == null ? "يتحدد بالاتفاق" : e(formatEGP(order.price_egp))) + '</span>' +
       (order.scheduled_at ? '<span>الموعد: ' + e(formatDate(order.scheduled_at)) + '</span>' : "") +
       (order.notes ? '<span>ملاحظات العميل: ' + e(order.notes) + '</span>' : "") +
-      '</div>' + (!["done", "cancelled"].includes(order.status) && order.sector !== "clinic" ? '<div class="provider-order-actions"><button class="btn btn-outline btn-small" data-action="geo-open" data-order-id="' + e(order.id) + '">موقع العميل والاتجاهات</button></div>' + geoCardHtml(geoCards[order.id]) : "") + (actionMarkup ? '<div class="provider-order-actions">' + actionMarkup + '</div>' : "") +
+      '</div>' + (!["done", "cancelled"].includes(order.status) && order.sector !== "clinic" ? '<div class="provider-order-actions"><button class="btn btn-outline btn-small" data-action="geo-open" data-order-id="' + e(order.id) + '">موقع العميل والاتجاهات</button></div>' + geoCardHtml(geoCards[order.id]) : "") + ((actionMarkup || visitMarkup) ? '<div class="provider-order-actions">' + actionMarkup + visitMarkup + '</div>' : "") +
       '</article>';
   }).join("") + (ordersPage.remaining ? '<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="providerOrders">عرض ' + ordersPage.remaining + ' أخرى</button>' : "");
 
