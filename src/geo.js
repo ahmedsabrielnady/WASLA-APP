@@ -27,6 +27,10 @@ export function validateVehicle(vehicle = {}) {
   if (!make || make.length > 40) return "اكتب ماركة السيارة (حتى 40 حرفًا).";
   if (!model || model.length > 40) return "اكتب موديل السيارة (حتى 40 حرفًا).";
   if (plate.length < 2 || plate.length > 20) return "اكتب رقم لوحة السيارة.";
+  const year = Number(vehicle.year);
+  if (!Number.isInteger(year) || year < 1950 || year > 2100) return "اكتب سنة موديل السيارة (من 1950 إلى 2100).";
+  const fault = String(vehicle.fault ?? "").trim();
+  if (fault.length > 300) return "وصف العطل يجب ألا يتجاوز 300 حرف.";
   return "";
 }
 
