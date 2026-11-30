@@ -12,7 +12,7 @@ import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
-import { noteNotifications, soundEnabled, setSoundEnabled } from "./sound.js";
+import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz } from "./sound.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 
@@ -806,6 +806,7 @@ function notificationsSection() {
     <div class="notifications-box" id="my-notifications">
       <div class="section-heading"><div><span class="eyebrow">تنبيهات</span><h2>آخر التنبيهات${unread ? ` <span class="badge-count">${unread} جديد</span>` : ""}</h2></div></div>
       <button class="btn btn-outline btn-small" data-action="toggle-sound">${soundEnabled() ? "كتم صوت التنبيه" : "تشغيل صوت التنبيه"}</button>
+      <button class="btn btn-outline btn-small" data-action="toggle-vibration">${vibrationEnabled() ? "كتم الاهتزاز" : "تشغيل الاهتزاز"}</button>
       ${unread ? '<button class="btn btn-outline btn-small" data-action="mark-notifications-read">تمت قراءة الكل</button>' : ""}
       <div class="orders-list">${list.slice(0, nLimit).map((n) => `${notificationItem(n)}`).join("")}</div>
       ${list.length > nLimit ? `<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="notif">عرض ${list.length - nLimit} تنبيه أقدم</button>` : ""}
@@ -3149,6 +3150,12 @@ root.addEventListener("click", async (event) => {
       const next = !soundEnabled();
       setSoundEnabled(next);
       showToast(next ? "صوت التنبيه شغال." : "صوت التنبيه مقفول.");
+      render();
+    } else if (action === "toggle-vibration") {
+      const next = !vibrationEnabled();
+      setVibrationEnabled(next);
+      if (next) buzz([40, 60, 40]);
+      showToast(next ? "الاهتزاز شغال." : "الاهتزاز مقفول.");
       render();
     } else if (action === "mark-notifications-read") {
       await dataApi.markNotificationsRead();
