@@ -2172,6 +2172,13 @@ export const dataApi = {
     return returnRpc("merchant_record_return_refund", { p_return: returnId, p_amount: n });
   },
   async confirmReturnRefund(returnId, received, note = "") { return returnRpc("customer_confirm_return_refund", { p_return: returnId, p_received: !!received, p_note: String(note || "").trim() || null }); },
+  async staffRecordFeeRefund(returnId, amount, note = "") {
+    const n = Number(amount);
+    if (!Number.isInteger(n) || n < 1) throw new Error("اكتب مبلغ صحيح بالجنيه.");
+    const text = String(note || "").trim();
+    if (text.length > 300) throw new Error("الملاحظة أطول من 300 حرف.");
+    return returnRpc("staff_record_fee_refund", { p_return: returnId, p_amount: n, p_note: text || null });
+  },
   async staffResolveReturn(returnId, action, note) {
     if (!["approve", "send_back", "close"].includes(action)) throw new Error("اختار القرار.");
     const text = String(note || "").trim();
