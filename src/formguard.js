@@ -1,4 +1,4 @@
-x/ Form guard: keeps what the customer typed and points at the one field that is wrong.
+// Form guard: keeps what the customer typed and points at the one field that is wrong.
 //
 // The app re-renders every view from state, so any error used to wipe the whole form and
 // report a single toast. Drafts live here (outside state) so a render cannot drop them,
