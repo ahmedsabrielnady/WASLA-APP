@@ -3017,7 +3017,22 @@ root.addEventListener("click", async (event) => {
       await refreshMyOrders();
       if (action === "open-cart") window.scrollTo({ top: 0 });
     } else if (action === "open-notification-order") {
-      const card = document.getElementById(`order-${button.dataset.orderId}`);
+      const orderId = button.dataset.orderId;
+      let card = document.getElementById(`order-${orderId}`);
+      if (!card && orderId) {
+        // The notification names its order; fetch it by id instead of depending on the loaded list.
+        const fetched = await dataApi.getOrder(orderId);
+        if (fetched && !(state.myOrders || []).some((o) => o.id === fetched.id)) {
+          state.myOrders = [fetched, ...(state.myOrders || [])];
+        }
+        if (fetched) {
+          const need = (state.myOrders || []).findIndex((o) => o.id === orderId) + 1;
+          if (need > (state.ordersLimit || ORDERS_PAGE_SIZE)) state.ordersLimit = need;
+          render();
+          await new Promise((r) => setTimeout(r, 60));
+          card = document.getElementById(`order-${orderId}`);
+        }
+      }
       if (!card) throw new Error("الطلب مش ظاهر في القائمة.");
       card.style.scrollMarginTop = "110px";
       card.scrollIntoView({ behavior: "smooth", block: "start" });
