@@ -1919,10 +1919,52 @@ function providerGuestView() {
   return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>انضم كمقدم خدمة على وصلة</h1><p>لو عندك دعوة من فريق وصلة، فعّل حسابك وابدأ تستقبل طلبات في منطقتك.</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul>${authed ? '<button class="btn btn-primary btn-cta" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
 }
 
+function merchantDayKey(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function merchantOrderCard(order) {
+  const pick = state.prepPick?.[order.id];
+  const total = Number(order.price_egp);
+  const qty = Number(order.quantity) || 1;
+  const name = order.product_name || "منتج";
+  const chips = [10, 20, 30].map((minutes) => `<button type="button" class="mo-prep-chip ${Number(pick) === minutes ? "is-active" : ""}" data-action="prep-pick" data-order-id="${escapeHTML(order.id)}" data-minutes="${minutes}">${minutes} د</button>`).join("");
+  return `<article class="mo-card" data-order-id="${escapeHTML(order.id)}">
+    <div class="mo-head"><strong dir="ltr">#${escapeHTML(String(order.ref || "").replace(/^[A-Za-z]+-/, ""))}</strong><span class="mo-when">${escapeHTML(shortWhen(order.created_at))}</span></div>
+    <div class="mo-items"><div class="mo-item"><span>${escapeHTML(name)} × ${escapeHTML(String(qty))}</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div></div>
+    ${order.address ? `<p class="mo-addr">${escapeHTML(String(order.address).slice(0, 120))}</p>` : ""}
+    <div class="mo-total"><span>الدفع عند الاستلام</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div>
+    <div class="mo-prep" role="group" aria-label="وقت التجهيز"><span>وقت التجهيز</span>${chips}</div>
+    <div class="mo-actions">
+      <button class="btn btn-primary" type="button" data-action="store-respond" data-accept="yes" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>اقبل الطلب</button>
+      <button class="btn btn-outline" type="button" data-action="store-respond" data-accept="no" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>معتذر</button>
+    </div>
+  </article>`;
+}
+
+function merchantOrderBoard() {
+  if (state.profile?.role !== "merchant") return "";
+  const all = (state.providerOrders || []).filter((order) => order.sector === "store");
+  const todayKey = merchantDayKey(new Date());
+  const fresh = all.filter((order) => order.status === "new").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const accepted = all.filter((order) => !["new", "cancelled"].includes(order.status) && merchantDayKey(order.created_at) === todayKey);
+  const sales = accepted.reduce((sum, order) => sum + (Number(order.price_egp) || 0), 0);
+  return `<section class="page-panel merchant-board" id="merchant-orders">
+    <div class="section-heading"><div><span class="eyebrow">متجري</span><h2>طلبات المتجر</h2></div></div>
+    <div class="mb-stats">
+      <div class="mb-stat"><span>مبيعات النهارده</span><strong>${escapeHTML(formatEGP(sales))}</strong><small>${accepted.length} طلب مقبول</small></div>
+      <div class="mb-stat is-fresh"><span>طلبات جديدة</span><strong>${fresh.length}</strong><small>مستنية ردك</small></div>
+    </div>
+    ${fresh.length ? `<div class="mo-list">${fresh.map((order) => merchantOrderCard(order)).join("")}</div>` : '<p class="tracking-empty">مفيش طلبات جديدة دلوقتي.</p>'}
+  </section>`;
+}
+
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -3698,16 +3740,25 @@ root.addEventListener("click", async (event) => {
       if (state.profile?.role !== "merchant") throw new Error("غير مصرح بالرد على الطلب.");
       const accept = button.dataset.accept === "yes";
       if (!window.confirm(accept ? "هل تريد قبول الطلب؟" : "هل تريد رفض الطلب؟ سيعود المخزون تلقائيًا.")) return;
+      const picked = Number(state.prepPick?.[button.dataset.orderId]);
+      const note = accept && Number.isFinite(picked) && picked > 0 ? `وقت التجهيز: ${picked} دقيقة` : null;
       state.providerSaving = true;
       render();
       try {
-        await dataApi.merchantRespondStoreOrder(button.dataset.orderId, accept, null);
+        await dataApi.merchantRespondStoreOrder(button.dataset.orderId, accept, note);
+        if (state.prepPick) delete state.prepPick[button.dataset.orderId];
         showToast(accept ? "تم قبول الطلب." : "تم رفض الطلب.", "success");
         await refreshProvider();
       } finally {
         state.providerSaving = false;
         render();
       }
+    } else if (action === "prep-pick") {
+      const orderId = button.dataset.orderId;
+      const minutes = Number(button.dataset.minutes);
+      if (!orderId || ![10, 20, 30].includes(minutes)) return;
+      state.prepPick = { ...(state.prepPick || {}), [orderId]: minutes };
+      render();
     } else if (action === "provider-set-status") {
       if (CONFIG.isPublicPreview) throw new Error("تحديث الحالات متوقف في نسخة المعاينة.");
       if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) throw new Error("غير مصرح بتحديث الطلب.");
