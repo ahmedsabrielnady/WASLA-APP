@@ -12,6 +12,7 @@ import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
+import { noteNotifications, soundEnabled, setSoundEnabled } from "./sound.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 
@@ -804,6 +805,7 @@ function notificationsSection() {
   return `
     <div class="notifications-box" id="my-notifications">
       <div class="section-heading"><div><span class="eyebrow">تنبيهات</span><h2>آخر التنبيهات${unread ? ` <span class="badge-count">${unread} جديد</span>` : ""}</h2></div></div>
+      <button class="btn btn-outline btn-small" data-action="toggle-sound">${soundEnabled() ? "كتم صوت التنبيه" : "تشغيل صوت التنبيه"}</button>
       ${unread ? '<button class="btn btn-outline btn-small" data-action="mark-notifications-read">تمت قراءة الكل</button>' : ""}
       <div class="orders-list">${list.slice(0, nLimit).map((n) => `${notificationItem(n)}`).join("")}</div>
       ${list.length > nLimit ? `<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="notif">عرض ${list.length - nLimit} تنبيه أقدم</button>` : ""}
@@ -2363,7 +2365,7 @@ async function fetchCustomerData() {
   ]);
   const [orders, located, changes, notifications] = await hard;
   await rest;
-  state.myOrders = orders; state.locatedOrderIds = located; state.changeRequests = changes; state.notifications = notifications;
+  state.myOrders = orders; state.locatedOrderIds = located; state.changeRequests = changes; state.notifications = notifications; noteNotifications(state.notifications);
   if (!state.clinicDay) state.clinicDay = cairoDay(1);
   state.customerDataAt = Date.now();
 }
@@ -2484,7 +2486,7 @@ async function refreshProvider() {
     const result = await dataApi.getProviderWorkspace();
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
-    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
     state.mySchedule = null;
@@ -3143,6 +3145,11 @@ root.addEventListener("click", async (event) => {
       const registration = await navigator.serviceWorker.ready;
       await disablePush({ registration, unsubscribeRpc: (e) => dataApi.pushUnsubscribe(e) });
       showToast("تم إيقاف التنبيهات على هذا الجهاز.");
+    } else if (action === "toggle-sound") {
+      const next = !soundEnabled();
+      setSoundEnabled(next);
+      showToast(next ? "صوت التنبيه شغال." : "صوت التنبيه مقفول.");
+      render();
     } else if (action === "mark-notifications-read") {
       await dataApi.markNotificationsRead();
       state.notifications = await dataApi.getMyNotifications();
@@ -4717,7 +4724,7 @@ async function init() {
       state.operationsServices = Array.isArray(services) ? services : [];
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
-      try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+      try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
       if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     } catch (error) {
       showToast(error.message, "error");
@@ -4735,7 +4742,7 @@ async function init() {
     });
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
-    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
     if (state.profile?.role === "doctor") {
