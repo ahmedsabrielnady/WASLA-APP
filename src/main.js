@@ -3363,8 +3363,12 @@ root.addEventListener("click", async (event) => {
       await runReturnAction(() => dataApi.cancelReturn(button.dataset.returnId), "اتلغى طلب المرتجع.");
     } else if (action === "return-confirm") {
       const received = button.dataset.received === "yes";
-      if (!window.confirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة.")) return;
-      await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ واتقفل المرتجع." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.");
+      if (!window.confirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل لما يتأكد كل اللي مستحق ليك." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة.")) return;
+      await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.");
+    } else if (action === "return-fee-confirm") {
+      const received = button.dataset.received === "yes";
+      if (!window.confirm(received ? "تأكد إنك استلمت رد رسوم التوصيل من وصلة." : "هتبلّغ إنك ما استلمتش رد رسوم التوصيل؟ دعم وصلة هيراجعه.")) return;
+      await runReturnAction(() => dataApi.confirmFeeRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام رد رسوم التوصيل." : "اتبلغ دعم وصلة إنك ما استلمتش رد الرسوم.");
     } else if (action === "return-photos") {
       const box = button.closest(".ret-card")?.querySelector(".ret-photos");
       const paths = String(button.dataset.paths || "").split("|").filter(Boolean);
