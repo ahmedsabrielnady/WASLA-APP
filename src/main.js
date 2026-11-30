@@ -486,7 +486,7 @@ function orderCard(order) {
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
       ${changeRequestPanel(order)}
-      ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">أكد إنك استلمت الطلب</button>`) : ""}
+      ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">${order.sector === "clinic" ? "أكد إن الكشف تم" : "أكد إنك استلمت الطلب"}</button>`) : ""}
       ${CONFIG.returnsEnabled ? customerReturnPanel(order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
@@ -3553,12 +3553,12 @@ root.addEventListener("click", async (event) => {
     } else if (action === "doctor-record-visit-outcome") {
       if (state.profile?.role !== "doctor") throw new Error("غير مصرح بتسجيل إجراءات الزيارة.");
       const orderId = button.dataset.orderId;
-      if (!window.confirm("تسجيل إن مفيش إجراءات منفذة في الزيارة؟")) return;
+      if (!window.confirm("تأكيد إن الزيارة دي ما اتعملش فيها أي إجراء إضافي غير الكشف؟ الإقرار ده هيتسجل في سجل الزيارة باسمك.")) return;
       state.providerSaving = true;
       render();
       try {
         await dataApi.doctorRecordVisitOutcome(orderId, null, null, true);
-        showToast("اتسجلت إجراءات الزيارة: لا شيء منفذ.", "success");
+        showToast("اتسجل في سجل الزيارة: لم تُنفّذ إجراءات إضافية.", "success");
         await refreshProvider();
       } finally {
         state.providerSaving = false;
