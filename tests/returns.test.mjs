@@ -167,13 +167,15 @@ test("amount dispute wording follows the facts, and the day-6 alert is internal 
   assert.match(R.returnCard(base, "staff"), /مبلغ تاني مستحق/);
   assert.doesNotMatch(R.returnCard(base, "staff"), /أقل من المستحق/);
   assert.match(R.returnCard({ ...base, refund_recorded_egp: 30, dispute_egp: 10 }, "staff"), /أقل من المستحق/);
-  const alert = { ...base, status: "handed_over", escalation_reason: null, internal_alert_at: "2026-11-30T10:00:00Z" };
+  const alert = { ...base, status: "approved", escalation_reason: null, internal_alert_at: "2026-11-30T10:00:00Z" };
   assert.match(R.returnCard(alert, "staff"), /تنبيه داخلي/);
   assert.match(R.returnCard(alert, "staff"), /مش بيغير أي مدة قانونية/);
   assert.doesNotMatch(R.returnCard(alert, "customer"), /تنبيه داخلي/);
   assert.match(R.staffReturnsSection([alert]), /محتاج قرار: 1/);
   assert.doesNotMatch(R.returnCard(alert, "staff"), /data-form="return-staff"/, "the alert gives staff no new power over the return");
   const sql = readFileSync(new URL("../supabase/drafts/20261130000700_return_internal_alert.sql", import.meta.url), "utf8");
-  assert.match(sql, /never changes the status/);
+  assert.match(sql, /never changes the status|no status change/);
+  assert.match(sql, /art\. 16/);
+  assert.match(sql, /returns_alert_defect_days/);
   assert.doesNotMatch(sql, /set status = 'closed'/);
 });
