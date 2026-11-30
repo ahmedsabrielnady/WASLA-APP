@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap");
+ximport url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap");
 
 :root {
   color-scheme: light;
@@ -2388,3 +2388,12 @@ html[data-theme=dark] .status-pill.ret-st-refund_confirmed, html[data-theme=dark
 .ret-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ret-photos img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 .ret-form input[type=file] { font-size: 13px; }
+
+/* ===== Form errors: keep what was typed, mark only the field that is wrong ===== */
+.field-error { display: block; margin-top: 6px; color: #b42318; font-size: 12.5px; font-weight: 700; line-height: 1.55; }
+.form-error[data-form-error] { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff2f0; color: #963f34; font-size: 13px; font-weight: 700; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #d92d20 !important; box-shadow: 0 0 0 2px rgba(217, 45, 32, .14) !important; }
+.check-row:has(input[aria-invalid="true"]) span { color: #b42318; font-weight: 700; }
+html[data-theme=dark] .field-error { color: #ff9a8d; }
+html[data-theme=dark] .form-error[data-form-error] { background: #3a1d1b; color: #ffb3a8; }
+html[data-theme=dark] input[aria-invalid="true"], html[data-theme=dark] select[aria-invalid="true"], html[data-theme=dark] textarea[aria-invalid="true"] { border-color: #ff6f61 !important; box-shadow: 0 0 0 2px rgba(255, 111, 97, .2) !important; }
