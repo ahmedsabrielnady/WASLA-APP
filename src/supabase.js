@@ -614,6 +614,29 @@ export const dataApi = {
     return loadAll(base);
   },
 
+  async getOrder(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول لعرض طلبك.");
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes";
+    const build = (select) => new URLSearchParams({ select, id: `eq.${orderId}`, limit: "1" });
+    const optional = { quote: true, category: true, preferred: true };
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : ""].filter(Boolean).join(",");
+      try {
+        const rows = await request(`/rest/v1/orders?${build(select)}`, { token: session.access_token });
+        return Array.isArray(rows) ? rows[0] || null : null;
+      } catch (error) {
+        const message = String(error?.message);
+        if (optional.preferred && /preferred_at/.test(message)) optional.preferred = false;
+        else if (optional.category && /product_category/.test(message)) optional.category = false;
+        else if (optional.quote && /quote_price_egp|quote_version/.test(message)) optional.quote = false;
+        else throw error;
+      }
+    }
+    const rows = await request(`/rest/v1/orders?${build(base)}`, { token: session.access_token });
+    return Array.isArray(rows) ? rows[0] || null : null;
+  },
+
   async getOperationsOrders() {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض لوحة التشغيل.");
