@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap");
+ximport url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap");
 
 :root {
   color-scheme: light;
@@ -167,7 +167,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .site-footer p { margin: 12px 0 3px; color: #d0e2dc; font-weight: 600; }
 .site-footer small { color: #92a8ac; font-size: 12px; }
 .page-panel { padding: 35px 0 55px; min-height: 58vh; }
-.page-panel h1 { margin: 0; color: var(--navy); font-size: 28px; }
+.page-panel h1 { margin: 0; color: var(--navy); font-size: 28px; overflow-wrap: anywhere; }
 .orders-list { display: grid; gap: 12px; }
 .order-card { background: white; border: 1px solid var(--line); border-radius: 17px; padding: 17px; }
 .order-card-top, .order-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -1887,6 +1887,8 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .ly-nums small, .ly-next { font-size: 12px; color: #5d6f64; }
 .ly-note { margin: 0; font-size: 12px; color: #6b766f; line-height: 1.7; }
 .recv-ok { color: #0e7a4a; font-weight: 600; font-size: 13.5px; margin: 8px 0 0; }
+.no-confirm-flag { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: #fff4d6; color: #8a5a00; font-weight: 700; font-size: 13.5px; }
+.no-confirm-flag span { font-weight: 500; font-size: 12.5px; color: #7a5100; }
 .operations-page .ops-section { box-shadow: none; background: none; border: 0; padding: 0; }
 .operations-page .ops-section > .section-heading { padding: 4px 2px 8px; }
 .operations-page .ops-section > .muted, .operations-page .ops-section > p { font-size: 13.5px; color: #5d6f64; margin: 0; }
@@ -2288,6 +2290,8 @@ html[data-theme=dark] .ly-nums div{background:#242c24}
 html[data-theme=dark] .ly-nums small,html[data-theme=dark] .ly-next{color:#96a69c}
 html[data-theme=dark] .ly-note{color:#919a94}
 html[data-theme=dark] .recv-ok{color:#87ebbf}
+html[data-theme=dark] .no-confirm-flag { background: #4b3d16; color: #f8cc79; }
+html[data-theme=dark] .no-confirm-flag span { color: #e8c98a; }
 html[data-theme=dark] .operations-page .ops-section > .muted,html[data-theme=dark] .operations-page .ops-section > p{color:#96a69c}
 html[data-theme=dark] #loyalty-admin,html[data-theme=dark] #delivery-promo-admin,html[data-theme=dark] #clinic-fees-admin{background:#162329}
 html[data-theme=dark] .ps-qty{background:#233026}
@@ -2351,3 +2355,51 @@ html[data-theme=dark] .grp-chip.is-active { background: var(--th); border-color:
 .grp-tile:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: center; min-height: 84px; gap: 14px; flex-wrap: wrap; }
 .grp-tile:last-child:nth-child(odd) small { flex-basis: 100%; margin-inline-start: 66px; margin-top: -10px; }
 .grp-bar-flat { position: static; margin: 4px 0 12px; contain: inline-size; max-width: 100%; }
+
+/* Returns (draft policy, TEST only) */
+.ret-box { margin-top: 12px; display: grid; gap: 10px; }
+.ret-card { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+.ret-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ret-head .status-pill { white-space: normal; text-align: right; line-height: 1.5; }
+.status-pill.ret-st-requested, .status-pill.ret-st-under_review { background: #fff4d6; color: #8a5a00; }
+.status-pill.ret-st-approved, .status-pill.ret-st-handed_over, .status-pill.ret-st-inspected, .status-pill.ret-st-refund_recorded { background: #e3f0ff; color: #1556b0; }
+.status-pill.ret-st-rejected, .status-pill.ret-st-escalated { background: #fde8e6; color: #a8281c; }
+.status-pill.ret-st-refund_confirmed, .status-pill.ret-st-closed { background: #dff5e8; color: #0a6b3c; }
+.ret-form { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ret-form label { display: grid; gap: 4px; font-size: 14px; }
+.ret-form input:not([type=radio]), .ret-form select, .ret-form textarea { width: 100%; box-sizing: border-box; }
+.ret-form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ret-form legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.ret-form .btn { width: 100%; }
+.ret-request, .ret-history { margin-top: 10px; }
+.ret-request > summary, .ret-history > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 12px; background: var(--white, #fff); list-style: none; padding: 0 14px; }
+.ret-request > summary::-webkit-details-marker, .ret-history > summary::-webkit-details-marker { display: none; }
+.ret-form label.check-row { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; }
+.ret-form label.check-row input[type=radio] { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; }
+.ret-form label.check-row span { flex: 1; }
+#merchant-returns { margin-bottom: 14px; }
+.ret-tl { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; border-inline-start: 2px solid var(--line); padding-inline-start: 12px; }
+.ret-tl li { display: grid; gap: 2px; font-size: 13px; }
+.ret-tl li span { color: var(--muted); }
+.ret-tl li p { margin: 0; overflow-wrap: anywhere; }
+.ret-card .order-detail { overflow-wrap: anywhere; }
+html[data-theme=dark] .ret-card, html[data-theme=dark] .ret-form, html[data-theme=dark] .ret-tl, html[data-theme=dark] .ret-request > summary, html[data-theme=dark] .ret-history > summary { border-color: #2c3d46; }
+html[data-theme=dark] .ret-request > summary, html[data-theme=dark] .ret-history > summary { background: #1b2a31; color: #e6f1ee; }
+html[data-theme=dark] .status-pill.ret-st-requested, html[data-theme=dark] .status-pill.ret-st-under_review { background: #413413; color: #f2cf7a; }
+html[data-theme=dark] .status-pill.ret-st-approved, html[data-theme=dark] .status-pill.ret-st-handed_over, html[data-theme=dark] .status-pill.ret-st-inspected, html[data-theme=dark] .status-pill.ret-st-refund_recorded { background: #1d3550; color: #9cc8ff; }
+html[data-theme=dark] .status-pill.ret-st-rejected, html[data-theme=dark] .status-pill.ret-st-escalated { background: #3f1a17; color: #de6f65; }
+html[data-theme=dark] .status-pill.ret-st-refund_confirmed, html[data-theme=dark] .status-pill.ret-st-closed { background: #233f2e; color: #93efc2; }
+.ret-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ret-photos img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.ret-form input[type=file] { font-size: 13px; }
+
+/* ===== Form errors: keep what was typed, mark only the field that is wrong ===== */
+.field-error { display: block; margin-top: 6px; color: #b42318; font-size: 12.5px; font-weight: 700; line-height: 1.55; }
+.form-error[data-form-error] { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff2f0; color: #963f34; font-size: 13px; font-weight: 700; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #d92d20 !important; box-shadow: 0 0 0 2px rgba(217, 45, 32, .14) !important; }
+.check-row:has(input[aria-invalid="true"]) span { color: #b42318; font-weight: 700; }
+html[data-theme=dark] .field-error { color: #ff9a8d; }
+html[data-theme=dark] .form-error[data-form-error] { background: #3a1d1b; color: #ffb3a8; }
+html[data-theme=dark] input[aria-invalid="true"], html[data-theme=dark] select[aria-invalid="true"], html[data-theme=dark] textarea[aria-invalid="true"] { border-color: #ff6f61 !important; box-shadow: 0 0 0 2px rgba(255, 111, 97, .2) !important; }
+.check-row { flex-wrap: wrap; }
+.check-row .field-error { flex: 1 0 100%; margin-top: 2px; }

@@ -9,9 +9,11 @@ import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
+import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
+import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 
 const root = document.querySelector("#app");
 const PENDING_ORDER_SERVICE_KEY = "wasla.pending-order-service.v1";
@@ -38,7 +40,7 @@ const state = {
   sectorError: false,
   customerDataAt: 0,
   customerDataPromise: null,
-  geoForm: { landmark: "", phone: "", make: "", model: "", plate: "", color: "", consent: false },
+  geoForm: { landmark: "", phone: "", make: "", model: "", plate: "", color: "", year: "", fault: "", consent: false },
   geoCards: {},
   clinicLocations: {},
   deliveryPins: { pickup: null, dropoff: null, share: false },
@@ -56,6 +58,7 @@ const state = {
   pendingAddress: "",
   search: "",
   myOrders: [],
+  returns: [],
   nursingTimeRetry: null,
   changeRequests: [],
   notifications: [],
@@ -116,6 +119,8 @@ const state = {
   crmSaving: false,
   providerRecord: null,
   providerOrders: [],
+  doctorProcedures: null,
+  doctorOrderProcedures: {},
   providerError: "",
   providerSaving: false
 };
@@ -447,7 +452,7 @@ function orderItemName(order) {
     const cat = order.product_category || product?.category;
     const label = cat === "food" ? "المطعم" : cat === "supplies" ? "مستلزمات طبية" : sector;
     const wm = String(order.notes || "").match(/الوزن: ([^·|]+?)(?: ·| \||$)/);
-    return `${label} · ${product?.name || "منتج"} × ${wm ? wm[1].trim() : (Number(order.quantity) || 1)}`;
+    return `${label} · ${product?.name || order.product_name || "منتج"} × ${wm ? wm[1].trim() : (Number(order.quantity) || 1)}`;
   }
   return item?.name ? `${sector} · ${item.name}` : sector;
 }
@@ -477,14 +482,17 @@ function orderCard(order) {
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
       ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
-      ${order.scheduled_at ? `<div class="order-meta"><span>الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}</span></div>` : ""}
+      ${order.vehicle_make ? `<p class="order-detail"><b>السيارة:</b> ${escapeHTML(order.vehicle_make)} ${escapeHTML(order.vehicle_model || "")}${order.vehicle_year ? ` · موديل ${escapeHTML(String(order.vehicle_year))}` : ""}${order.vehicle_plate ? ` · ${escapeHTML(order.vehicle_plate)}` : ""}</p>` : ""}
+      ${order.vehicle_fault ? `<p class="order-detail"><b>وصف العطل:</b> ${escapeHTML(String(order.vehicle_fault).slice(0, 200))}</p>` : ""}
+      ${order.scheduled_at ? `<div class="order-meta"><span>${order.status === "new" ? `الموعد المطلوب: ${escapeHTML(formatAppointment(order.scheduled_at))}` : `الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}`}</span></div>` : ""}
       ${order.preferred_at && !order.scheduled_at ? `<div class="order-meta"><span>الموعد المقترح منك: ${escapeHTML(formatAppointment(order.preferred_at))} (مقترح فقط، لسه متأكدش)</span></div>` : ""}
       ${order.status === "quoted" ? `<div class="quote-box"><strong>عرض سعر: ${escapeHTML(formatEGP(order.quote_price_egp))}</strong><p>هذا السعر المقترح من فريق وصلة. لن يبدأ التنفيذ ولن يُسجل أي التزام إلا بعد موافقتك. لا يتم تحصيل أي مبلغ داخل وصلة.</p><div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="respond-quote" data-decision="accept" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أوافق على السعر</button><button class="btn btn-outline btn-small" data-action="respond-quote" data-decision="decline" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أرفض وألغي الطلب</button></div></div>` : ""}
       ${Number(order.deposit_egp) > 0 ? `<p class="deposit-note">عربون مسجل: ${escapeHTML(formatEGP(order.deposit_egp))} · ${order.deposit_paid ? "مدفوع" : "غير مسدد"}</p>` : ""}
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
       ${changeRequestPanel(order)}
-      ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">أكد إنك استلمت الطلب</button>`) : ""}
+      ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">${order.sector === "clinic" ? "أكد إن الكشف تم" : "أكد إنك استلمت الطلب"}</button>`) : ""}
+      ${CONFIG.returnsEnabled ? customerReturnPanel(order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
         ${order.status === "new" ? `<button class="btn btn-outline btn-small" data-action="customer-cancel-order" data-order-id="${escapeHTML(order.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التأكيد</button>` : ""}
@@ -665,6 +673,44 @@ async function loadMedicalNotes() {
   state.medicalNotes = null;
   state.doctorFile = null;
   try { state.medicalNotes = await dataApi.getMedicalNotes(); } catch { state.medicalNotes = null; }
+  state.doctorProcedures = null;
+  if (state.profile?.role === "doctor") {
+    try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
+  }
+}
+
+function doctorProcedureRecordSection() {
+  if (state.profile?.role !== "doctor") return "";
+  const rows = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["in_progress", "done"].includes(o.status)).slice(0, 6);
+  if (!rows.length) return "";
+  return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>تسجيل إجراءات الزيارة</h2></div></div>
+    <p class="geo-hint">علّم كل إجراء: اتعمل ولا اتلغى. المبالغ مش بتتحدد من هنا.</p>
+    ${rows.map((o) => {
+      const list = state.doctorOrderProcedures[o.id];
+      const body = list === undefined
+        ? `<button class="btn btn-outline btn-small" data-action="doctor-load-procedures" data-order-id="${escapeHTML(o.id)}">عرض إجراءات الحجز</button>`
+        : !Array.isArray(list)
+          ? '<p class="form-error">تعذر تحميل إجراءات الحجز.</p>'
+          : list.length === 0
+            ? '<p class="tracking-empty">مفيش إجراءات مضافة على الحجز ده.</p>'
+            : `${list.map((p) => {
+                const name = p.procedure?.name || p.referral_label || "إجراء";
+                if (p.status !== "confirmed") return `<div class="order-meta"><span>${escapeHTML(name)} — ${escapeHTML(p.status === "performed" ? "منفَّذ" : p.status === "cancelled" ? "ملغي" : p.status)}</span></div>`;
+                return `<div class="check-row"><span>${escapeHTML(name)}</span><label><input type="radio" name="p_${escapeHTML(p.id)}" value="performed" checked> منفَّذ</label><label><input type="radio" name="p_${escapeHTML(p.id)}" value="cancelled"> ملغي</label></div>`;
+              }).join("")}<button class="btn btn-primary btn-small" data-action="doctor-save-procedures" data-order-id="${escapeHTML(o.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ نتيجة الزيارة</button>`;
+      return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(o.ref || "")}</strong><span class="status-pill">${escapeHTML(statusLabel(o.status))}</span></div>${body}</article>`;
+    }).join("")}</section>`;
+}
+
+function doctorProceduresSection() {
+  if (state.profile?.role !== "doctor" || !Array.isArray(state.doctorProcedures)) return "";
+  const labels = { performed: "منفَّذة", cancelled: "ملغية", confirmed: "بانتظار تسجيل الطبيب" };
+  const rows = state.doctorProcedures.slice(0, 20).map((p) => {
+    const name = p.procedure?.name || p.referral_label || "إجراء";
+    const when = p.performed_at || p.decided_at || p.created_at;
+    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(name)}</strong><span class="status-pill">${escapeHTML(labels[p.status] || p.status)}</span></div><div class="order-meta"><span>${when ? escapeHTML(formatAppointment(when)) : ""}</span></div></article>`;
+  }).join("");
+  return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>إجراءاتي</h2></div></div><p class="geo-hint">آخر 20 إجراء على حجوزاتك وحالتها، من غير تفاصيل طبية إضافية.</p>${rows || '<p class="tracking-empty">مفيش إجراءات مسجَّلة لسه.</p>'}</section>`;
 }
 
 const NOTIFICATION_TEXT = {
@@ -683,7 +729,8 @@ const NOTIFICATION_TEXT = {
   doctor_note: "الدكتور أضاف ملاحظة على أحد حجوزاتك.",
   course_changed: "حصل تغيير في إحدى الدورات المسجل فيها.",
   lab_status: "حالة أحد طلباتك اتغيرت.",
-  lab_result_ready: "في نتيجة جاهزة لأحد طلباتك."
+  lab_result_ready: "في نتيجة جاهزة لأحد طلباتك.",
+  return_update: "فيه تحديث على طلب مرتجع. افتحه من طلباتي أو من لوحتك."
 };
 
 const NOTIFICATION_TARGET = {
@@ -696,7 +743,8 @@ const NOTIFICATION_TARGET = {
   session_link: "session",
   course_changed: "course",
   lab_status: "lab",
-  lab_result_ready: "lab"
+  lab_result_ready: "lab",
+  return_update: "return"
 };
 
 function notificationTargetLabel(n) {
@@ -706,6 +754,7 @@ function notificationTargetLabel(n) {
   if (type === "lab") { const r = (state.labRequests || []).find((x) => x.id === n.ref_id); return r?.created_at ? `طلب ${formatDate(r.created_at)}` : ""; }
   if (type === "course") return (state.courses || []).find((c) => c.id === n.ref_id)?.title || "";
   if (type === "session") return (state.enrollments || []).find((e) => e.session_id === n.ref_id)?.session?.title || "";
+  if (type === "return") return (state.returns || []).find((r) => r.id === n.ref_id)?.order_ref || "";
   return "";
 }
 
@@ -728,7 +777,11 @@ function notificationItem(n) {
   const opaque = n.ref_id ? `#${String(n.ref_id).slice(0, 4).toUpperCase()}` : "";
   const ref = order ? escapeHTML(order.ref || "") : escapeHTML(targetLabel || (targetType ? opaque : ""));
   const title = (n.kind === "order_status" && orderStatusNotificationText(order)) || NOTIFICATION_TEXT[n.kind];
-  const acts = `${order ? `<button class="nc-link" data-action="open-notification-order" data-order-id="${escapeHTML(order.id)}">فتح الطلب</button>` : ""}${targetType ? `<button class="nc-link" data-action="open-notification-target" data-target-type="${targetType}" data-target-id="${escapeHTML(n.ref_id)}" data-kind="${escapeHTML(n.kind)}">فتح</button>` : ""}`;
+  // A return notification names the return, so the order to open comes from the return itself; the
+  // open-order handler fetches that order by id when the list has not loaded it.
+  const ret = n.kind === "return_update" ? (state.returns || []).find((r) => r.id === n.ref_id) : null;
+  const orderId = order?.id || ret?.order_id || "";
+  const acts = `${orderId ? `<button class="nc-link" data-action="open-notification-order" data-order-id="${escapeHTML(orderId)}">فتح الطلب</button>` : ""}${targetType && targetType !== "return" ? `<button class="nc-link" data-action="open-notification-target" data-target-type="${targetType}" data-target-id="${escapeHTML(n.ref_id)}" data-kind="${escapeHTML(n.kind)}">فتح</button>` : ""}`;
   return `<article class="order-card nc${n.read_at ? "" : " notification-unread"}"><span class="nc-dot" aria-hidden="true"></span><div class="nc-body"><strong>${escapeHTML(title)}</strong><span class="nc-when">${escapeHTML(shortWhen(n.created_at))}</span></div>${acts}</article>`;
 }
 
@@ -1497,6 +1550,7 @@ function deliverySection() {
       <div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>
       <div class="order-meta"><span>${escapeHTML(formatDate(item.created_at))}</span><strong>${escapeHTML(deliveryFeeLabel(item))}</strong></div>
       ${item.status === "new" ? `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="customer-cancel-delivery" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التعيين</button></div>` : ""}
+      ${item.status === "delivered" && CONFIG.receiptConfirmEnabled ? (item.customer_confirmed_at ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="customer-confirm-delivery" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أكد إنك استلمت الطلب</button></div>`) : ""}
     </article>`);
   return `
     <section class="page-panel delivery-panel" id="delivery-request">
@@ -1568,6 +1622,26 @@ function ordersView() {
     ${medicalNotesSection()}
     ${deliverySection()}
   `;
+}
+
+// Product decision (delegated by the founder, 2026-11-30): a delivered request the customer never
+// confirmed is marked «مسلَّم بدون تأكيد» in operations after 7 days. Nothing is auto-confirmed and no money moves.
+const NO_CONFIRM_DAYS = 7;
+
+function deliveredDaysWithoutConfirm(item) {
+  if (!item || item.status !== "delivered" || item.customer_confirmed_at) return null;
+  const stamp = item.delivered_at || item.updated_at;
+  const at = stamp ? new Date(stamp).getTime() : NaN;
+  if (!Number.isFinite(at)) return null;
+  const days = Math.floor((Date.now() - at) / 86400000);
+  return days >= 0 ? days : null;
+}
+
+function noConfirmFlag(item, role) {
+  if (role !== "staff") return "";
+  const days = deliveredDaysWithoutConfirm(item);
+  if (days === null || days < NO_CONFIRM_DAYS) return "";
+  return `<p class="no-confirm-flag">مسلَّم بدون تأكيد<span>عدّى ${escapeHTML(String(days))} يوم على التسليم والعميل ما أكّدش الاستلام.</span></p>`;
 }
 
 function deliveryMoneyLine(item, role) {
@@ -1732,7 +1806,7 @@ function deliveryQueueCards(role) {
       } else if (route && route.error) mapBlock = `<p class="form-error">${escapeHTML(route.error)}</p>`;
       else mapBlock = `<button class="btn btn-outline btn-small" data-action="delivery-map" data-request-id="${escapeHTML(item.id)}">عرض الاستلام والتسليم على الخريطة</button>`;
     }
-    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(item.ref)}</strong><span class="status-pill">${escapeHTML(statusLabel(item.status))}</span></div><div class="order-name">${escapeHTML(item.what_to_deliver)}</div>${cashBlock(item, role)}${mapBlock}<div class="order-meta"><span>من: ${escapeHTML(item.pickup_address)}</span></div><div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>${item.area ? `<div class="order-meta"><span>المنطقة: ${escapeHTML(item.area)}</span></div>` : ""}${deliveryMoneyLine(item, role)}${action}</article>`;
+    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(item.ref)}</strong><span class="status-pill">${escapeHTML(statusLabel(item.status))}</span></div><div class="order-name">${escapeHTML(item.what_to_deliver)}</div>${cashBlock(item, role)}${mapBlock}<div class="order-meta"><span>من: ${escapeHTML(item.pickup_address)}</span></div><div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>${item.area ? `<div class="order-meta"><span>المنطقة: ${escapeHTML(item.area)}</span></div>` : ""}${noConfirmFlag(item, role)}${deliveryMoneyLine(item, role)}${action}</article>`;
   }).join("");
 }
 
@@ -1757,7 +1831,7 @@ function operationsView() {
     offers: state.operationsOffers,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
-  }) + staffProductImportSection() + notificationsSection() + deliveryQueueSection("staff") + staffDeliveryTools();
+  }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview, (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test)) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
 }
 
 function crmView() {
@@ -1793,7 +1867,7 @@ function providerGuestView() {
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -1805,7 +1879,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + doctorProceduresSection() + doctorProcedureRecordSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
@@ -1947,7 +2021,9 @@ function orderModal() {
             <label>الماركة<input data-geo="make" maxlength="40" value="${escapeHTML(state.geoForm.make)}" placeholder="تويوتا"></label>
             <label>الموديل<input data-geo="model" maxlength="40" value="${escapeHTML(state.geoForm.model)}" placeholder="كورولا"></label>
             <label>رقم اللوحة<input data-geo="plate" maxlength="20" value="${escapeHTML(state.geoForm.plate)}" placeholder="أ ب ج 1234"></label>
+            <label>سنة الموديل<input data-geo="year" inputmode="numeric" maxlength="4" value="${escapeHTML(state.geoForm.year)}" placeholder="2015"></label>
             <label>اللون (اختياري)<input data-geo="color" maxlength="30" value="${escapeHTML(state.geoForm.color)}"></label>
+            <label>وصف العطل أو الطلب (اختياري)<textarea data-geo="fault" maxlength="300" rows="2" placeholder="مثال: العربية بتفصل بعد التشغيل بدقيقتين">${escapeHTML(state.geoForm.fault)}</textarea></label>
           </fieldset>` : ""}
           <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع والمنطقة ورقم العقار"></label>
           <label>ملاحظات إضافية<textarea name="notes" maxlength="500" rows="3" placeholder="تفاصيل تساعد مقدم الخدمة"></textarea></label>
@@ -2074,6 +2150,8 @@ function render() {
     ${modalView()}
     ${productSheetView()}
   `;
+  // A render must never look like a wiped form: put back whatever the customer already typed.
+  restoreDrafts(root);
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
   document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
@@ -2278,8 +2356,11 @@ async function fetchCustomerData() {
     soft(() => dataApi.getDoctors(), null).then((v) => { state.doctors = v; }),
     soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
     soft(() => dataApi.getNursingItems(), null).then((v) => { state.nursingItems = v; }),
-    soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }),
-    soft(() => dataApi.getMyConfirmedOrderIds(), []).then((v) => { state.confirmedOrderIds = v; }),
+    // Loyalty and receipt confirmation exist only on the test backend. Calling them on production
+    // returns 404 on every load, so the calls stay behind the flags that own them.
+    CONFIG.isTestBackend ? soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }) : Promise.resolve(),
+    CONFIG.returnsEnabled ? soft(() => dataApi.listReturns(), []).then((v) => { state.returns = v; }) : Promise.resolve(),
+    CONFIG.receiptConfirmEnabled ? soft(() => dataApi.getMyConfirmedOrderIds(), []).then((v) => { state.confirmedOrderIds = v; }) : Promise.resolve(),
     loadMedicalNotes(), loadCourses(), sessionsP, labP, productsP
   ]);
   const [orders, located, changes, notifications] = await hard;
@@ -2358,6 +2439,7 @@ async function refreshOperations() {
     try { state.deliveryAreas = await dataApi.getDeliveryAreas(); } catch { state.deliveryAreas = []; }
     try { state.clinicFees = state.profile?.role === "admin" ? await dataApi.getClinicFees() : {}; } catch { state.clinicFees = {}; }
     state.opsChangeRequests = await dataApi.getMyChangeRequests();
+    if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     state.view = "operations";
   } catch (error) {
     showToast(error.message, "error");
@@ -2365,6 +2447,33 @@ async function refreshOperations() {
   render();
 }
 
+
+// Returns (draft policy, TEST backend only). Every action reloads the list so all three roles see the same history.
+const inflightReturnActions = new Set();
+
+async function runReturnAction(fn, okMessage, key = "") {
+  if (CONFIG.isPublicPreview) throw new Error("المرتجعات متوقفة في نسخة المعاينة.");
+  if (!CONFIG.returnsEnabled) throw new Error("المرتجعات متاحة على نسخة الاختبار بس.");
+  if (!state.user?.id) throw new Error("سجل الدخول أولًا.");
+  // A tap that lands while the same action is still in flight must not send a second request.
+  const lock = key || "return-action";
+  if (inflightReturnActions.has(lock)) {
+    showToast("العملية دي شغالة بالفعل. استنى لما تخلص.", "info");
+    return;
+  }
+  inflightReturnActions.add(lock);
+  try {
+    await runWithBusyState(state, async () => {
+      render();
+      await fn();
+      try { state.returns = await dataApi.listReturns(); } catch { /* the toast below is still true; the next reload shows the list */ }
+      showToast(okMessage, "success");
+    });
+    render();
+  } finally {
+    inflightReturnActions.delete(lock);
+  }
+}
 
 async function refreshProvider() {
   const providerRoles = ["doctor", "technician", "teacher", "courier", "merchant"];
@@ -2378,10 +2487,14 @@ async function refreshProvider() {
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
     state.mySchedule = null;
     if (state.profile?.role === "doctor" && state.providerRecord?.id) {
       try { state.mySchedule = await dataApi.getMySchedule(state.providerRecord.id); } catch { state.mySchedule = null; }
+    }
+    if (state.profile?.role === "doctor") {
+      try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
     }
     state.deliveryQueue = null;
     if (state.profile?.role === "courier") {
@@ -2534,7 +2647,7 @@ async function submitAuth(form) {
 }
 
 function resetGeoForm() {
-  state.geoForm = { landmark: "", phone: "", make: "", model: "", plate: "", color: "", consent: false };
+  state.geoForm = { landmark: "", phone: "", make: "", model: "", plate: "", color: "", year: "", fault: "", consent: false };
 }
 
 function syncGeoForm(scope = root) {
@@ -2617,7 +2730,7 @@ async function loadProviderGeo(orderId) {
     } else {
       const links = directionsLinks(row.out_lat, row.out_lng);
       const tel = telHref(row.out_customer_phone);
-      const vehicle = row.out_vehicle_plate ? `<dt>السيارة</dt><dd>${escapeHTML(row.out_vehicle_make)} ${escapeHTML(row.out_vehicle_model)}${row.out_vehicle_color ? ` · ${escapeHTML(row.out_vehicle_color)}` : ""} · ${escapeHTML(row.out_vehicle_plate)}</dd>` : "";
+      const vehicle = row.out_vehicle_plate ? `<dt>السيارة</dt><dd>${escapeHTML(row.out_vehicle_make)} ${escapeHTML(row.out_vehicle_model)}${row.out_vehicle_color ? ` · ${escapeHTML(row.out_vehicle_color)}` : ""}${row.out_vehicle_year ? ` · موديل ${escapeHTML(String(row.out_vehicle_year))}` : ""} · ${escapeHTML(row.out_vehicle_plate)}</dd>${row.out_vehicle_fault ? `<dt>وصف العطل</dt><dd>${escapeHTML(row.out_vehicle_fault)}</dd>` : ""}` : "";
       state.geoCards[orderId] = { html: `<div class="geo-card">
         <div class="geo-map" data-geo-view data-lat="${escapeHTML(row.out_lat)}" data-lng="${escapeHTML(row.out_lng)}"></div>
         <dl>${row.out_landmark ? `<dt>علامة مميزة</dt><dd>${escapeHTML(row.out_landmark)}</dd>` : ""}${vehicle}</dl>
@@ -2732,7 +2845,7 @@ async function submitOrder(form) {
           await dataApi.saveOrderLocation(record.out_order_id, { lat: location.lat, lng: location.lng, accuracy: location.accuracy || null, landmark: geo.landmark, contactPhone: geo.phone, consent: true });
         }
         if (state.pendingService.sector === "car") {
-          await dataApi.saveOrderVehicle(record.out_order_id, { make: geo.make, model: geo.model, plate: geo.plate, color: geo.color });
+          await dataApi.saveOrderVehicle(record.out_order_id, { make: geo.make, model: geo.model, plate: geo.plate, color: geo.color, year: geo.year, fault: geo.fault });
         }
       } catch (error) {
         geoSaveError = error.message || "تعذر حفظ الموقع أو بيانات السيارة.";
@@ -2996,7 +3109,24 @@ root.addEventListener("click", async (event) => {
       await refreshMyOrders();
       if (action === "open-cart") window.scrollTo({ top: 0 });
     } else if (action === "open-notification-order") {
-      const card = document.getElementById(`order-${button.dataset.orderId}`);
+      const orderId = button.dataset.orderId;
+      let card = document.getElementById(`order-${orderId}`);
+      if (!card && orderId) {
+        // The notification names its order; fetch it by id instead of depending on the loaded list.
+        // A failed fetch must land on the readable message below, not an unhandled error.
+        let fetched = null;
+        try { fetched = await dataApi.getOrder(orderId); } catch { fetched = null; }
+        if (fetched && !(state.myOrders || []).some((o) => o.id === fetched.id)) {
+          state.myOrders = [fetched, ...(state.myOrders || [])];
+        }
+        if (fetched) {
+          const need = (state.myOrders || []).findIndex((o) => o.id === orderId) + 1;
+          if (need > (state.ordersLimit || ORDERS_PAGE_SIZE)) state.ordersLimit = need;
+          render();
+          await new Promise((r) => setTimeout(r, 60));
+          card = document.getElementById(`order-${orderId}`);
+        }
+      }
       if (!card) throw new Error("الطلب مش ظاهر في القائمة.");
       card.style.scrollMarginTop = "110px";
       card.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3321,6 +3451,16 @@ root.addEventListener("click", async (event) => {
         showToast("تم إلغاء طلب التوصيل.", "success");
       });
       render();
+    } else if (action === "customer-confirm-delivery") {
+      if (!CONFIG.receiptConfirmEnabled) throw new Error("تأكيد الاستلام غير متاح في هذه النسخة.");
+      if (!state.user?.id) throw new Error("سجل الدخول لتأكيد الاستلام.");
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.confirmDeliveryReceipt(button.dataset.requestId);
+        state.deliveries = await dataApi.getMyDeliveries();
+        showToast("تم تأكيد الاستلام، شكرًا ليك.", "success");
+      });
+      render();
     } else if (action === "nursing-time-skip") {
       state.nursingTimeRetry = null;
       render();
@@ -3334,6 +3474,37 @@ root.addEventListener("click", async (event) => {
         showToast("تم تأكيد الاستلام، شكرًا ليك", "success");
         render();
       });
+    } else if (action === "return-dispute") {
+      if (!window.confirm("هتعترض على رفض التاجر؟ الطلب هيروح لدعم وصلة.")) return;
+      await runReturnAction(() => dataApi.disputeReturn(button.dataset.returnId), "اتبعت اعتراضك لدعم وصلة.", `return-dispute:${button.dataset.returnId}`);
+    } else if (action === "return-cancel") {
+      if (!window.confirm("تلغي طلب المرتجع؟")) return;
+      await runReturnAction(() => dataApi.cancelReturn(button.dataset.returnId), "اتلغى طلب المرتجع.", `return-cancel:${button.dataset.returnId}`);
+    } else if (action === "return-confirm") {
+      const received = button.dataset.received === "yes";
+      if (!window.confirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل لما يتأكد كل اللي مستحق ليك." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة.")) return;
+      await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.", `return-confirm:${button.dataset.returnId}`);
+    } else if (action === "return-fee-confirm") {
+      const received = button.dataset.received === "yes";
+      if (!window.confirm(received ? "تأكد إنك استلمت رد رسوم التوصيل من وصلة." : "هتبلّغ إنك ما استلمتش رد رسوم التوصيل؟ دعم وصلة هيراجعه.")) return;
+      await runReturnAction(() => dataApi.confirmFeeRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام رد رسوم التوصيل." : "اتبلغ دعم وصلة إنك ما استلمتش رد الرسوم.", `return-fee-confirm:${button.dataset.returnId}:${received ? "yes" : "no"}`);
+    } else if (action === "return-photos") {
+      const box = button.closest(".ret-card")?.querySelector(".ret-photos");
+      const paths = String(button.dataset.paths || "").split("|").filter(Boolean);
+      if (box && !box.childElementCount) {
+        const urls = await Promise.all(paths.map((path) => dataApi.getReturnPhotoUrl(path).catch(() => "")));
+        urls.forEach((url) => { if (!url) return; const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; const img = document.createElement("img"); img.src = url; img.alt = "صورة المرتجع"; img.loading = "lazy"; a.appendChild(img); box.appendChild(a); });
+        if (!box.childElementCount) showToast("تعذر فتح الصور.", "error");
+      }
+    } else if (action === "return-other-amount") {
+      const note = window.prompt("اكتب المبلغ أو السبب اللي شايف إنه لسه مستحق (مثلًا رسوم التوصيل). المرتجع هيفضل مفتوح عند دعم وصلة.");
+      if (note === null) return;
+      await runReturnAction(() => dataApi.flagReturnOtherAmount(button.dataset.returnId, note), "اتبعت للدعم إن فيه مبلغ تاني مستحق، والمرتجع لسه مفتوح.", `return-other-amount:${button.dataset.returnId}`);
+    } else if (action === "return-start-review") {
+      await runReturnAction(() => dataApi.startReturnReview(button.dataset.returnId), "اتسجلت بداية المراجعة.", `return-start-review:${button.dataset.returnId}`);
+    } else if (action === "return-received") {
+      if (!window.confirm("تأكد إنك استلمت المنتج المرجع.")) return;
+      await runReturnAction(() => dataApi.markReturnReceived(button.dataset.returnId), "اتسجل استلام المنتج.", `return-received:${button.dataset.returnId}`);
     } else if (action === "customer-cancel-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
       if (CONFIG.isPublicPreview) throw new Error("إلغاء الطلبات متوقف في نسخة المعاينة.");
@@ -3464,6 +3635,53 @@ root.addEventListener("click", async (event) => {
         state.providerSaving = false;
         render();
       }
+    } else if (action === "doctor-load-procedures") {
+      if (state.profile?.role !== "doctor") throw new Error("غير مصرح بعرض إجراءات الحجز.");
+      const orderId = button.dataset.orderId;
+      state.providerSaving = true;
+      render();
+      try {
+        state.doctorOrderProcedures[orderId] = await dataApi.getOrderProcedures(orderId);
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
+    } else if (action === "doctor-save-procedures") {
+      if (state.profile?.role !== "doctor") throw new Error("غير مصرح بتسجيل إجراءات الزيارة.");
+      const orderId = button.dataset.orderId;
+      const card = button.closest(".order-card");
+      const performed = [];
+      const cancelled = [];
+      (card ? [...card.querySelectorAll("input[type=radio]:checked")] : []).forEach((r) => {
+        const id = r.name.replace(/^p_/, "");
+        (r.value === "performed" ? performed : cancelled).push(id);
+      });
+      if (!performed.length && !cancelled.length) throw new Error("علّم إجراء واحد على الأقل.");
+      state.providerSaving = true;
+      render();
+      try {
+        await dataApi.doctorRecordVisitOutcome(orderId, performed, cancelled, false);
+        showToast("اتسجلت نتيجة الزيارة.", "success");
+        delete state.doctorOrderProcedures[orderId];
+        await refreshProvider();
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
+    } else if (action === "doctor-record-visit-outcome") {
+      if (state.profile?.role !== "doctor") throw new Error("غير مصرح بتسجيل إجراءات الزيارة.");
+      const orderId = button.dataset.orderId;
+      if (!window.confirm("تأكيد إن الزيارة دي ما اتعملش فيها أي إجراء إضافي غير الكشف؟ الإقرار ده هيتسجل في سجل الزيارة باسمك.")) return;
+      state.providerSaving = true;
+      render();
+      try {
+        await dataApi.doctorRecordVisitOutcome(orderId, null, null, true);
+        showToast("اتسجل في سجل الزيارة: لم تُنفّذ إجراءات إضافية.", "success");
+        await refreshProvider();
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
     } else if (action === "approve-provider") {
       if (CONFIG.isPublicPreview) throw new Error("الاعتماد متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح باعتماد مقدم الخدمة.");
@@ -3568,6 +3786,10 @@ root.addEventListener("submit", async (event) => {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
+  // Keep the typed values before anything can re-render, then stop on the wrong field only.
+  captureDraft(form);
+  if (validateForm(form).length) return;
+  let submitted = false;
 
   try {
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
@@ -4148,6 +4370,25 @@ root.addEventListener("submit", async (event) => {
         render();
       }
     }
+    if (form.dataset.form && form.dataset.form.startsWith("return-")) {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const id = form.dataset.returnId;
+      const kind = form.dataset.form;
+      if (kind === "return-request") {
+        let photosFailed = false;
+        await runReturnAction(async () => { const res = await dataApi.requestReturn(form.dataset.orderId, values.qty, values.kind, values.note, form.querySelector("input[name=photos]")?.files); photosFailed = res?.photosFailed === true; }, "اتبعت طلب المرتجع للتاجر.", `return-request:${form.dataset.orderId}`);
+        if (photosFailed) showToast("اتبعت الطلب، لكن الصور ما اترفعتش. كلم خدمة العملاء لو محتاج تضيفها.", "error");
+      }
+      else if (kind === "return-approve") await runReturnAction(() => dataApi.approveReturn(id, values.handover), "وافقت على المرتجع.", `return-approve:${id}`);
+      else if (kind === "return-reject") await runReturnAction(() => dataApi.rejectReturn(id, values.code, values.note), "اتسجل رفض المرتجع والعميل يقدر يعترض.", `return-reject:${id}`);
+      else if (kind === "return-inspect") await runReturnAction(() => dataApi.inspectReturn(id, values.note), "اتسجل الفحص.", `return-inspect:${id}`);
+      else if (kind === "return-refund") await runReturnAction(() => dataApi.recordReturnRefund(id, values.amount), "اتسجل رد المبلغ، والمرتجع مستني تأكيد العميل.", `return-refund:${id}`);
+      else if (kind === "return-fee") await runReturnAction(() => dataApi.staffRecordFeeRefund(id, values.amount, values.note), "اتسجل رد رسوم التوصيل من وصلة.", `return-fee:${id}`);
+      else if (kind === "return-staff") await runReturnAction(() => dataApi.staffResolveReturn(id, values.action, values.note), "اتسجل قرار الدعم.", `return-staff:${id}`);
+      else if (kind === "return-fee-custody-issue") await runReturnAction(() => dataApi.staffIssueFeeCustody(id, values.courier_id, values.amount, values.note), "اتسجلت عهدة رد الرسوم مع المندوب.", `return-fee-custody-issue:${id}`);
+      else if (kind === "return-fee-custody-return") await runReturnAction(() => dataApi.staffReturnFeeCustody(form.dataset.custodyId, state.user?.id, values.note), "اتسجل رجوع العهدة للإدارة.", `return-fee-custody-return:${form.dataset.custodyId}`);
+      return;
+    }
     if (form.dataset.form === "dispatch-order") {
       if (CONFIG.isPublicPreview) throw new Error("التحويل متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح.");
@@ -4270,9 +4511,19 @@ root.addEventListener("submit", async (event) => {
         render();
       }
     }
+    submitted = true;
   } catch (error) {
-    render();
-    showToast(error.message || "تعذر إكمال العملية.", "error");
+    // Never re-render the form away on an error: the customer keeps every field he filled.
+    const message = error.message || "تعذر إكمال العملية.";
+    if (form.isConnected === false) {
+      render();
+      showFormError(root.querySelector(`form[data-form="${form.dataset.form}"]`) || form, message);
+    } else {
+      showFormError(form, message);
+    }
+    showToast(message, "error");
+  } finally {
+    if (submitted) { clearDraft(form); render(); }
   }
 });
 
@@ -4290,7 +4541,13 @@ const syncCartBar = () => {
 window.addEventListener("scroll", () => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }, { passive: true });
 window.addEventListener("hashchange", () => setTimeout(syncCartBar, 400));
 new MutationObserver(() => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }).observe(root, { childList: true, subtree: true });
+root.addEventListener("input", (event) => {
+  const form = event.target?.closest?.("form[data-form]");
+  if (form) captureDraft(form);
+});
 root.addEventListener("change", async (event) => {
+  const typedForm = event.target?.closest?.("form[data-form]");
+  if (typedForm) captureDraft(typedForm);
   if (event.target?.name === "soldBy") { const lab = event.target.closest("form")?.querySelector(".step-field"); if (lab) lab.hidden = event.target.value !== "weight"; }
   if (event.target.matches?.("[data-edu-subject]")) { state.edu = { ...state.edu, subject: event.target.value }; render(); return; }
   if (event.target.matches?.("[data-ops-status], [data-ops-sector]")) {
@@ -4466,6 +4723,7 @@ async function init() {
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+      if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     } catch (error) {
       showToast(error.message, "error");
     }
@@ -4483,7 +4741,11 @@ async function init() {
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
+    if (state.profile?.role === "doctor") {
+      try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
+    }
   }
 
   render();
@@ -4493,6 +4755,23 @@ async function init() {
     navigator.serviceWorker.register("./sw.js").catch(() => {
       // Offline install is optional; the online app remains usable.
     });
+  }
+
+  // Fallback refresh so a new notification still reaches an open page if the live channel drops.
+  // It only runs while the tab is visible, and it never overlaps itself.
+  if (!window.__notifPoll) {
+    window.__notifPoll = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      if (!state.user?.id) return;
+      if (window.__notifBusy) return;
+      window.__notifBusy = true;
+      try {
+        const list = await dataApi.getMyNotifications();
+        state.notifications = Array.isArray(list) ? list : state.notifications;
+       
+        render();
+      } catch { /* offline: keep what is on screen */ } finally { window.__notifBusy = false; }
+    }, 60000);
   }
 }
 

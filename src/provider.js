@@ -47,6 +47,7 @@ function todaySection(orders, disabled, now) {
       '<span class="status-pill">' + e(statusLabel(o.status)) + '</span>' +
       (o.notes ? '<small>ملاحظات العميل: ' + e(o.notes) + '</small>' : '') + '</div>' +
       (action ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="clinic" data-order-id="' + e(o.id) + '" data-status="' + action[0] + '"' + (disabled ? ' disabled' : '') + '>' + action[1] + '</button>' : '') +
+      (o.status === "in_progress" ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>لم تُنفّذ إجراءات إضافية</button>' : '') +
       '</article>';
   }).join("");
   return '<section class="ops-section today-section"><div class="section-heading"><div><span class="eyebrow">النهارده</span><h2>مواعيد النهارده</h2></div><span class="today-count">' + list.length + '</span></div>' +
@@ -61,7 +62,7 @@ function salesSection(orders) {
     '<div class="stat-card"><span>تحتاج ردك</span><strong>' + m.replyCount + '</strong></div>' +
     '<div class="stat-card"><span>مبيعات مكتملة (' + m.doneCount + ')</span><strong>' + e(formatEGP(m.doneTotal)) + '</strong></div>' +
     '<div class="stat-card"><span>قيد التنفيذ (' + m.openCount + ')</span><strong>' + e(formatEGP(m.openTotal)) + '</strong></div></div>' +
-    '<p class="ops-muted">الأرقام من طلباتك الظاهرة هنا. عمولة وصلة بتتحسب عند اكتمال الطلب وبتظهر في كشف الحساب، مش مخصومة من الأرقام دي.</p></section>';
+    '<p class="ops-muted">الأرقام من طلباتك الظاهرة هنا. عمولة وصلة بتتحسب على النظام عند اكتمال الطلب، ومش مخصومة من الأرقام دي. مفيش كشف حساب في التطبيق لسه.</p></section>';
 }
 
 function providerFilterBar(active, orders) {
@@ -118,6 +119,9 @@ export function renderProviderView(options = {}) {
     const actionMarkup = storeMarkup ? storeMarkup : action
       ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="' + (isClinic ? "clinic" : "order") + '" data-order-id="' + e(order.id) + '" data-status="' + action[0] + '"' + (preview || saving ? " disabled" : "") + '>' + action[1] + '</button>'
       : "";
+    const visitMarkup = isClinic && order.status === "in_progress"
+      ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>لم تُنفّذ إجراءات إضافية</button>'
+      : "";
 
     return '<article class="provider-order-card">' +
       '<div class="provider-order-head"><div><strong>' + e(order.ref || "طلب وصلة") + '</strong><small>' + e(sectorLabel(order.sector)) + '</small>' + (order.product_id != null ? '<small class="provider-order-product">' + e(order.product_name || "منتج") + ' × ' + e(String(Number(order.quantity) || 1)) + '</small>' : "") + '</div>' +
@@ -127,8 +131,10 @@ export function renderProviderView(options = {}) {
       '<span>العنوان: ' + e(order.address || "لم يسجل عنوان") + '</span>' +
       '<span>السعر: ' + (order.price_egp == null ? "يتحدد بالاتفاق" : e(formatEGP(order.price_egp))) + '</span>' +
       (order.scheduled_at ? '<span>الموعد: ' + e(formatDate(order.scheduled_at)) + '</span>' : "") +
+      (order.vehicle_make ? '<span>السيارة: ' + e(order.vehicle_make) + ' ' + e(order.vehicle_model || "") + (order.vehicle_year ? ' · موديل ' + e(String(order.vehicle_year)) : "") + (order.vehicle_plate ? ' · ' + e(order.vehicle_plate) : "") + '</span>' : "") +
+      (order.vehicle_fault ? '<span>وصف العطل: ' + e(order.vehicle_fault) + '</span>' : "") +
       (order.notes ? '<span>ملاحظات العميل: ' + e(order.notes) + '</span>' : "") +
-      '</div>' + (!["done", "cancelled"].includes(order.status) && order.sector !== "clinic" ? '<div class="provider-order-actions"><button class="btn btn-outline btn-small" data-action="geo-open" data-order-id="' + e(order.id) + '">موقع العميل والاتجاهات</button></div>' + geoCardHtml(geoCards[order.id]) : "") + (actionMarkup ? '<div class="provider-order-actions">' + actionMarkup + '</div>' : "") +
+      '</div>' + (!["done", "cancelled"].includes(order.status) && order.sector !== "clinic" ? '<div class="provider-order-actions"><button class="btn btn-outline btn-small" data-action="geo-open" data-order-id="' + e(order.id) + '">موقع العميل والاتجاهات</button></div>' + geoCardHtml(geoCards[order.id]) : "") + ((actionMarkup || visitMarkup) ? '<div class="provider-order-actions">' + actionMarkup + visitMarkup + '</div>' : "") +
       '</article>';
   }).join("") + (ordersPage.remaining ? '<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="providerOrders">عرض ' + ordersPage.remaining + ' أخرى</button>' : "");
 

@@ -67,6 +67,21 @@ export function formatEGP(value) {
   }).format(amount);
 }
 
+// Amounts that can carry piasters (a proportional fee refund) keep their exact value: rounding them to
+// whole pounds would show the customer a different number from the one recorded.
+export function formatEGPExact(value) {
+  if (value === null || value === undefined || value === "") return "غير محدد";
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "غير محدد";
+  const hasFraction = Math.abs(amount - Math.round(amount)) > 0.004;
+  return new Intl.NumberFormat("ar-EG", {
+    style: "currency",
+    currency: "EGP",
+    minimumFractionDigits: hasFraction ? 2 : 0,
+    maximumFractionDigits: 2
+  }).format(amount);
+}
+
 export function formatDate(value) {
   if (!value) return "لم يحدد";
   const date = new Date(value);

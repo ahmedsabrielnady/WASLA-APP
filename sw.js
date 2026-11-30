@@ -1,4 +1,4 @@
-const CACHE_NAME = "wasla-shell-v8";
+const CACHE_NAME = "wasla-shell-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -65,6 +65,7 @@ self.addEventListener("push", (event) => {
     body: "عندك إشعار جديد في وصلة",
     icon: "./wasla-icon.svg",
     tag: "wasla-generic",
+    vibrate: [40, 60, 40],
     data: { url: "./" }
   }));
 });
