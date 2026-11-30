@@ -1135,7 +1135,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return null;
     const query = new URLSearchParams({
-      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,created_at" + DELIVERY_FEE_COLUMNS,
+      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,created_at" + (CONFIG.receiptConfirmEnabled ? ",customer_confirmed_at" : "") + DELIVERY_FEE_COLUMNS,
       order: "created_at.desc",
       limit: "20"
     });
