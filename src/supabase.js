@@ -1161,7 +1161,7 @@ export const dataApi = {
     const cols = "id,order_id,status,referral_label,created_at,performed_at,decided_at";
     try {
       return await request(`/rest/v1/consultation_procedures?${new URLSearchParams({
-        select: cols + ",procedure:procedure_types(name),order:orders(ref,scheduled_at)",
+        select: cols + ",procedure:procedure_types(name)",
         order: "created_at.desc",
         limit: "50"
       })}`, { token });
