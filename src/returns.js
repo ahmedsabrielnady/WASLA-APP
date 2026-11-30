@@ -34,6 +34,8 @@ export const DEFECT_REJECTION_LABEL = {
   other: "سبب تاني (اكتب السبب)"
 };
 
+const NOTE_LABEL = { ...DEFECT_REJECTION_LABEL, ...MIND_REJECTION_LABEL };
+
 const ROLE_LABEL = { customer: "العميل", merchant: "التاجر", staff: "دعم وصلة", admin: "دعم وصلة", system: "تلقائي" };
 
 const ESCALATION_TEXT = {
@@ -69,7 +71,7 @@ function disabledAttr(disabled) { return disabled ? "disabled" : ""; }
 function timeline(events) {
   const list = Array.isArray(events) ? events : [];
   if (!list.length) return "";
-  return `<ol class="ret-tl">${list.map((e) => `<li><strong>${escapeHTML(RETURN_STATUS_LABEL[e.to] || e.to)}</strong><span>${escapeHTML(ROLE_LABEL[e.role] || "")}${e.at ? ` · ${escapeHTML(when(e.at))}` : ""}</span>${e.note ? `<p>${escapeHTML(e.note)}</p>` : ""}</li>`).join("")}</ol>`;
+  return `<ol class="ret-tl">${list.map((e) => `<li><strong>${escapeHTML(RETURN_STATUS_LABEL[e.to] || e.to)}</strong><span>${escapeHTML(ROLE_LABEL[e.role] || "")}${e.at ? ` · ${escapeHTML(when(e.at))}` : ""}</span>${e.note ? `<p>${escapeHTML(NOTE_LABEL[e.note] || e.note)}</p>` : ""}</li>`).join("")}</ol>`;
 }
 
 function shippingLine(r) {
@@ -159,6 +161,7 @@ export function customerReturnPanel(order, returns, busy = false) {
     html += `<details class="ret-request"><summary>طلب مرتجع</summary>
       <form class="ret-form" data-form="return-request" data-order-id="${escapeHTML(order.id)}">
         <p class="muted">مسودة سياسة تحت المراجعة القانونية. المرتجع للسلع بس. الفلوس بترجع كاش من التاجر وانت بتأكد استلامها.</p>
+        <p class="muted ret-note">في النسخة التجريبية: رفع الصور مش متاح لسه، ورسوم التوصيل مش داخلة في حساب الرد التجريبي. ده مش بيلغي أي حق ليك قانونًا.</p>
         ${qtyField}
         <fieldset><legend>السبب</legend>
           <label class="check-row"><input type="radio" name="kind" value="defect" required><span>${escapeHTML(RETURN_KIND_LABEL.defect)} (المدة أطول، من غير تكلفة عليك)</span></label>
