@@ -2090,7 +2090,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return null;
     const query = new URLSearchParams({
-      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,courier_id,created_at" + DELIVERY_FEE_COLUMNS,
+      select: "id,ref,pickup_address,dropoff_address,what_to_deliver,status,courier_id,created_at" + (CONFIG.receiptConfirmEnabled ? ",customer_confirmed_at,delivered_at" : "") + DELIVERY_FEE_COLUMNS,
       order: "created_at.desc",
       limit: "50"
     });
@@ -2100,7 +2100,7 @@ export const dataApi = {
       } catch (inner) {
         // Fee columns exist only after the promo draft; fall back to the base columns.
         if (!/customer_fee_egp|promo_applied|courier_pay_egp|order_id|area|zone/.test(String(inner?.message))) throw inner;
-        query.set("select", "id,ref,pickup_address,dropoff_address,what_to_deliver,status,courier_id,created_at");
+        query.set("select", "id,ref,pickup_address,dropoff_address,what_to_deliver,status,courier_id,created_at" + (CONFIG.receiptConfirmEnabled ? ",customer_confirmed_at,delivered_at" : ""));
         return await request(`/rest/v1/delivery_requests?${query}`, { token: session.access_token });
       }
     } catch (error) {
