@@ -47,7 +47,7 @@ function todaySection(orders, disabled, now) {
       '<span class="status-pill">' + e(statusLabel(o.status)) + '</span>' +
       (o.notes ? '<small>ملاحظات العميل: ' + e(o.notes) + '</small>' : '') + '</div>' +
       (action ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="clinic" data-order-id="' + e(o.id) + '" data-status="' + action[0] + '"' + (disabled ? ' disabled' : '') + '>' + action[1] + '</button>' : '') +
-      (o.status === "in_progress" ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>تسجيل إجراءات الزيارة</button>' : '') +
+      (o.status === "in_progress" ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>لم تُنفّذ إجراءات إضافية</button>' : '') +
       '</article>';
   }).join("");
   return '<section class="ops-section today-section"><div class="section-heading"><div><span class="eyebrow">النهارده</span><h2>مواعيد النهارده</h2></div><span class="today-count">' + list.length + '</span></div>' +
@@ -120,7 +120,7 @@ export function renderProviderView(options = {}) {
       ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="' + (isClinic ? "clinic" : "order") + '" data-order-id="' + e(order.id) + '" data-status="' + action[0] + '"' + (preview || saving ? " disabled" : "") + '>' + action[1] + '</button>'
       : "";
     const visitMarkup = isClinic && order.status === "in_progress"
-      ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>تسجيل إجراءات الزيارة</button>'
+      ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>لم تُنفّذ إجراءات إضافية</button>'
       : "";
 
     return '<article class="provider-order-card">' +
