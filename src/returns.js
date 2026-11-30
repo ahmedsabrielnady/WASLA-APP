@@ -102,9 +102,16 @@ function facts(r, role) {
   if (r.refund_recorded_egp != null && r.status !== "inspected") out.push(`<p class="order-detail"><b>المبلغ اللي سجله التاجر:</b> ${escapeHTML(formatEGP(r.refund_recorded_egp))}${Number(r.dispute_egp) > 0 ? ` · الفرق المتنازع عليه ${escapeHTML(formatEGP(r.dispute_egp))}` : ""}</p>`);
   if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
   if (Number(r.delivery_fee_egp) > 0 && !(Number(r.wasla_fee_refund_due_egp) > 0)) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))} مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
-  if (Number(r.wasla_fee_refund_due_egp) > 0) out.push(r.wasla_fee_refund_recorded_egp != null
-    ? `<p class="order-detail"><b>رد رسوم التوصيل:</b> وصلة سجلت رد ${escapeHTML(formatEGP(r.wasla_fee_refund_recorded_egp))} (رسوم التوصيل الأصلية) من حسابها، مش من التاجر.</p>`
-    : `<p class="order-detail"><b>رد رسوم التوصيل:</b> لأن ده عيب أو عدم مطابقة، وصلة هترد رسوم التوصيل الأصلية ${escapeHTML(formatEGP(r.wasla_fee_refund_due_egp))} من حسابها، مش من التاجر. لسه ما اتسجلش.</p>`);
+  if (Number(r.wasla_fee_refund_due_egp) > 0) {
+    const fee = escapeHTML(formatEGP(r.wasla_fee_refund_due_egp));
+    let t;
+    if (r.wasla_fee_refund_recorded_egp == null) t = `لأن ده عيب أو عدم مطابقة، وصلة هترد رسوم التوصيل الأصلية ${fee} من حسابها، مش من التاجر. لسه ما اتسجلش.`;
+    else if (r.wasla_fee_refund_confirmed_at) t = `وصلة رددت رسوم التوصيل الأصلية ${fee} من حسابها، وانت أكدت استلامها.`;
+    else if (r.wasla_fee_refund_disputed_at) t = `وصلة سجلت رد ${fee}، وانت بلّغت إنك ما استلمتهوش. دعم وصلة بيراجع ومحتاج يسجل تفاصيل الرد.`;
+    else t = `وصلة سجلت رد ${fee} (رسوم التوصيل الأصلية) من حسابها، مش من التاجر. تسجيلها مش إثبات إنك استلمته: أكد الاستلام أو بلّغ إنه ما وصلش.`;
+    out.push(`<p class="order-detail"><b>رد رسوم التوصيل:</b> ${t}</p>`);
+    if (r.status === "refund_confirmed") out.push(`<p class="order-detail">قيمة السلع اتأكدت، والمرتجع مفتوح لحد ما يتأكد رد رسوم التوصيل.</p>`);
+  }
   else if (r.fee_partial_open) out.push(`<p class="order-detail"><b>رسوم التوصيل:</b> رد الرسوم في المرتجع الجزئي لسه مش محسوم، وبيتراجع مع دعم وصلة.</p>`);
   if (Array.isArray(r.photo_paths) && r.photo_paths.length) out.push(`<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-photos" data-return-id="${escapeHTML(r.id)}" data-paths="${escapeHTML(r.photo_paths.join("|"))}">عرض الصور (${r.photo_paths.length})</button></div><div class="ret-photos" aria-live="polite"></div>`);
   if (r.status === "closed") out.push(`<p class="order-detail">${r.outcome === "refunded" ? "اتقفل بتأكيد العميل استلام المبلغ." : r.outcome === "cancelled_by_customer" ? "العميل ألغى الطلب." : "اتقفل بقرار دعم وصلة."}</p>`);
@@ -113,7 +120,18 @@ function facts(r, role) {
 
 function pill(status) { return `<span class="status-pill ret-st-${escapeHTML(status)}"><i></i>${escapeHTML(RETURN_STATUS_LABEL[status] || status)}</span>`; }
 
+function customerFeeButtons(r, busy) {
+  if (r.wasla_fee_refund_recorded_egp == null || r.wasla_fee_refund_confirmed_at || r.wasla_fee_refund_disputed_at || r.status === "closed") return "";
+  const d = disabledAttr(busy);
+  const id = escapeHTML(r.id);
+  return `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="return-fee-confirm" data-received="yes" data-return-id="${id}" ${d}>استلمت رد رسوم التوصيل</button><button class="btn btn-outline btn-small" data-action="return-fee-confirm" data-received="no" data-return-id="${id}" ${d}>ما استلمتش رد الرسوم</button></div>`;
+}
+
 function customerActions(r, busy) {
+  return customerActionsMain(r, busy) + customerFeeButtons(r, busy);
+}
+
+function customerActionsMain(r, busy) {
   const d = disabledAttr(busy);
   const id = escapeHTML(r.id);
   if (r.status === "rejected") return `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-dispute" data-return-id="${id}" ${d}>اعتراض على الرفض</button></div>`;
@@ -142,9 +160,10 @@ function merchantActions(r, busy) {
 // Wasla-funded refund of the original delivery fee (defect or non-conformity, whole line). Staff records the exact due amount only.
 function feeRefundForm(r, busy) {
   const due = Number(r.wasla_fee_refund_due_egp);
-  if (!(due > 0) || r.wasla_fee_refund_recorded_egp != null) return "";
-  if (!["inspected", "refund_recorded", "refund_confirmed"].includes(r.status) && !(r.status === "closed" && r.outcome === "refunded")) return "";
-  return `<form class="ret-form" data-form="return-fee" data-return-id="${escapeHTML(r.id)}"><p class="muted">رد رسوم التوصيل الأصلية للعميل من حساب وصلة: ${escapeHTML(formatEGP(due))}. سجّل بعد ما ترد للعميل فعلًا.</p><input type="hidden" name="amount" value="${escapeHTML(String(due))}"><label>ملاحظة (اختياري)<input name="note" maxlength="300"></label><button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>سجّل رد الرسوم (${escapeHTML(formatEGP(due))})</button></form>`;
+  const disputed = Boolean(r.wasla_fee_refund_disputed_at);
+  if (!(due > 0) || (r.wasla_fee_refund_recorded_egp != null && !disputed)) return "";
+  if (!["inspected", "refund_recorded", "refund_confirmed"].includes(r.status)) return "";
+  return `<form class="ret-form" data-form="return-fee" data-return-id="${escapeHTML(r.id)}"><p class="muted">${disputed ? "العميل بلّغ إنه ما استلمش رد الرسوم. اكتب تفاصيل الرد وسجّله تاني." : "رد رسوم التوصيل الأصلية للعميل من حساب وصلة: " + escapeHTML(formatEGP(due)) + ". سجّل بعد ما ترد للعميل فعلًا. التسجيل مش إثبات استلام، والعميل هو اللي بيأكد."}</p><input type="hidden" name="amount" value="${escapeHTML(String(due))}"><label>${disputed ? "تفاصيل الرد (مطلوبة)" : "ملاحظة (اختياري)"}<input name="note" maxlength="300" ${disputed ? "minlength=\"3\" required" : ""}></label><button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>سجّل رد الرسوم (${escapeHTML(formatEGP(due))})</button></form>`;
 }
 
 function staffActions(r, busy) {
