@@ -41,7 +41,7 @@ const ROLE_LABEL = { customer: "العميل", merchant: "التاجر", staff: 
 const ESCALATION_TEXT = {
   rejection_disputed: "العميل اعترض على الرفض، والطلب عند دعم وصلة.",
   merchant_late: "التاجر اتأخر عن الرد، والطلب عند دعم وصلة.",
-  amount_dispute: "المبلغ المسجل أقل من المستحق، والفرق عند دعم وصلة.",
+  amount_dispute: "فيه مبلغ متنازع عليه، والطلب مفتوح عند دعم وصلة.",
   refund_not_received: "العميل بيقول إنه ما استلمش المبلغ، والطلب عند دعم وصلة."
 };
 
