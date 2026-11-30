@@ -420,6 +420,43 @@ function sectorView() {
   `;
 }
 
+const TRACK_STEPS = [
+  { label: "استلمنا طلبك", statuses: ["new"] },
+  { label: "التاجر بيجهّز الأصناف", statuses: ["confirmed", "accepted", "preparing"] },
+  { label: "المندوب في الطريق", statuses: ["assigned", "picked_up"] },
+  { label: "وصل لحد عندك", statuses: ["delivered", "done"] }
+];
+
+function trackStepIndex(status) {
+  const index = TRACK_STEPS.findIndex((step) => step.statuses.includes(status));
+  return index < 0 ? 0 : index;
+}
+
+function storeTrackCard(order, tracking, events) {
+  const current = trackStepIndex(tracking.status);
+  const stamp = (statuses) => {
+    const hit = events.find((entry) => statuses.includes(entry.status));
+    return hit ? shortWhen(hit.at) : "";
+  };
+  const steps = TRACK_STEPS.map((step, index) => {
+    const when = stamp(step.statuses);
+    const cls = index < current ? "is-done" : index === current ? "is-now" : "";
+    return `<li class="${cls}"><span class="tl-dot" aria-hidden="true"></span><div><strong>${escapeHTML(step.label)}</strong>${when ? `<small>${escapeHTML(when)}</small>` : ""}</div></li>`;
+  }).join("");
+  const total = Number(order.price_egp);
+  const hasTotal = Number.isFinite(total) && total > 0;
+  const courierLine = current >= 2 ? "في الطريق إليك" : "هيتحدد قبل التحرك";
+  return `
+    <div class="track-card"><ol class="track-steps">${steps}</ol></div>
+    <div class="track-courier"><div class="tc-body"><strong>المندوب</strong><small>${escapeHTML(courierLine)}</small></div></div>
+    <div class="track-sum">
+      <div class="ts-row"><span>الطلب</span><strong>${escapeHTML(orderItemName(order))}</strong></div>
+      <div class="ts-row"><span>الدفع</span><strong>عند الاستلام</strong></div>
+      ${hasTotal ? `<div class="ts-row is-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(total))}</strong></div>` : ""}
+    </div>
+    <p class="track-note">هنقولك أول ما يتحرك، مش هنزعجك كل دقيقة.</p>`;
+}
+
 function orderTrackingPanel(order) {
   if (state.trackingOrderId !== order.id) return "";
   if (state.trackingLoadingId === order.id) {
@@ -435,7 +472,8 @@ function orderTrackingPanel(order) {
     : "";
   return `
     <section class="order-tracking-panel" aria-label="تفاصيل متابعة الطلب">
-      <div class="tracking-summary"><strong>الحالة الحالية</strong><span>${escapeHTML(statusLabel(tracking.status))}</span></div>
+      <div class="track-head"><span class="track-ref" dir="ltr">#${escapeHTML(String(tracking.ref || order.ref || "").replace(/^[A-Za-z]+-/, ""))}</span><span class="status-pill st-${escapeHTML(tracking.status)}"><i></i>${escapeHTML(statusLabel(tracking.status))}</span></div>
+      ${tracking.sector === "store" ? storeTrackCard(order, tracking, events) : `<div class="tracking-summary"><strong>الحالة الحالية</strong><span>${escapeHTML(statusLabel(tracking.status))}</span></div>`}
       ${tracking.scheduled_at ? `<p class="tracking-schedule">الموعد: ${escapeHTML(formatDate(tracking.scheduled_at))}</p>` : ""}
       ${queue}
       <strong class="tracking-heading">سجل التحديثات</strong>
@@ -1409,6 +1447,15 @@ function storeHero(category, title, intro, sectorKey = category) {
   return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${kick}</span><h2>${head}</h2><p>${escapeHTML(intro)}</p></div>`;
 }
 
+function storeHeadCard(title) {
+  const initial = String(title || "و").trim().charAt(0);
+  return `<div class="store-head-card">
+    <span class="store-head-avatar" aria-hidden="true">${escapeHTML(initial)}</span>
+    <div class="store-head-body"><strong>${escapeHTML(title)}</strong><small>توصيل لبابك · الدفع عند الاستلام</small></div>
+    <span class="store-head-badge">شبين القناطر</span>
+  </div>`;
+}
+
 function productCard(p, category) {
   const price = p.discount_price_egp ?? p.price_egp;
   const sheetProduct = needsSheet(p);
@@ -1425,11 +1472,14 @@ function productCard(p, category) {
     : `<button type="button" class="add-btn" aria-label="أضف ${escapeHTML(cleanName)} للسلة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button>`;
   const wk = isWeightProduct(p);
   const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
-  return `<article class="product-card pcv2" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
-    <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}<div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div></div>
-    <h3>${escapeHTML(cleanName)}</h3>
-    <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
-    <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
+  return `<article class="product-card pcv2 pcrow" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
+    <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
+    <div class="pc-body">
+      <h3>${escapeHTML(cleanName)}</h3>
+      <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
+      <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
+    </div>
+    <div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div>
   </article>`;
 }
 
@@ -1470,7 +1520,8 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   {
     return `
     <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
-      ${group ? "" : storeHero(category, title, intro, sectorKey)}
+      ${group || category === "market" ? "" : storeHero(category, title, intro, sectorKey)}
+      ${category === "market" ? storeHeadCard(def?.title || "سوبر ماركت") : ""}
       ${group ? "" : '<p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>'}
       ${head2}
       ${searchBox}
