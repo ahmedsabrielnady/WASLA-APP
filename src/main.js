@@ -2379,17 +2379,30 @@ async function refreshOperations() {
 
 
 // Returns (draft policy, TEST backend only). Every action reloads the list so all three roles see the same history.
-async function runReturnAction(fn, okMessage) {
+const inflightReturnActions = new Set();
+
+async function runReturnAction(fn, okMessage, key = "") {
   if (CONFIG.isPublicPreview) throw new Error("المرتجعات متوقفة في نسخة المعاينة.");
   if (!CONFIG.returnsEnabled) throw new Error("المرتجعات متاحة على نسخة الاختبار بس.");
   if (!state.user?.id) throw new Error("سجل الدخول أولًا.");
-  await runWithBusyState(state, async () => {
+  // A tap that lands while the same action is still in flight must not send a second request.
+  const lock = key || "return-action";
+  if (inflightReturnActions.has(lock)) {
+    showToast("العملية دي شغالة بالفعل. استنى لما تخلص.", "info");
+    return;
+  }
+  inflightReturnActions.add(lock);
+  try {
+    await runWithBusyState(state, async () => {
+      render();
+      await fn();
+      try { state.returns = await dataApi.listReturns(); } catch { /* the toast below is still true; the next reload shows the list */ }
+      showToast(okMessage, "success");
+    });
     render();
-    await fn();
-    try { state.returns = await dataApi.listReturns(); } catch { /* the toast below is still true; the next reload shows the list */ }
-    showToast(okMessage, "success");
-  });
-  render();
+  } finally {
+    inflightReturnActions.delete(lock);
+  }
 }
 
 async function refreshProvider() {
@@ -3378,18 +3391,18 @@ root.addEventListener("click", async (event) => {
       });
     } else if (action === "return-dispute") {
       if (!window.confirm("هتعترض على رفض التاجر؟ الطلب هيروح لدعم وصلة.")) return;
-      await runReturnAction(() => dataApi.disputeReturn(button.dataset.returnId), "اتبعت اعتراضك لدعم وصلة.");
+      await runReturnAction(() => dataApi.disputeReturn(button.dataset.returnId), "اتبعت اعتراضك لدعم وصلة.", `return-dispute:${button.dataset.returnId}`);
     } else if (action === "return-cancel") {
       if (!window.confirm("تلغي طلب المرتجع؟")) return;
-      await runReturnAction(() => dataApi.cancelReturn(button.dataset.returnId), "اتلغى طلب المرتجع.");
+      await runReturnAction(() => dataApi.cancelReturn(button.dataset.returnId), "اتلغى طلب المرتجع.", `return-cancel:${button.dataset.returnId}`);
     } else if (action === "return-confirm") {
       const received = button.dataset.received === "yes";
       if (!window.confirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل لما يتأكد كل اللي مستحق ليك." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة.")) return;
-      await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.");
+      await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.", `return-confirm:${button.dataset.returnId}`);
     } else if (action === "return-fee-confirm") {
       const received = button.dataset.received === "yes";
       if (!window.confirm(received ? "تأكد إنك استلمت رد رسوم التوصيل من وصلة." : "هتبلّغ إنك ما استلمتش رد رسوم التوصيل؟ دعم وصلة هيراجعه.")) return;
-      await runReturnAction(() => dataApi.confirmFeeRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام رد رسوم التوصيل." : "اتبلغ دعم وصلة إنك ما استلمتش رد الرسوم.");
+      await runReturnAction(() => dataApi.confirmFeeRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام رد رسوم التوصيل." : "اتبلغ دعم وصلة إنك ما استلمتش رد الرسوم.", `return-fee-confirm:${button.dataset.returnId}:${received ? "yes" : "no"}`);
     } else if (action === "return-photos") {
       const box = button.closest(".ret-card")?.querySelector(".ret-photos");
       const paths = String(button.dataset.paths || "").split("|").filter(Boolean);
@@ -3401,12 +3414,12 @@ root.addEventListener("click", async (event) => {
     } else if (action === "return-other-amount") {
       const note = window.prompt("اكتب المبلغ أو السبب اللي شايف إنه لسه مستحق (مثلًا رسوم التوصيل). المرتجع هيفضل مفتوح عند دعم وصلة.");
       if (note === null) return;
-      await runReturnAction(() => dataApi.flagReturnOtherAmount(button.dataset.returnId, note), "اتبعت للدعم إن فيه مبلغ تاني مستحق، والمرتجع لسه مفتوح.");
+      await runReturnAction(() => dataApi.flagReturnOtherAmount(button.dataset.returnId, note), "اتبعت للدعم إن فيه مبلغ تاني مستحق، والمرتجع لسه مفتوح.", `return-other-amount:${button.dataset.returnId}`);
     } else if (action === "return-start-review") {
-      await runReturnAction(() => dataApi.startReturnReview(button.dataset.returnId), "اتسجلت بداية المراجعة.");
+      await runReturnAction(() => dataApi.startReturnReview(button.dataset.returnId), "اتسجلت بداية المراجعة.", `return-start-review:${button.dataset.returnId}`);
     } else if (action === "return-received") {
       if (!window.confirm("تأكد إنك استلمت المنتج المرجع.")) return;
-      await runReturnAction(() => dataApi.markReturnReceived(button.dataset.returnId), "اتسجل استلام المنتج.");
+      await runReturnAction(() => dataApi.markReturnReceived(button.dataset.returnId), "اتسجل استلام المنتج.", `return-received:${button.dataset.returnId}`);
     } else if (action === "customer-cancel-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
       if (CONFIG.isPublicPreview) throw new Error("إلغاء الطلبات متوقف في نسخة المعاينة.");
@@ -4227,15 +4240,15 @@ root.addEventListener("submit", async (event) => {
       const kind = form.dataset.form;
       if (kind === "return-request") {
         let photosFailed = false;
-        await runReturnAction(async () => { const res = await dataApi.requestReturn(form.dataset.orderId, values.qty, values.kind, values.note, form.querySelector("input[name=photos]")?.files); photosFailed = res?.photosFailed === true; }, "اتبعت طلب المرتجع للتاجر.");
+        await runReturnAction(async () => { const res = await dataApi.requestReturn(form.dataset.orderId, values.qty, values.kind, values.note, form.querySelector("input[name=photos]")?.files); photosFailed = res?.photosFailed === true; }, "اتبعت طلب المرتجع للتاجر.", `return-request:${form.dataset.orderId}`);
         if (photosFailed) showToast("اتبعت الطلب، لكن الصور ما اترفعتش. كلم خدمة العملاء لو محتاج تضيفها.", "error");
       }
-      else if (kind === "return-approve") await runReturnAction(() => dataApi.approveReturn(id, values.handover), "وافقت على المرتجع.");
-      else if (kind === "return-reject") await runReturnAction(() => dataApi.rejectReturn(id, values.code, values.note), "اتسجل رفض المرتجع والعميل يقدر يعترض.");
-      else if (kind === "return-inspect") await runReturnAction(() => dataApi.inspectReturn(id, values.note), "اتسجل الفحص.");
-      else if (kind === "return-refund") await runReturnAction(() => dataApi.recordReturnRefund(id, values.amount), "اتسجل رد المبلغ، والمرتجع مستني تأكيد العميل.");
-      else if (kind === "return-fee") await runReturnAction(() => dataApi.staffRecordFeeRefund(id, values.amount, values.note), "اتسجل رد رسوم التوصيل من وصلة.");
-      else if (kind === "return-staff") await runReturnAction(() => dataApi.staffResolveReturn(id, values.action, values.note), "اتسجل قرار الدعم.");
+      else if (kind === "return-approve") await runReturnAction(() => dataApi.approveReturn(id, values.handover), "وافقت على المرتجع.", `return-approve:${id}`);
+      else if (kind === "return-reject") await runReturnAction(() => dataApi.rejectReturn(id, values.code, values.note), "اتسجل رفض المرتجع والعميل يقدر يعترض.", `return-reject:${id}`);
+      else if (kind === "return-inspect") await runReturnAction(() => dataApi.inspectReturn(id, values.note), "اتسجل الفحص.", `return-inspect:${id}`);
+      else if (kind === "return-refund") await runReturnAction(() => dataApi.recordReturnRefund(id, values.amount), "اتسجل رد المبلغ، والمرتجع مستني تأكيد العميل.", `return-refund:${id}`);
+      else if (kind === "return-fee") await runReturnAction(() => dataApi.staffRecordFeeRefund(id, values.amount, values.note), "اتسجل رد رسوم التوصيل من وصلة.", `return-fee:${id}`);
+      else if (kind === "return-staff") await runReturnAction(() => dataApi.staffResolveReturn(id, values.action, values.note), "اتسجل قرار الدعم.", `return-staff:${id}`);
       return;
     }
     if (form.dataset.form === "dispatch-order") {
