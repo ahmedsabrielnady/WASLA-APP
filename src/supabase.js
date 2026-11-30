@@ -433,6 +433,13 @@ async function compressIntakeImage(file) {
   throw new Error("الصورة كبيرة، جرب صورة تانية.");
 }
 
+async function returnRpc(name, body) {
+  assertLiveWritesAllowed("المرتجعات");
+  const session = await getValidSession();
+  if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+  return request(`/rest/v1/rpc/${name}`, { method: "POST", token: session.access_token, body });
+}
+
 export const dataApi = {
   async getProfile(userId) {
     const session = await getValidSession();
@@ -2096,6 +2103,51 @@ export const dataApi = {
       token: session.access_token,
       body: { p_order: orderId, p_reason: note || null }
     });
+  },
+
+  async listReturns() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/list_returns", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows : [];
+  },
+  async requestReturn(orderId, qty, kind, note = "") {
+    if (!orderId) throw new Error("الطلب غير محدد.");
+    const n = Number(qty);
+    if (!Number.isInteger(n) || n < 1) throw new Error("اكتب كمية صحيحة.");
+    if (!["defect", "change_of_mind"].includes(kind)) throw new Error("اختار سبب المرتجع.");
+    const text = String(note || "").trim();
+    if (text.length > 500) throw new Error("التفاصيل يجب ألا تتجاوز 500 حرف.");
+    return returnRpc("customer_request_return", { p_order: orderId, p_qty: n, p_kind: kind, p_note: text || null });
+  },
+  async startReturnReview(returnId) { return returnRpc("merchant_start_return_review", { p_return: returnId }); },
+  async approveReturn(returnId, handover) {
+    const text = String(handover || "").trim();
+    if (!text) throw new Error("اكتب طريقة تسليم المنتج.");
+    if (text.length > 200) throw new Error("طريقة التسليم يجب ألا تتجاوز 200 حرف.");
+    return returnRpc("merchant_review_return", { p_return: returnId, p_decision: "approve", p_code: null, p_note: null, p_handover: text });
+  },
+  async rejectReturn(returnId, code, note = "") {
+    if (!code) throw new Error("اختار سبب الرفض.");
+    const text = String(note || "").trim();
+    if (text.length > 300) throw new Error("التفاصيل يجب ألا تتجاوز 300 حرف.");
+    return returnRpc("merchant_review_return", { p_return: returnId, p_decision: "reject", p_code: code, p_note: text || null, p_handover: null });
+  },
+  async disputeReturn(returnId, note = "") { return returnRpc("customer_dispute_return", { p_return: returnId, p_note: String(note || "").trim() || null }); },
+  async cancelReturn(returnId) { return returnRpc("customer_cancel_return", { p_return: returnId }); },
+  async markReturnReceived(returnId) { return returnRpc("merchant_mark_return_received", { p_return: returnId }); },
+  async inspectReturn(returnId, note = "") { return returnRpc("merchant_inspect_return", { p_return: returnId, p_note: String(note || "").trim() || null }); },
+  async recordReturnRefund(returnId, amount) {
+    const n = Number(amount);
+    if (!Number.isInteger(n) || n < 1) throw new Error("اكتب مبلغ صحيح بالجنيه.");
+    return returnRpc("merchant_record_return_refund", { p_return: returnId, p_amount: n });
+  },
+  async confirmReturnRefund(returnId, received, note = "") { return returnRpc("customer_confirm_return_refund", { p_return: returnId, p_received: !!received, p_note: String(note || "").trim() || null }); },
+  async staffResolveReturn(returnId, action, note) {
+    if (!["approve", "send_back", "close"].includes(action)) throw new Error("اختار القرار.");
+    const text = String(note || "").trim();
+    if (text.length < 3 || text.length > 300) throw new Error("اكتب ملاحظة من 3 لحد 300 حرف.");
+    return returnRpc("staff_resolve_return", { p_return: returnId, p_action: action, p_note: text });
   },
 
   async updateOrderStatus(orderId, status, note = null) {
