@@ -2111,15 +2111,44 @@ export const dataApi = {
     const rows = await request("/rest/v1/rpc/list_returns", { method: "POST", token: session.access_token, body: {} });
     return Array.isArray(rows) ? rows : [];
   },
-  async requestReturn(orderId, qty, kind, note = "") {
+  async requestReturn(orderId, qty, kind, note = "", files = []) {
     if (!orderId) throw new Error("الطلب غير محدد.");
     const n = Number(qty);
     if (!Number.isInteger(n) || n < 1) throw new Error("اكتب كمية صحيحة.");
     if (!["defect", "change_of_mind"].includes(kind)) throw new Error("اختار سبب المرتجع.");
     const text = String(note || "").trim();
     if (text.length > 500) throw new Error("التفاصيل يجب ألا تتجاوز 500 حرف.");
-    return returnRpc("customer_request_return", { p_order: orderId, p_qty: n, p_kind: kind, p_note: text || null });
+    const returnId = await returnRpc("customer_request_return", { p_order: orderId, p_qty: n, p_kind: kind, p_note: text || null });
+    const list = Array.from(files || []).filter((f) => f && f.size > 0).slice(0, 3);
+    if (!list.length) return { id: returnId, photosFailed: false };
+    // The return exists already; a photo problem must not lose it, so report it instead of throwing.
+    const session = await getValidSession();
+    const headers = { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session?.access_token || ""}` };
+    const paths = [];
+    try {
+      for (let i = 0; i < list.length; i += 1) {
+        const blob = await compressIntakeImage(list[i]);
+        const path = `${returnId}/${i + 1}.jpg`;
+        const up = await fetch(`${API_ROOT}/storage/v1/object/return-photos/${path}`, { method: "POST", headers: { ...headers, "Content-Type": "image/jpeg", "x-upsert": "true" }, body: blob });
+        if (!up.ok) throw new Error("upload");
+        paths.push(path);
+      }
+      await returnRpc("customer_attach_return_photos", { p_return: returnId, p_paths: paths });
+      return { id: returnId, photosFailed: false };
+    } catch {
+      for (const path of paths) { try { await fetch(`${API_ROOT}/storage/v1/object/return-photos/${path}`, { method: "DELETE", headers }); } catch { /* best effort */ } }
+      return { id: returnId, photosFailed: true };
+    }
   },
+  async getReturnPhotoUrl(path) {
+    if (!/^[0-9a-f-]{36}\/[1-3]\.jpg$/.test(String(path || ""))) throw new Error("مسار الصورة غير صالح.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const response = await fetch(`${API_ROOT}/storage/v1/object/authenticated/return-photos/${path}`, { headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}` }, cache: "no-store" });
+    if (!response.ok) throw new Error("تعذر فتح الصورة.");
+    return URL.createObjectURL(await response.blob());
+  },
+  async flagReturnOtherAmount(returnId, note) { return returnRpc("customer_flag_return_other_amount", { p_return: returnId, p_note: String(note || "").trim() }); },
   async startReturnReview(returnId) { return returnRpc("merchant_start_return_review", { p_return: returnId }); },
   async approveReturn(returnId, handover) {
     const text = String(handover || "").trim();
