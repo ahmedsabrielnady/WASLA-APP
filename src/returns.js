@@ -169,8 +169,26 @@ function feeRefundForm(r, busy) {
   return `<form class="ret-form" data-form="return-fee" data-return-id="${escapeHTML(r.id)}"><p class="muted">${disputed ? "العميل بلّغ إنه ما استلمش رد الرسوم. اكتب تفاصيل الرد وسجّله تاني." : "رد رسوم التوصيل الأصلية للعميل من حساب وصلة: " + escapeHTML(formatEGPExact(due)) + ". سجّل بعد ما ترد للعميل فعلًا. التسجيل مش إثبات استلام، والعميل هو اللي بيأكد."}</p><input type="hidden" name="amount" value="${escapeHTML(String(due))}"><label>${disputed ? "تفاصيل الرد (مطلوبة)" : "ملاحظة (اختياري)"}<input name="note" maxlength="300" ${disputed ? "minlength=\"3\" required" : ""}></label><button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>سجّل رد الرسوم (${escapeHTML(formatEGPExact(due))})</button></form>`;
 }
 
-function staffActions(r, busy) {
-  return staffDecisionForm(r, busy) + feeRefundForm(r, busy);
+function staffActions(r, busy, couriers) {
+  return staffDecisionForm(r, busy) + feeRefundForm(r, busy) + custodyBlock(r, busy, couriers);
+}
+
+// The custody stages stay separate: allocation caps the amount, the courier handover is a custody row, staff recording is the customer payment,
+// and only the customer's own confirmation closes the custody as delivered. A returned custody needs a receiver and a written proof.
+function custodyBlock(r, busy, couriers) {
+  const due = Number(r.wasla_fee_refund_due_egp);
+  if (!(due > 0) || r.status === "closed") return "";
+  const c = r.fee_custody;
+  const d = disabledAttr(busy);
+  const list = Array.isArray(couriers) ? couriers : [];
+  if (c && c.status === "with_courier") {
+    return `<div class="ret-custody"><p class="order-detail"><b>عهدة مع المندوب:</b> ${escapeHTML(c.courier_name || "مندوب")} · ${escapeHTML(formatEGPExact(Number(c.amount)))} · مفتوحة</p><form class="ret-form" data-form="return-fee-custody-return" data-return-id="${escapeHTML(r.id)}" data-custody-id="${escapeHTML(c.id)}"><label>إثبات رجوع العهدة للإدارة (مطلوب)<input name="note" minlength="5" maxlength="300" required placeholder="مثال: استلمتها نقدًا في الخزنة"></label><button class="btn btn-outline btn-small" type="submit" ${d}>سجّل رجوع العهدة للإدارة</button></form><p class="muted ret-note">رجوع العهدة مش تأكيد استلام من العميل. العميل هو اللي بيأكد، وساعتها بس بتتقفل كمُسلّمة.</p></div>`;
+  }
+  if (c && c.status === "delivered") return `<p class="order-detail ret-custody"><b>العهدة اتقفلت:</b> العميل أكد استلام ${escapeHTML(formatEGPExact(Number(c.amount)))} من ${escapeHTML(c.courier_name || "المندوب")}.</p>`;
+  if (c && c.status === "returned") return `<p class="order-detail ret-custody"><b>رجعت للإدارة:</b> ${escapeHTML(formatEGPExact(Number(c.amount)))} استلمها ${escapeHTML(c.returned_to_name || "الإدارة")}${c.close_note ? " · " + escapeHTML(c.close_note) : ""}.</p>`;
+  if (r.wasla_fee_refund_recorded_egp != null) return `<p class="order-detail ret-custody">رد الرسوم اتسجل مدفوع، فمفيش عهدة جديدة.</p>`;
+  if (!list.length) return `<p class="muted ret-note">مفيش مندوب معتمد ونشط لتسليم العهدة.</p>`;
+  return `<form class="ret-form" data-form="return-fee-custody-issue" data-return-id="${escapeHTML(r.id)}"><p class="muted">عهدة للمندوب قبل الزيارة، بحد أقصى المستحق المعتمد ${escapeHTML(formatEGPExact(due))}. تسليم العهدة مش إثبات استلام العميل.</p><label>المندوب<select name="courier_id" required><option value="">اختر مندوبًا</option>${list.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.display_name)}</option>`).join("")}</select></label><input type="hidden" name="amount" value="${escapeHTML(String(due))}"><label>ملاحظة (اختياري)<input name="note" maxlength="300"></label><button class="btn btn-primary btn-small" type="submit" ${d}>تسليم عهدة ${escapeHTML(formatEGPExact(due))}</button></form>`;
 }
 
 function staffDecisionForm(r, busy) {
@@ -184,9 +202,9 @@ function staffDecisionForm(r, busy) {
   return `<form class="ret-form" data-form="return-staff" data-return-id="${escapeHTML(r.id)}"><label>القرار<select name="action" required>${acts.map(([k, v]) => `<option value="${k}">${escapeHTML(v)}</option>`).join("")}</select></label><label>ملاحظة القرار (مطلوبة)<input name="note" minlength="3" maxlength="300" required></label><button class="btn btn-primary btn-small" type="submit" ${d}>حفظ القرار</button></form>`;
 }
 
-export function returnCard(r, role, busy = false) {
+export function returnCard(r, role, busy = false, couriers = []) {
   const title = `${escapeHTML(r.item_name || "منتج")}${r.order_ref ? ` · <bdi dir="ltr">#${escapeHTML(String(r.order_ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}`;
-  const actions = role === "customer" ? customerActions(r, busy) : role === "merchant" ? merchantActions(r, busy) : staffActions(r, busy);
+  const actions = role === "customer" ? customerActions(r, busy) : role === "merchant" ? merchantActions(r, busy) : staffActions(r, busy, couriers);
   return `<article class="order-card ret-card" id="return-${escapeHTML(r.id)}" data-return-status="${escapeHTML(r.status)}">
     <div class="ret-head"><strong>${title}</strong>${pill(r.status)}</div>
     ${facts(r, role)}
@@ -226,11 +244,11 @@ export function merchantReturnsSection(returns, busy = false) {
   return `<section class="page-panel" id="merchant-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>طلبات المرتجع (${list.length})</h2></div></div>${list.map((r) => returnCard(r, "merchant", busy)).join("")}</section>`;
 }
 
-export function staffReturnsSection(returns, busy = false) {
+export function staffReturnsSection(returns, busy = false, couriers = []) {
   // A Wasla fee refund that is due, or recorded and still unconfirmed, needs support even when nothing
   // escalated the return: otherwise the staff fee form would be unreachable.
   const feePending = (r) => Number(r.wasla_fee_refund_due_egp) > 0 && !r.wasla_fee_refund_confirmed_at && r.status !== "closed";
   const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at) || (r.internal_alert_at && ["approved", "handed_over", "inspected"].includes(r.status)) || feePending(r));
   const open = (Array.isArray(returns) ? returns : []).filter(isActiveReturn).length;
-  return `<section class="page-panel" id="staff-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>مرتجعات محتاجة دعم</h2></div></div><p class="muted">مفتوح دلوقتي: ${open} · محتاج قرار: ${list.length}</p>${list.length ? list.map((r) => returnCard(r, "staff", busy)).join("") : '<p class="tracking-empty">مفيش مرتجعات محتاجة دعم دلوقتي.</p>'}</section>`;
+  return `<section class="page-panel" id="staff-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>مرتجعات محتاجة دعم</h2></div></div><p class="muted">مفتوح دلوقتي: ${open} · محتاج قرار: ${list.length}</p>${list.length ? list.map((r) => returnCard(r, "staff", busy, couriers)).join("") : '<p class="tracking-empty">مفيش مرتجعات محتاجة دعم دلوقتي.</p>'}</section>`;
 }
