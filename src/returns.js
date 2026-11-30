@@ -165,7 +165,7 @@ function feeRefundForm(r, busy) {
   const disputed = Boolean(r.wasla_fee_refund_disputed_at);
   if (!(due > 0) || (r.wasla_fee_refund_recorded_egp != null && !disputed)) return "";
   if (!["inspected", "refund_recorded", "refund_confirmed"].includes(r.status)) return "";
-  return `<form class="ret-form" data-form="return-fee" data-return-id="${escapeHTML(r.id)}"><p class="muted">${disputed ? "العميل بلّغ إنه ما استلمش رد الرسوم. اكتب تفاصيل الرد وسجّله تاني." : "رد رسوم التوصيل الأصلية للعميل من حساب وصلة: " + escapeHTML(formatEGP(due)) + ". سجّل بعد ما ترد للعميل فعلًا. التسجيل مش إثبات استلام، والعميل هو اللي بيأكد."}</p><input type="hidden" name="amount" value="${escapeHTML(String(due))}"><label>${disputed ? "تفاصيل الرد (مطلوبة)" : "ملاحظة (اختياري)"}<input name="note" maxlength="300" ${disputed ? "minlength=\"3\" required" : ""}></label><button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>سجّل رد الرسوم (${escapeHTML(formatEGP(due))})</button></form>`;
+  return `<form class="ret-form" data-form="return-fee" data-return-id="${escapeHTML(r.id)}"><p class="muted">${disputed ? "العميل بلّغ إنه ما استلمش رد الرسوم. اكتب تفاصيل الرد وسجّله تاني." : "رد رسوم التوصيل الأصلية للعميل من حساب وصلة: " + escapeHTML(formatEGPExact(due)) + ". سجّل بعد ما ترد للعميل فعلًا. التسجيل مش إثبات استلام، والعميل هو اللي بيأكد."}</p><input type="hidden" name="amount" value="${escapeHTML(String(due))}"><label>${disputed ? "تفاصيل الرد (مطلوبة)" : "ملاحظة (اختياري)"}<input name="note" maxlength="300" ${disputed ? "minlength=\"3\" required" : ""}></label><button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>سجّل رد الرسوم (${escapeHTML(formatEGPExact(due))})</button></form>`;
 }
 
 function staffActions(r, busy) {
