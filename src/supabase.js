@@ -2451,14 +2451,19 @@ export const dataApi = {
     });
   },
 
-  async saveOrderVehicle(orderId, { make, model, plate, color = null }) {
+  async saveOrderVehicle(orderId, { make, model, plate, color = null, year = null, fault = null }) {
     assertLiveWritesAllowed("حفظ بيانات السيارة");
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("انتهت جلسة الدخول. سجل الدخول مرة أخرى.");
     return request("/rest/v1/rpc/save_order_vehicle", {
       method: "POST",
       token: session.access_token,
-      body: { p_order: orderId, p_make: make, p_model: model, p_plate: plate, p_color: color ? String(color).trim() : null }
+      body: {
+        p_order: orderId, p_make: make, p_model: model, p_plate: plate,
+        p_color: color ? String(color).trim() : null,
+        p_year: year === null || String(year).trim() === "" ? null : Number(year),
+        p_fault: fault ? String(fault).trim() : null
+      }
     });
   },
 
