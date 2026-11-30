@@ -4738,6 +4738,9 @@ async function init() {
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
+    if (state.profile?.role === "doctor") {
+      try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
+    }
   }
 
   render();
