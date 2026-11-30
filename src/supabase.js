@@ -172,6 +172,12 @@ async function authRequest(path, body) {
 export const authApi = {
   getSession: getStoredSession,
 
+  // Used by the live notification channel, which needs a current token to open its socket.
+  async getAccessToken() {
+    const session = await getValidSession();
+    return session?.access_token || "";
+  },
+
   async getAuthSettings() {
     return request("/auth/v1/settings");
   },
