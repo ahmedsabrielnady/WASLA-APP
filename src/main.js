@@ -3365,6 +3365,18 @@ root.addEventListener("click", async (event) => {
       const received = button.dataset.received === "yes";
       if (!window.confirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة.")) return;
       await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ واتقفل المرتجع." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.");
+    } else if (action === "return-photos") {
+      const box = button.closest(".ret-card")?.querySelector(".ret-photos");
+      const paths = String(button.dataset.paths || "").split("|").filter(Boolean);
+      if (box && !box.childElementCount) {
+        const urls = await Promise.all(paths.map((path) => dataApi.getReturnPhotoUrl(path).catch(() => "")));
+        urls.forEach((url) => { if (!url) return; const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; const img = document.createElement("img"); img.src = url; img.alt = "صورة المرتجع"; img.loading = "lazy"; a.appendChild(img); box.appendChild(a); });
+        if (!box.childElementCount) showToast("تعذر فتح الصور.", "error");
+      }
+    } else if (action === "return-other-amount") {
+      const note = window.prompt("اكتب المبلغ أو السبب اللي شايف إنه لسه مستحق (مثلًا رسوم التوصيل). المرتجع هيفضل مفتوح عند دعم وصلة.");
+      if (note === null) return;
+      await runReturnAction(() => dataApi.flagReturnOtherAmount(button.dataset.returnId, note), "اتبعت للدعم إن فيه مبلغ تاني مستحق، والمرتجع لسه مفتوح.");
     } else if (action === "return-start-review") {
       await runReturnAction(() => dataApi.startReturnReview(button.dataset.returnId), "اتسجلت بداية المراجعة.");
     } else if (action === "return-received") {
@@ -4188,7 +4200,11 @@ root.addEventListener("submit", async (event) => {
       const values = Object.fromEntries(new FormData(form).entries());
       const id = form.dataset.returnId;
       const kind = form.dataset.form;
-      if (kind === "return-request") await runReturnAction(() => dataApi.requestReturn(form.dataset.orderId, values.qty, values.kind, values.note), "اتبعت طلب المرتجع للتاجر.");
+      if (kind === "return-request") {
+        let photosFailed = false;
+        await runReturnAction(async () => { const res = await dataApi.requestReturn(form.dataset.orderId, values.qty, values.kind, values.note, form.querySelector("input[name=photos]")?.files); photosFailed = res?.photosFailed === true; }, "اتبعت طلب المرتجع للتاجر.");
+        if (photosFailed) showToast("اتبعت الطلب، لكن الصور ما اترفعتش. كلم خدمة العملاء لو محتاج تضيفها.", "error");
+      }
       else if (kind === "return-approve") await runReturnAction(() => dataApi.approveReturn(id, values.handover), "وافقت على المرتجع.");
       else if (kind === "return-reject") await runReturnAction(() => dataApi.rejectReturn(id, values.code, values.note), "اتسجل رفض المرتجع والعميل يقدر يعترض.");
       else if (kind === "return-inspect") await runReturnAction(() => dataApi.inspectReturn(id, values.note), "اتسجل الفحص.");
