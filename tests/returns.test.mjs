@@ -242,3 +242,40 @@ test("fee refund: staff recording is not proof of receipt, and the customer conf
   assert.match(sql, /wasla_fee_refund_confirmed_at is not null then\s+update public\.return_requests set status = 'closed'/);
   assert.match(sql, /raise exception 'رسوم التوصيل المستحقة لسه ما اتأكدش ردها/);
 });
+
+test("custody: issued against the approved due, delivered only by the customer, returned with proof", async (t) => {
+  const couriers = [{ id: "c1", display_name: "مندوب أ" }];
+  const due = { ...base, status: "inspected", wasla_fee_refund_due_egp: "20.00", wasla_fee_refund_recorded_egp: null, events: [] };
+  const issue = R.staffReturnsSection([due], false, couriers);
+  assert.match(issue, /data-form="return-fee-custody-issue"/, "staff can hand custody before anything is recorded as paid");
+  assert.match(issue, /بحد أقصى المستحق المعتمد/, "the cap is the approved entitlement");
+  assert.match(issue, /name="courier_id"/);
+
+  const withCourier = { ...due, fee_custody: { id: "k1", status: "with_courier", amount: "20.00", courier_name: "مندوب أ" } };
+  const open = R.staffReturnsSection([withCourier], false, couriers);
+  assert.match(open, /عهدة مع المندوب/);
+  assert.match(open, /data-form="return-fee-custody-return"/);
+  assert.doesNotMatch(open, /data-form="return-fee-custody-issue"/, "no second active custody");
+
+  const delivered = { ...due, fee_custody: { id: "k1", status: "delivered", amount: "20.00", courier_name: "مندوب أ" } };
+  assert.match(R.staffReturnsSection([delivered], false, couriers), /العميل أكد استلام/);
+
+  const returned = { ...due, fee_custody: { id: "k1", status: "returned", amount: "20.00", returned_to_name: "إدارة", close_note: "استلمتها في الخزنة" } };
+  assert.match(R.staffReturnsSection([returned], false, couriers), /رجعت للإدارة/);
+
+  const recorded = { ...due, wasla_fee_refund_recorded_egp: "20.00" };
+  assert.match(R.staffReturnsSection([recorded], false, couriers), /مفيش عهدة جديدة/, "no payout twice");
+
+  const calls = withSession(t);
+  await dataApi.staffIssueFeeCustody("r1", "c1", "20.00", "تسليم");
+  assert.match(calls[0].url, /\/rpc\/staff_issue_fee_custody$/);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { p_return: "r1", p_courier: "c1", p_amount: 20, p_note: "تسليم" });
+  await dataApi.staffReturnFeeCustody("k1", "u1", "استلمتها في الخزنة");
+  assert.match(calls[1].url, /\/rpc\/staff_return_fee_custody$/);
+  await assert.rejects(() => dataApi.staffReturnFeeCustody("k1", "u1", "لا"), /إثبات/);
+
+  const sql = readFileSync(new URL("../supabase/drafts/20261130001300_return_fee_custody.sql", import.meta.url), "utf8");
+  assert.match(sql, /ممنوع صرف تاني/);
+  assert.match(sql, /return_fee_custody_open_idx/);
+  assert.match(sql, /if new\.wasla_fee_refund_confirmed_at is not null and old\.wasla_fee_refund_confirmed_at is null then/);
+});
