@@ -158,4 +158,6 @@ test("notifications: shown above the orders list with order ref and a working op
   assert.match(main, /action === "open-notification-order"/);
   assert.match(main, /getElementById\(`order-\$\{orderId\}`\)/);
   assert.match(main, /getOrder\(orderId\)/, "a notification fetches its order by id when the list has not loaded it");
+  assert.match(main, /return_update: "return"/, "a return update is a notification target");
+  assert.match(main, /const orderId = order\?\.id \|\| ret\?\.order_id/, "the return notification opens the order its return belongs to");
 });
