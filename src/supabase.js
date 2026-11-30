@@ -574,12 +574,27 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول لعرض طلباتك.");
 
     const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes";
-    const build = (select) => new URLSearchParams({
+    const PAGE = 30;
+    const MAX = 300;
+    const build = (select, offset) => new URLSearchParams({
       select,
       customer_id: `eq.${userId}`,
       order: "created_at.desc",
-      limit: "30"
+      limit: String(PAGE),
+      offset: String(offset)
     });
+    // Every order page is loaded, so an old order (and its return card or return notification) is reachable
+    // without the newest 30 hiding it. The list still shows ORDERS_PAGE_SIZE at a time.
+    const loadAll = async (select) => {
+      const rows = [];
+      for (let offset = 0; offset < MAX; offset += PAGE) {
+        const page = await request(`/rest/v1/orders?${build(select, offset)}`, { token: session.access_token });
+        const list = Array.isArray(page) ? page : [];
+        rows.push(...list);
+        if (list.length < PAGE) break;
+      }
+      return rows;
+    };
 
     // Optional columns exist only after the draft migrations (quote acceptance, product category
     // snapshot). Older schemas drop them one at a time and keep the base columns.
@@ -587,7 +602,7 @@ export const dataApi = {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : ""].filter(Boolean).join(",");
       try {
-        return await request(`/rest/v1/orders?${build(select)}`, { token: session.access_token });
+        return await loadAll(select);
       } catch (error) {
         const message = String(error?.message);
         if (optional.preferred && /preferred_at/.test(message)) optional.preferred = false;
@@ -596,7 +611,7 @@ export const dataApi = {
         else throw error;
       }
     }
-    return request(`/rest/v1/orders?${build(base)}`, { token: session.access_token });
+    return loadAll(base);
   },
 
   async getOperationsOrders() {
