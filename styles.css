@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap");
+ximport url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap");
 
 :root {
   color-scheme: light;
@@ -1887,6 +1887,8 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .ly-nums small, .ly-next { font-size: 12px; color: #5d6f64; }
 .ly-note { margin: 0; font-size: 12px; color: #6b766f; line-height: 1.7; }
 .recv-ok { color: #0e7a4a; font-weight: 600; font-size: 13.5px; margin: 8px 0 0; }
+.no-confirm-flag { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: #fff4d6; color: #8a5a00; font-weight: 700; font-size: 13.5px; }
+.no-confirm-flag span { font-weight: 500; font-size: 12.5px; color: #7a5100; }
 .operations-page .ops-section { box-shadow: none; background: none; border: 0; padding: 0; }
 .operations-page .ops-section > .section-heading { padding: 4px 2px 8px; }
 .operations-page .ops-section > .muted, .operations-page .ops-section > p { font-size: 13.5px; color: #5d6f64; margin: 0; }
@@ -2288,6 +2290,8 @@ html[data-theme=dark] .ly-nums div{background:#242c24}
 html[data-theme=dark] .ly-nums small,html[data-theme=dark] .ly-next{color:#96a69c}
 html[data-theme=dark] .ly-note{color:#919a94}
 html[data-theme=dark] .recv-ok{color:#87ebbf}
+html[data-theme=dark] .no-confirm-flag { background: #4b3d16; color: #f8cc79; }
+html[data-theme=dark] .no-confirm-flag span { color: #e8c98a; }
 html[data-theme=dark] .operations-page .ops-section > .muted,html[data-theme=dark] .operations-page .ops-section > p{color:#96a69c}
 html[data-theme=dark] #loyalty-admin,html[data-theme=dark] #delivery-promo-admin,html[data-theme=dark] #clinic-fees-admin{background:#162329}
 html[data-theme=dark] .ps-qty{background:#233026}
