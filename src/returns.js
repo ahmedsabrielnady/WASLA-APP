@@ -1,6 +1,6 @@
 // Returns for delivered store orders (goods only). DRAFT policy, TEST backend only.
 // Pure rendering helpers: no network, no state. main.js owns data loading and click handling.
-import { escapeHTML, formatEGP } from "./domain.js";
+import { escapeHTML, formatEGP, formatEGPExact } from "./domain.js";
 
 export const RETURN_STATUS_LABEL = {
   requested: "مطلوب",
@@ -103,7 +103,7 @@ function facts(r, role) {
   if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
   if (Number(r.delivery_fee_egp) > 0 && !(Number(r.wasla_fee_refund_due_egp) > 0)) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))} مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
   if (Number(r.wasla_fee_refund_due_egp) > 0) {
-    const fee = escapeHTML(formatEGP(r.wasla_fee_refund_due_egp));
+    const fee = escapeHTML(formatEGPExact(r.wasla_fee_refund_due_egp));
     const partial = Number(r.order_qty) > 0 && Number(r.qty) < Number(r.order_qty);
     const feeLabel = partial ? `رسوم التوصيل بنسبة الكمية المرتجعة (${escapeHTML(String(r.qty))} من ${escapeHTML(String(r.order_qty))})` : "رسوم التوصيل الأصلية";
     let t;
