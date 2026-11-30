@@ -2397,3 +2397,5 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 html[data-theme=dark] .field-error { color: #ff9a8d; }
 html[data-theme=dark] .form-error[data-form-error] { background: #3a1d1b; color: #ffb3a8; }
 html[data-theme=dark] input[aria-invalid="true"], html[data-theme=dark] select[aria-invalid="true"], html[data-theme=dark] textarea[aria-invalid="true"] { border-color: #ff6f61 !important; box-shadow: 0 0 0 2px rgba(255, 111, 97, .2) !important; }
+.check-row { flex-wrap: wrap; }
+.check-row .field-error { flex: 1 0 100%; margin-top: 2px; }
