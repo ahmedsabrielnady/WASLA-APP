@@ -25,5 +25,7 @@ export const CONFIG = Object.freeze({
   clinicBookingEnabled: ON_TEST_ALIAS,
   // Receipt confirmation and loyalty exist only on the test backend. Production lacks confirm_order_receipt, so the button stays hidden there.
   receiptConfirmEnabled: ON_TEST_ALIAS,
+  // Returns (draft policy) exist only on the test backend. Production has no returns tables or functions.
+  returnsEnabled: ON_TEST_ALIAS,
   isPublicPreview: isPreviewHost(window.location.hostname, SUPABASE_URL)
 });
