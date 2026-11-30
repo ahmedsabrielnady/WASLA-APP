@@ -2219,6 +2219,17 @@ export const dataApi = {
     if (text.length > 300) throw new Error("الملاحظة أطول من 300 حرف.");
     return returnRpc("staff_record_fee_refund", { p_return: returnId, p_amount: n, p_note: text || null });
   },
+  async staffIssueFeeCustody(returnId, courierId, amount, note = "") {
+    const n = Number(amount);
+    if (!Number.isFinite(n) || n <= 0 || Math.round(n * 100) !== n * 100) throw new Error("اكتب مبلغ صحيح بالجنيه والقروش.");
+    return returnRpc("staff_issue_fee_custody", { p_return: returnId, p_courier: courierId, p_amount: n, p_note: String(note || "").trim() || null });
+  },
+  async staffReturnFeeCustody(custodyId, receivedBy, note) {
+    const text = String(note || "").trim();
+    if (text.length < 5) throw new Error("اكتب إثبات رجوع العهدة (5 حروف على الأقل).");
+    if (!receivedBy) throw new Error("سجل مين استلم العهدة في الإدارة.");
+    return returnRpc("staff_return_fee_custody", { p_custody: custodyId, p_received_by: receivedBy, p_note: text });
+  },
   async staffResolveReturn(returnId, action, note) {
     if (!["approve", "send_back", "close"].includes(action)) throw new Error("اختار القرار.");
     const text = String(note || "").trim();
