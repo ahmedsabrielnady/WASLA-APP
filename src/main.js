@@ -4209,6 +4209,7 @@ root.addEventListener("submit", async (event) => {
       else if (kind === "return-reject") await runReturnAction(() => dataApi.rejectReturn(id, values.code, values.note), "اتسجل رفض المرتجع والعميل يقدر يعترض.");
       else if (kind === "return-inspect") await runReturnAction(() => dataApi.inspectReturn(id, values.note), "اتسجل الفحص.");
       else if (kind === "return-refund") await runReturnAction(() => dataApi.recordReturnRefund(id, values.amount), "اتسجل رد المبلغ، والمرتجع مستني تأكيد العميل.");
+      else if (kind === "return-fee") await runReturnAction(() => dataApi.staffRecordFeeRefund(id, values.amount, values.note), "اتسجل رد رسوم التوصيل من وصلة.");
       else if (kind === "return-staff") await runReturnAction(() => dataApi.staffResolveReturn(id, values.action, values.note), "اتسجل قرار الدعم.");
       return;
     }
