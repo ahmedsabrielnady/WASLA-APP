@@ -30,7 +30,12 @@ test("call link only for Egyptian mobile numbers", () => {
 test("vehicle details are required for car orders", () => {
   assert.notEqual(validateVehicle({}), "");
   assert.notEqual(validateVehicle({ make: "Toyota", model: "", plate: "ABC 123" }), "");
-  assert.equal(validateVehicle({ make: "Toyota", model: "Corolla", plate: " abc  123 " }), "");
+  assert.notEqual(validateVehicle({ make: "Toyota", model: "Corolla", plate: "ABC 123" }), "");
+  assert.notEqual(validateVehicle({ make: "Toyota", model: "Corolla", plate: "ABC 123", year: "1899" }), "");
+  assert.notEqual(validateVehicle({ make: "Toyota", model: "Corolla", plate: "ABC 123", year: "abc" }), "");
+  assert.notEqual(validateVehicle({ make: "Toyota", model: "Corolla", plate: "ABC 123", year: 2015, fault: "x".repeat(301) }), "");
+  assert.equal(validateVehicle({ make: "Toyota", model: "Corolla", plate: " abc  123 ", year: 2015 }), "");
+  assert.equal(validateVehicle({ make: "Toyota", model: "Corolla", plate: "ABC 123", year: "2015", fault: "بتفصل بعد التشغيل" }), "");
   assert.equal(normalizePlate(" abc  123 "), "ABC 123");
 });
 
@@ -68,4 +73,15 @@ test("Leaflet is vendored, not loaded from a CDN", () => {
   const geo = read("../src/geo.js");
   assert.match(geo, /\.\/vendor\/leaflet\/leaflet\.js/);
   assert.doesNotMatch(geo, /unpkg|cdn\./);
+});
+
+test("saving a car order sends the model year and fault text to the database", async () => {
+  const supabase = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+  assert.match(supabase, /p_year:/);
+  assert.match(supabase, /p_fault:/);
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(main, /data-geo="year"/);
+  assert.match(main, /data-geo="fault"/);
+  assert.match(main, /year: geo\.year, fault: geo\.fault/);
+  assert.match(main, /out_vehicle_year/);
 });
