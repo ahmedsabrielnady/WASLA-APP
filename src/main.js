@@ -700,7 +700,8 @@ const NOTIFICATION_TARGET = {
   session_link: "session",
   course_changed: "course",
   lab_status: "lab",
-  lab_result_ready: "lab"
+  lab_result_ready: "lab",
+  return_update: "return"
 };
 
 function notificationTargetLabel(n) {
@@ -710,6 +711,7 @@ function notificationTargetLabel(n) {
   if (type === "lab") { const r = (state.labRequests || []).find((x) => x.id === n.ref_id); return r?.created_at ? `طلب ${formatDate(r.created_at)}` : ""; }
   if (type === "course") return (state.courses || []).find((c) => c.id === n.ref_id)?.title || "";
   if (type === "session") return (state.enrollments || []).find((e) => e.session_id === n.ref_id)?.session?.title || "";
+  if (type === "return") return (state.returns || []).find((r) => r.id === n.ref_id)?.order_ref || "";
   return "";
 }
 
@@ -732,7 +734,11 @@ function notificationItem(n) {
   const opaque = n.ref_id ? `#${String(n.ref_id).slice(0, 4).toUpperCase()}` : "";
   const ref = order ? escapeHTML(order.ref || "") : escapeHTML(targetLabel || (targetType ? opaque : ""));
   const title = (n.kind === "order_status" && orderStatusNotificationText(order)) || NOTIFICATION_TEXT[n.kind];
-  const acts = `${order ? `<button class="nc-link" data-action="open-notification-order" data-order-id="${escapeHTML(order.id)}">فتح الطلب</button>` : ""}${targetType ? `<button class="nc-link" data-action="open-notification-target" data-target-type="${targetType}" data-target-id="${escapeHTML(n.ref_id)}" data-kind="${escapeHTML(n.kind)}">فتح</button>` : ""}`;
+  // A return notification names the return, so the order to open comes from the return itself; the
+  // open-order handler fetches that order by id when the list has not loaded it.
+  const ret = n.kind === "return_update" ? (state.returns || []).find((r) => r.id === n.ref_id) : null;
+  const orderId = order?.id || ret?.order_id || "";
+  const acts = `${orderId ? `<button class="nc-link" data-action="open-notification-order" data-order-id="${escapeHTML(orderId)}">فتح الطلب</button>` : ""}${targetType && targetType !== "return" ? `<button class="nc-link" data-action="open-notification-target" data-target-type="${targetType}" data-target-id="${escapeHTML(n.ref_id)}" data-kind="${escapeHTML(n.kind)}">فتح</button>` : ""}`;
   return `<article class="order-card nc${n.read_at ? "" : " notification-unread"}"><span class="nc-dot" aria-hidden="true"></span><div class="nc-body"><strong>${escapeHTML(title)}</strong><span class="nc-when">${escapeHTML(shortWhen(n.created_at))}</span></div>${acts}</article>`;
 }
 
