@@ -4765,6 +4765,23 @@ async function init() {
       // Offline install is optional; the online app remains usable.
     });
   }
+
+  // Fallback refresh so a new notification still reaches an open page if the live channel drops.
+  // It only runs while the tab is visible, and it never overlaps itself.
+  if (!window.__notifPoll) {
+    window.__notifPoll = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      if (!state.user?.id) return;
+      if (window.__notifBusy) return;
+      window.__notifBusy = true;
+      try {
+        const list = await dataApi.getMyNotifications();
+        state.notifications = Array.isArray(list) ? list : state.notifications;
+        noteNotifications(state.notifications);
+        render();
+      } catch { /* offline: keep what is on screen */ } finally { window.__notifBusy = false; }
+    }, 60000);
+  }
 }
 
 init();
