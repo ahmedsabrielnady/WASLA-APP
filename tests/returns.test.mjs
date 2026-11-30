@@ -207,3 +207,28 @@ test("Wasla-funded delivery fee refund: scope, display and staff recording", asy
   assert.match(sql, /r\.reason_kind = 'defect' and r\.qty = o\.quantity/);
   assert.match(sql, /if not public\.is_staff\(\)/);
 });
+
+test("fee refund: staff recording is not proof of receipt, and the customer confirms or disputes it", async (t) => {
+  const rec = { ...base, reason_kind: "defect", qty: 3, status: "refund_confirmed", refund_due_egp: 120, wasla_fee_refund_due_egp: 20, wasla_fee_refund_recorded_egp: 20, wasla_fee_refund_confirmed_at: null, wasla_fee_refund_disputed_at: null };
+  const cust = R.returnCard(rec, "customer");
+  assert.match(cust, /مش إثبات إنك استلمته/);
+  assert.match(cust, /data-action="return-fee-confirm" data-received="yes"/);
+  assert.match(cust, /data-action="return-fee-confirm" data-received="no"/);
+  assert.match(cust, /المرتجع مفتوح لحد ما يتأكد رد رسوم التوصيل/, "goods confirmation does not close a return with an unconfirmed fee refund");
+  assert.doesNotMatch(R.returnCard(rec, "staff"), /data-form="return-fee"/, "no second recording unless disputed");
+  assert.doesNotMatch(R.returnCard(rec, "merchant"), /return-fee-confirm/);
+  const confirmed = R.returnCard({ ...rec, wasla_fee_refund_confirmed_at: "2026-11-30T12:00:00Z" }, "customer");
+  assert.match(confirmed, /انت أكدت استلامها/);
+  assert.doesNotMatch(confirmed, /return-fee-confirm/);
+  const disputed = { ...rec, wasla_fee_refund_disputed_at: "2026-11-30T12:00:00Z" };
+  assert.match(R.returnCard(disputed, "customer"), /ما استلمتهوش/);
+  assert.doesNotMatch(R.returnCard(disputed, "customer"), /return-fee-confirm/);
+  assert.match(R.returnCard(disputed, "staff"), /data-form="return-fee"[\s\S]*required/, "a dispute needs details to re-record");
+  const calls = withSession(t);
+  await dataApi.confirmFeeRefund("r1", false, "ما وصلش");
+  assert.match(calls[0].url, /\/rpc\/customer_confirm_fee_refund$/);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { p_return: "r1", p_received: false, p_note: "ما وصلش" });
+  const sql = readFileSync(new URL("../supabase/drafts/20261130000900_return_fee_confirmation.sql", import.meta.url), "utf8");
+  assert.match(sql, /wasla_fee_refund_confirmed_at is not null then\s+update public\.return_requests set status = 'closed'/);
+  assert.match(sql, /raise exception 'رسوم التوصيل المستحقة لسه ما اتأكدش ردها/);
+});
