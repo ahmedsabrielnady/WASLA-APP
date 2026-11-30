@@ -1926,6 +1926,7 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .ps-chip { border: 1px solid var(--ds-line); background: #fff; border-radius: 999px; padding: 0 16px; min-height: 44px; font-weight: 600; color: var(--ds-ink); text-align: center !important; }
 .ps-chip.is-on { background: #e6f4ec; border-color: var(--ds-green, #0e7a4a); color: #0a5c37; font-weight: 800; }
 .ps-chip small { color: inherit; opacity: .8; }
+.ps-chip.is-out { opacity: .45; text-decoration: line-through; cursor: not-allowed; background: transparent; }
 .ps-note { display: grid; gap: 6px; padding: 0 6px; font-weight: 600; }
 .ps-note input { min-height: 44px; border: 1px solid var(--ds-line); border-radius: 12px; padding: 0 12px; font: inherit; }
 .ps-sheet .btn-cta { width: 100%; }

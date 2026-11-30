@@ -21,21 +21,30 @@ export function parseOptionsText(text) {
     if (options.some((o) => o.label === label)) return { options: [], error: `المجموعة "${label}" مكررة.` };
     const choices = [];
     for (const raw of m[2].split(/[،,]/).map((s) => s.trim()).filter(Boolean)) {
-      const d = raw.match(/^(.*?)\s*\+\s*([0-9٠-٩]{1,6})$/);
-      const cl = (d ? d[1] : raw).trim();
+      // "S +5 =3": a price add-on and a stock for this choice, both optional. The stock goes last.
+      const st = raw.match(/\s*=\s*([0-9٠-٩]{1,5})\s*$/);
+      const stock = st ? Number(String(st[1]).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632))) : null;
+      const rest = st ? raw.slice(0, st.index) : raw;
+      const d = rest.match(/^(.*?)\s*\+\s*([0-9٠-٩]{1,6})$/);
+      const cl = (d ? d[1] : rest).trim();
       const delta = d ? Number(String(d[2]).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632))) : 0;
       if (!cl || cl.length > 30) return { options: [], error: "اسم الخيار من 1 إلى 30 حرفًا." };
       if (choices.some((c) => c.label === cl)) return { options: [], error: `الخيار "${cl}" مكرر في "${label}".` };
-      choices.push(delta > 0 ? { label: cl, delta_egp: delta } : { label: cl });
+      const ch = delta > 0 ? { label: cl, delta_egp: delta } : { label: cl };
+      if (stock !== null) ch.stock = stock;
+      choices.push(ch);
     }
+    const withStock = choices.filter((c) => "stock" in c).length;
+    if (withStock && withStock !== choices.length) return { options: [], error: `في "${label}" اكتب المخزون لكل الخيارات أو لا تكتبه لأي خيار.` };
     if (!choices.length || choices.length > 12) return { options: [], error: `"${label}" لازم يكون فيها من 1 إلى 12 خيار.` };
     options.push(required ? { label, required: true, choices } : { label, choices });
   }
+  if (options.filter((g) => g.choices.every((c) => "stock" in c)).length > 1) return { options: [], error: "المخزون بالخيار يتحدد لمجموعة واحدة بس (مثلًا المقاس)." };
   return { options, error: "" };
 }
 
 export function optionsToText(options) {
-  return (Array.isArray(options) ? options : []).map((g) => `${g.label}${g.required ? "*" : ""}: ${(g.choices || []).map((c) => c.label + (c.delta_egp ? ` +${c.delta_egp}` : "")).join("، ")}`).join("\n");
+  return (Array.isArray(options) ? options : []).map((g) => `${g.label}${g.required ? "*" : ""}: ${(g.choices || []).map((c) => c.label + (c.delta_egp ? ` +${c.delta_egp}` : "") + ("stock" in c ? ` =${c.stock}` : "")).join("، ")}`).join("\n");
 }
 
 export function optionsDelta(product, opts) {
@@ -95,4 +104,18 @@ export function toRpcLine(product, line) {
   if (line.opts && Object.keys(line.opts).length) out.options = line.opts;
   if (line.note) out.note = String(line.note).slice(0, 60);
   return out;
+}
+
+// Stock per choice (for example per size). A group carries stock when every choice has a stock number.
+export function stockGroup(product) {
+  return (Array.isArray(product?.options) ? product.options : []).find((g) => (g.choices || []).length && (g.choices || []).every((c) => c && c.stock !== undefined && c.stock !== null)) || null;
+}
+export function hasVariantStock(product) { return !!stockGroup(product); }
+export function choiceSoldOut(choice) { return choice && choice.stock !== undefined && choice.stock !== null && Number(choice.stock) <= 0; }
+// Stock of the chosen option in the stock group, or null when the product has no stock per choice or nothing is chosen yet.
+export function selectedChoiceStock(product, opts) {
+  const g = stockGroup(product);
+  if (!g) return null;
+  const c = (g.choices || []).find((x) => x.label === opts?.[g.label]);
+  return c ? Number(c.stock) : null;
 }
