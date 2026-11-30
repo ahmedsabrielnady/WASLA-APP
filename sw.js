@@ -65,6 +65,7 @@ self.addEventListener("push", (event) => {
     body: "عندك إشعار جديد في وصلة",
     icon: "./wasla-icon.svg",
     tag: "wasla-generic",
+    vibrate: [40, 60, 40],
     data: { url: "./" }
   }));
 });
