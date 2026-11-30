@@ -1510,7 +1510,7 @@ function deliverySection() {
       <div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>
       <div class="order-meta"><span>${escapeHTML(formatDate(item.created_at))}</span><strong>${escapeHTML(deliveryFeeLabel(item))}</strong></div>
       ${item.status === "new" ? `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="customer-cancel-delivery" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التعيين</button></div>` : ""}
-      ${item.status === "delivered" ? (item.customer_confirmed_at ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="customer-confirm-delivery" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أكد إنك استلمت الطلب</button></div>`) : ""}
+      ${item.status === "delivered" && CONFIG.receiptConfirmEnabled ? (item.customer_confirmed_at ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="customer-confirm-delivery" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أكد إنك استلمت الطلب</button></div>`) : ""}
     </article>`);
   return `
     <section class="page-panel delivery-panel" id="delivery-request">
