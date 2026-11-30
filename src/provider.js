@@ -131,6 +131,8 @@ export function renderProviderView(options = {}) {
       '<span>العنوان: ' + e(order.address || "لم يسجل عنوان") + '</span>' +
       '<span>السعر: ' + (order.price_egp == null ? "يتحدد بالاتفاق" : e(formatEGP(order.price_egp))) + '</span>' +
       (order.scheduled_at ? '<span>الموعد: ' + e(formatDate(order.scheduled_at)) + '</span>' : "") +
+      (order.vehicle_make ? '<span>السيارة: ' + e(order.vehicle_make) + ' ' + e(order.vehicle_model || "") + (order.vehicle_year ? ' · موديل ' + e(String(order.vehicle_year)) : "") + (order.vehicle_plate ? ' · ' + e(order.vehicle_plate) : "") + '</span>' : "") +
+      (order.vehicle_fault ? '<span>وصف العطل: ' + e(order.vehicle_fault) + '</span>' : "") +
       (order.notes ? '<span>ملاحظات العميل: ' + e(order.notes) + '</span>' : "") +
       '</div>' + (!["done", "cancelled"].includes(order.status) && order.sector !== "clinic" ? '<div class="provider-order-actions"><button class="btn btn-outline btn-small" data-action="geo-open" data-order-id="' + e(order.id) + '">موقع العميل والاتجاهات</button></div>' + geoCardHtml(geoCards[order.id]) : "") + ((actionMarkup || visitMarkup) ? '<div class="provider-order-actions">' + actionMarkup + visitMarkup + '</div>' : "") +
       '</article>';
