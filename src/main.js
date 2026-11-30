@@ -2490,6 +2490,8 @@ async function refreshProvider() {
     state.mySchedule = null;
     if (state.profile?.role === "doctor" && state.providerRecord?.id) {
       try { state.mySchedule = await dataApi.getMySchedule(state.providerRecord.id); } catch { state.mySchedule = null; }
+    }
+    if (state.profile?.role === "doctor") {
       try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
     }
     state.deliveryQueue = null;
