@@ -65,5 +65,22 @@ export function noteNotifications(list, options = {}) {
   try { localStorage.setItem(SEEN_KEY, String(max)); } catch { /* storage can be blocked */ }
   if (!last || max <= last) return false;
   play();
+  buzz();
   return true;
+}
+
+export function vibrationEnabled() {
+  try { return localStorage.getItem("wasla.vibrate.enabled") !== "off"; } catch { return true; }
+}
+
+export function setVibrationEnabled(on) {
+  try { localStorage.setItem("wasla.vibrate.enabled", on ? "on" : "off"); } catch { /* storage can be blocked */ }
+}
+
+// The Vibration API is unsupported on Safari and iOS Safari, so this is a no-op there.
+export function buzz(pattern = [40, 60, 40]) {
+  if (!vibrationEnabled()) return false;
+  const vibrate = globalThis.navigator && globalThis.navigator.vibrate;
+  if (typeof vibrate !== "function") return false;
+  try { return Boolean(vibrate.call(globalThis.navigator, pattern)); } catch { return false; }
 }
