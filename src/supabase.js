@@ -2212,8 +2212,9 @@ export const dataApi = {
   async confirmReturnRefund(returnId, received, note = "") { return returnRpc("customer_confirm_return_refund", { p_return: returnId, p_received: !!received, p_note: String(note || "").trim() || null }); },
   async confirmFeeRefund(returnId, received, note = "") { return returnRpc("customer_confirm_fee_refund", { p_return: returnId, p_received: !!received, p_note: String(note || "").trim() || null }); },
   async staffRecordFeeRefund(returnId, amount, note = "") {
+    // The Wasla fee refund is a share of the paid delivery fee, so it can carry piasters.
     const n = Number(amount);
-    if (!Number.isInteger(n) || n < 1) throw new Error("اكتب مبلغ صحيح بالجنيه.");
+    if (!Number.isFinite(n) || n <= 0 || Math.round(n * 100) !== n * 100) throw new Error("اكتب مبلغ صحيح بالجنيه والقروش.");
     const text = String(note || "").trim();
     if (text.length > 300) throw new Error("الملاحظة أطول من 300 حرف.");
     return returnRpc("staff_record_fee_refund", { p_return: returnId, p_amount: n, p_note: text || null });
