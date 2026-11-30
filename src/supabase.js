@@ -440,6 +440,21 @@ async function returnRpc(name, body) {
   return request(`/rest/v1/rpc/${name}`, { method: "POST", token: session.access_token, body });
 }
 
+// Customer order cards show the product name. Products are loaded lazily for the market pages, so
+// an order whose product is out of stock (and therefore not in that list) would fall back to "منتج".
+// Attaching the name here keeps the card accurate without a schema change.
+async function attachProductNames(rows, token) {
+  const list = Array.isArray(rows) ? rows : [];
+  const ids = [...new Set(list.map((o) => o.product_id).filter((id) => id != null).map(Number).filter(Number.isInteger))];
+  if (!ids.length) return list;
+  try {
+    const names = await request(`/rest/v1/products?${new URLSearchParams({ select: "id,name", id: `in.(${ids.join(",")})` })}`, { token });
+    const byId = new Map((Array.isArray(names) ? names : []).map((row) => [String(row.id), row.name]));
+    list.forEach((o) => { if (o.product_id != null && !o.product_name) o.product_name = byId.get(String(o.product_id)) || null; });
+  } catch { /* the order list still works without product names */ }
+  return list;
+}
+
 export const dataApi = {
   async getProfile(userId) {
     const session = await getValidSession();
@@ -602,7 +617,7 @@ export const dataApi = {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : ""].filter(Boolean).join(",");
       try {
-        return await loadAll(select);
+        return await attachProductNames(await loadAll(select), session.access_token);
       } catch (error) {
         const message = String(error?.message);
         if (optional.preferred && /preferred_at/.test(message)) optional.preferred = false;
@@ -611,7 +626,7 @@ export const dataApi = {
         else throw error;
       }
     }
-    return loadAll(base);
+    return attachProductNames(await loadAll(base), session.access_token);
   },
 
   async getOrder(orderId) {
