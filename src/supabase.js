@@ -1154,6 +1154,22 @@ export const dataApi = {
     }
   },
 
+  async getDoctorProcedures() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try {
+      return await request(`/rest/v1/consultation_procedures?${new URLSearchParams({
+        select: "id,order_id,status,referral_label,created_at,performed_at,decided_at,procedure:procedure_types(name),order:orders(ref,scheduled_at)",
+        order: "created_at.desc",
+        limit: "50"
+      })}`, { token: session.access_token });
+    } catch (error) {
+      // Procedures drafts may not be applied on this environment: hide the section instead of failing the page.
+      if (/consultation_procedures|procedure_types|schema cache|relation/i.test(String(error?.message))) return null;
+      return null;
+    }
+  },
+
   async getCourses(teacherId = null) {
     const session = await getValidSession();
     if (!session?.access_token) return null;
