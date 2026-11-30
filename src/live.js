@@ -1,4 +1,4 @@
-x* Live notifications over Supabase Realtime.
+/* Live notifications over Supabase Realtime.
  *
  * One WebSocket per signed-in user, joined to a channel filtered to that user's rows.
  * Realtime applies the notifications table's row-level policy to the token sent in the
