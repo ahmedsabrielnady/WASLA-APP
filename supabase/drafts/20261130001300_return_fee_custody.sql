@@ -1,7 +1,12 @@
 -- wasla-test ONLY. Draft, NOT applied. Pending the owner's decision on the operating model (proposed to Ahmed, no answer yet).
--- Model under review: admin hands the fee amount to the courier as custody (عهدة) before the visit. The custody closes as delivered ONLY on the
--- customer's own confirmation. If the customer says the cash did not arrive, the custody stays open until the courier returns it to admin, and that
--- return needs a recorded receiver and a note. Nothing here moves money; it records custody only.
+-- Model under review: admin hands the fee amount to the courier as custody (عهدة) before the visit, and that happens BEFORE the customer gets the cash.
+-- Stages are separate and must not be collapsed into one:
+--   1) allocation: the approved due on the return (wasla_fee_refund_due_egp) is what caps custody.
+--   2) handover to the courier: staff issues custody, capped by the approved due, and only while nothing is recorded as paid yet (no double payout).
+--   3) recording that the customer got the cash: the existing staff fee record (wasla_fee_refund_recorded_egp), which needs no custody row.
+--   4) the customer's own confirmation: the only thing that marks custody delivered.
+-- If the customer says the cash did not arrive, the custody stays open until the courier returns it to admin, and that return needs a receiver and a note.
+-- Nothing here moves money; it records custody only.
 -- Out of scope on purpose: netting against courier_pay_egp, any service fee, any assumption that silence means receipt.
 -- Wasla funds this refund from its own money. The custody is never issued against the merchant's refund columns and never reduces what the merchant owes.
 create table if not exists public.return_fee_custody (
@@ -17,7 +22,7 @@ create table if not exists public.return_fee_custody (
   returned_to uuid references public.profiles(id) on delete restrict,
   close_note text check (close_note is null or char_length(close_note) <= 300)
 );
--- One custody at a time per return, and a return can never hold more custody than the fee it recorded.
+-- One custody at a time per return, and the sum of all custody rows can never exceed the approved due on that return.
 create unique index if not exists return_fee_custody_open_idx on public.return_fee_custody (return_id) where status = 'with_courier';
 create index if not exists return_fee_custody_return_idx on public.return_fee_custody (return_id);
 create index if not exists return_fee_custody_courier_idx on public.return_fee_custody (courier_id) where status = 'with_courier';
@@ -30,11 +35,12 @@ begin
   if not public.is_staff() then raise exception 'الصلاحية للموظفين فقط' using errcode = '42501'; end if;
   select * into r from public.return_requests where id = p_return for update;
   if not found then raise exception 'المرتجع مش موجود' using errcode = '22023'; end if;
-  if r.wasla_fee_refund_recorded_egp is null then raise exception 'سجل رد الرسوم الأول قبل تسليم العهدة' using errcode = '22023'; end if;
+  if r.wasla_fee_refund_due_egp is null or r.wasla_fee_refund_due_egp <= 0 then raise exception 'مفيش رد رسوم معتمد على المرتجع ده' using errcode = '22023'; end if;
+  if r.wasla_fee_refund_recorded_egp is not null then raise exception 'رد الرسوم اتسجل مدفوع بالفعل. ممنوع صرف تاني' using errcode = '22023'; end if;
   if p_courier is null then raise exception 'اختار المندوب' using errcode = '22023'; end if;
-  if p_amount is distinct from r.wasla_fee_refund_recorded_egp then raise exception 'العهدة لازم تساوي رد الرسوم المسجل (%)', r.wasla_fee_refund_recorded_egp using errcode = '22023'; end if;
+  if p_amount is null or p_amount <= 0 or p_amount > r.wasla_fee_refund_due_egp then raise exception 'العهدة لازم تكون أكبر من صفر وفي حدود المستحق المعتمد (%)', r.wasla_fee_refund_due_egp using errcode = '22023'; end if;
   select coalesce(sum(amount_egp), 0) into v_all from public.return_fee_custody where return_id = p_return;
-  if v_all + p_amount > r.wasla_fee_refund_recorded_egp then raise exception 'مجموع العهد أكبر من رد الرسوم المسجل' using errcode = '22023'; end if;
+  if v_all + p_amount > r.wasla_fee_refund_due_egp then raise exception 'مجموع العهد أكبر من المستحق المعتمد (%)', r.wasla_fee_refund_due_egp using errcode = '22023'; end if;
   select amount_egp into v_open from public.return_fee_custody where return_id = p_return and status = 'with_courier' for update;
   if found then raise exception 'فيه عهدة نشطة على المرتجع ده. اقفلها الأول' using errcode = '22023'; end if;
   insert into public.return_fee_custody (return_id, courier_id, amount_egp, issued_by, close_note)
