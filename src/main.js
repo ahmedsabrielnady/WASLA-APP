@@ -479,7 +479,7 @@ function orderCard(order) {
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
       ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
-      ${order.scheduled_at ? `<div class="order-meta"><span>الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}</span></div>` : ""}
+      ${order.scheduled_at ? `<div class="order-meta"><span>${order.status === "new" ? `الموعد المطلوب: ${escapeHTML(formatAppointment(order.scheduled_at))}` : `الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}`}</span></div>` : ""}
       ${order.preferred_at && !order.scheduled_at ? `<div class="order-meta"><span>الموعد المقترح منك: ${escapeHTML(formatAppointment(order.preferred_at))} (مقترح فقط، لسه متأكدش)</span></div>` : ""}
       ${order.status === "quoted" ? `<div class="quote-box"><strong>عرض سعر: ${escapeHTML(formatEGP(order.quote_price_egp))}</strong><p>هذا السعر المقترح من فريق وصلة. لن يبدأ التنفيذ ولن يُسجل أي التزام إلا بعد موافقتك. لا يتم تحصيل أي مبلغ داخل وصلة.</p><div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="respond-quote" data-decision="accept" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أوافق على السعر</button><button class="btn btn-outline btn-small" data-action="respond-quote" data-decision="decline" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أرفض وألغي الطلب</button></div></div>` : ""}
       ${Number(order.deposit_egp) > 0 ? `<p class="deposit-note">عربون مسجل: ${escapeHTML(formatEGP(order.deposit_egp))} · ${order.deposit_paid ? "مدفوع" : "غير مسدد"}</p>` : ""}
@@ -3545,6 +3545,20 @@ root.addEventListener("click", async (event) => {
           await dataApi.providerSetOrderStatus(orderId, nextStatus, "تم تحديث الحالة من مساحة مقدم الخدمة");
         }
         showToast("تم تحديث حالة الطلب.", "success");
+        await refreshProvider();
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
+    } else if (action === "doctor-record-visit-outcome") {
+      if (state.profile?.role !== "doctor") throw new Error("غير مصرح بتسجيل إجراءات الزيارة.");
+      const orderId = button.dataset.orderId;
+      if (!window.confirm("تسجيل إن مفيش إجراءات منفذة في الزيارة؟")) return;
+      state.providerSaving = true;
+      render();
+      try {
+        await dataApi.doctorRecordVisitOutcome(orderId, null, null, true);
+        showToast("اتسجلت إجراءات الزيارة: لا شيء منفذ.", "success");
         await refreshProvider();
       } finally {
         state.providerSaving = false;
