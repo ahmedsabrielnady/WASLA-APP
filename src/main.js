@@ -1584,6 +1584,26 @@ function ordersView() {
   `;
 }
 
+// Product decision (delegated by the founder, 2026-11-30): a delivered request the customer never
+// confirmed is marked «مسلَّم بدون تأكيد» in operations after 7 days. Nothing is auto-confirmed and no money moves.
+const NO_CONFIRM_DAYS = 7;
+
+function deliveredDaysWithoutConfirm(item) {
+  if (!item || item.status !== "delivered" || item.customer_confirmed_at) return null;
+  const stamp = item.delivered_at || item.updated_at;
+  const at = stamp ? new Date(stamp).getTime() : NaN;
+  if (!Number.isFinite(at)) return null;
+  const days = Math.floor((Date.now() - at) / 86400000);
+  return days >= 0 ? days : null;
+}
+
+function noConfirmFlag(item, role) {
+  if (role !== "staff") return "";
+  const days = deliveredDaysWithoutConfirm(item);
+  if (days === null || days < NO_CONFIRM_DAYS) return "";
+  return `<p class="no-confirm-flag">مسلَّم بدون تأكيد<span>عدّى ${escapeHTML(String(days))} يوم على التسليم والعميل ما أكّدش الاستلام.</span></p>`;
+}
+
 function deliveryMoneyLine(item, role) {
   if (role === "courier") return Number.isFinite(Number(item.courier_pay_egp)) ? `<div class="order-meta"><span>أجرك عن هذا التوصيل</span><strong>${escapeHTML(formatEGP(item.courier_pay_egp))}</strong></div>` : "";
   if (item.customer_fee_egp === undefined) return "";
@@ -1746,7 +1766,7 @@ function deliveryQueueCards(role) {
       } else if (route && route.error) mapBlock = `<p class="form-error">${escapeHTML(route.error)}</p>`;
       else mapBlock = `<button class="btn btn-outline btn-small" data-action="delivery-map" data-request-id="${escapeHTML(item.id)}">عرض الاستلام والتسليم على الخريطة</button>`;
     }
-    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(item.ref)}</strong><span class="status-pill">${escapeHTML(statusLabel(item.status))}</span></div><div class="order-name">${escapeHTML(item.what_to_deliver)}</div>${cashBlock(item, role)}${mapBlock}<div class="order-meta"><span>من: ${escapeHTML(item.pickup_address)}</span></div><div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>${item.area ? `<div class="order-meta"><span>المنطقة: ${escapeHTML(item.area)}</span></div>` : ""}${deliveryMoneyLine(item, role)}${action}</article>`;
+    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(item.ref)}</strong><span class="status-pill">${escapeHTML(statusLabel(item.status))}</span></div><div class="order-name">${escapeHTML(item.what_to_deliver)}</div>${cashBlock(item, role)}${mapBlock}<div class="order-meta"><span>من: ${escapeHTML(item.pickup_address)}</span></div><div class="order-meta"><span>إلى: ${escapeHTML(item.dropoff_address)}</span></div>${item.area ? `<div class="order-meta"><span>المنطقة: ${escapeHTML(item.area)}</span></div>` : ""}${noConfirmFlag(item, role)}${deliveryMoneyLine(item, role)}${action}</article>`;
   }).join("");
 }
 
