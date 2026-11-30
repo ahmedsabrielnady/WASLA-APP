@@ -153,3 +153,12 @@ export function groupOfAisle(code) {
   for (const [sector, def] of Object.entries(STORE_SECTORS)) for (const g of def.groups) if (g.aisles.includes(c)) return { sector, group: g.code };
   return null;
 }
+
+// Title of a cart that lives in the "market" category. Shop items (clothing, household) share that cart,
+// so the title follows the sector of what is actually inside: سوبر ماركت, تسوق, or both.
+export function marketCartTitle(aisles) {
+  const sectors = new Set((aisles || []).map((a) => (groupOfAisle(a)?.sector) || "market"));
+  if (sectors.has("shop") && sectors.has("market")) return "سلة الماركت والتسوق";
+  if (sectors.has("shop")) return "سلة التسوق";
+  return "سلة الماركت";
+}
