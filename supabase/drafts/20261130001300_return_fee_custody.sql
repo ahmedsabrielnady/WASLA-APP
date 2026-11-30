@@ -12,7 +12,7 @@
 create table if not exists public.return_fee_custody (
   id uuid primary key default pg_catalog.gen_random_uuid(),
   return_id uuid not null references public.return_requests(id) on delete restrict,
-  courier_id uuid references public.profiles(id) on delete restrict,
+  courier_id uuid references public.providers(id) on delete restrict,
   amount_egp numeric(10,2) not null check (amount_egp > 0),
   status text not null default 'with_courier' check (status in ('with_courier','delivered','returned')),
   issued_by uuid not null references public.profiles(id) on delete restrict,
@@ -44,7 +44,7 @@ begin
   select amount_egp into v_open from public.return_fee_custody where return_id = p_return and status = 'with_courier' for update;
   if found then raise exception 'فيه عهدة نشطة على المرتجع ده. اقفلها الأول' using errcode = '22023'; end if;
   insert into public.return_fee_custody (return_id, courier_id, amount_egp, issued_by, close_note)
-    values (p_return, p_courier, p_amount, auth.uid(), pg_catalog.nullif(pg_catalog.btrim(coalesce(p_note,'')), '')) returning id into v_id;
+    values (p_return, p_courier, p_amount, auth.uid(), nullif(pg_catalog.btrim(coalesce(p_note,'')), ''::text)) returning id into v_id;
   perform public.return_log(r.id, r.status, r.status, 'تسليم عهدة رد الرسوم للمندوب من الإدارة (من حساب وصلة، مش من فلوس التاجر). ده تسجيل عهدة، مش إثبات استلام العميل.');
   perform public.return_notify_staff(r.id);
   return v_id;
@@ -102,7 +102,7 @@ begin
       r.wasla_fee_refund_confirmed_at, r.wasla_fee_refund_disputed_at,
       (r.reason_kind = 'defect' and public.return_paid_delivery_fee(o.id) > 0 and r.wasla_fee_refund_due_egp is null) as fee_partial_open,
       (select pg_catalog.jsonb_build_object('id', c.id, 'status', c.status, 'amount', c.amount_egp, 'courier_name', cp.display_name, 'issued_at', c.issued_at, 'delivered_at', c.delivered_at, 'returned_at', c.returned_at, 'returned_to_name', rp.display_name, 'close_note', c.close_note)
-        from public.return_fee_custody c left join public.profiles cp on cp.id = c.courier_id left join public.profiles rp on rp.id = c.returned_to
+        from public.return_fee_custody c left join public.providers cp on cp.id = c.courier_id left join public.profiles rp on rp.id = c.returned_to
         where c.return_id = r.id order by c.issued_at desc limit 1) as fee_custody,
       (select coalesce(pg_catalog.sum(c2.amount_egp), 0) from public.return_fee_custody c2 where c2.return_id = r.id) as fee_custody_total,
       (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('at', e.created_at, 'role', e.actor_role, 'from', e.from_status, 'to', e.to_status, 'note', e.note) order by e.id), '[]'::jsonb) from public.return_events e where e.return_id = r.id) as events
@@ -112,3 +112,15 @@ begin
 end $$;
 revoke all on function public.list_returns() from public, anon;
 grant execute on function public.list_returns() to authenticated;
+
+-- A return can raise more than one custody event, so the staff notice must not fail on a repeat.
+create or replace function public.return_notify_staff(p_ref uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.notifications(user_id, kind, ref_id) select id, 'return_update', p_ref from public.profiles where role in ('staff','admin') on conflict do nothing;
+end $$;
+revoke all on function public.return_notify_staff(uuid) from public, anon, authenticated;
+
+-- The courier is a providers row, not a profile.
+alter table public.return_fee_custody drop constraint if exists return_fee_custody_courier_id_fkey;
+alter table public.return_fee_custody add constraint return_fee_custody_courier_id_fkey foreign key (courier_id) references public.providers(id) on delete restrict;
