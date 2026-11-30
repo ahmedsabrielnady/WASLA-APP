@@ -86,3 +86,29 @@ revoke all on function public.staff_return_fee_custody(uuid, uuid, text) from pu
 revoke all on function public.return_fee_custody_mark_delivered() from public, anon, authenticated;
 grant execute on function public.staff_issue_fee_custody(uuid, uuid, numeric, text) to authenticated;
 grant execute on function public.staff_return_fee_custody(uuid, uuid, text) to authenticated;
+
+-- Staff and customer cards need the custody state with the return, so list_returns carries it.
+create or replace function public.list_returns() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v uuid := (select auth.uid());
+begin
+  if v is null then raise exception 'سجل دخولك الأول' using errcode = '28000'; end if;
+  return coalesce((select pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) order by x.created_at desc) from (
+    select r.id, r.order_id, o.ref as order_ref, p.name as item_name, o.quantity as order_qty, r.qty, r.reason_kind, r.reason_note, r.status, r.outcome, r.escalation_reason,
+      r.merchant_due_at, r.handover_note, r.rejection_code, r.rejection_note, r.shipping_payer, r.refund_due_egp, r.refund_recorded_egp, r.dispute_egp, r.refund_recorded_at, r.referred_at, r.created_at, r.updated_at,
+      r.photo_paths, r.internal_alert_at,
+      public.return_paid_delivery_fee(o.id) as delivery_fee_egp,
+      r.wasla_fee_refund_due_egp, r.wasla_fee_refund_recorded_egp, r.wasla_fee_refund_recorded_at,
+      r.wasla_fee_refund_confirmed_at, r.wasla_fee_refund_disputed_at,
+      (r.reason_kind = 'defect' and public.return_paid_delivery_fee(o.id) > 0 and r.wasla_fee_refund_due_egp is null) as fee_partial_open,
+      (select pg_catalog.jsonb_build_object('id', c.id, 'status', c.status, 'amount', c.amount_egp, 'courier_name', cp.display_name, 'issued_at', c.issued_at, 'delivered_at', c.delivered_at, 'returned_at', c.returned_at, 'returned_to_name', rp.display_name, 'close_note', c.close_note)
+        from public.return_fee_custody c left join public.profiles cp on cp.id = c.courier_id left join public.profiles rp on rp.id = c.returned_to
+        where c.return_id = r.id order by c.issued_at desc limit 1) as fee_custody,
+      (select coalesce(pg_catalog.sum(c2.amount_egp), 0) from public.return_fee_custody c2 where c2.return_id = r.id) as fee_custody_total,
+      (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('at', e.created_at, 'role', e.actor_role, 'from', e.from_status, 'to', e.to_status, 'note', e.note) order by e.id), '[]'::jsonb) from public.return_events e where e.return_id = r.id) as events
+    from public.return_requests r join public.orders o on o.id = r.order_id left join public.products p on p.id = o.product_id
+    where r.customer_id = v or public.is_staff() or exists (select 1 from public.providers pv where pv.id = o.provider_id and pv.user_id = v)
+    order by r.created_at desc limit 200) x), '[]'::jsonb);
+end $$;
+revoke all on function public.list_returns() from public, anon;
+grant execute on function public.list_returns() to authenticated;
