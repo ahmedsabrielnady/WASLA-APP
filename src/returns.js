@@ -41,7 +41,7 @@ const ROLE_LABEL = { customer: "العميل", merchant: "التاجر", staff: 
 const ESCALATION_TEXT = {
   rejection_disputed: "العميل اعترض على الرفض، والطلب عند دعم وصلة.",
   merchant_late: "التاجر اتأخر عن الرد، والطلب عند دعم وصلة.",
-  amount_dispute: "فيه مبلغ متنازع عليه، والطلب مفتوح عند دعم وصلة.",
+  amount_dispute: "المبلغ المسجل أقل من المستحق، والفرق عند دعم وصلة.",
   refund_not_received: "العميل بيقول إنه ما استلمش المبلغ، والطلب عند دعم وصلة."
 };
 
@@ -92,7 +92,12 @@ function facts(r, role) {
   if (["requested", "under_review"].includes(r.status) && r.merchant_due_at) out.push(`<p class="order-detail">هدف رد التاجر: ${escapeHTML(when(r.merchant_due_at))}. ده هدف خدمة من وصلة، مش مدة قانونية.</p>`);
   if (r.status === "approved") out.push(`<p class="order-detail"><b>طريقة تسليم المنتج:</b> ${escapeHTML(r.handover_note || "")}</p><p class="order-detail">${escapeHTML(shippingLine(r))}</p>`);
   if (r.status === "rejected") out.push(`<p class="order-detail"><b>سبب الرفض:</b> ${escapeHTML(rejectionText(r))}</p>`);
-  if (r.status === "escalated" && ESCALATION_TEXT[r.escalation_reason]) out.push(`<p class="order-detail">${escapeHTML(ESCALATION_TEXT[r.escalation_reason])}</p>`);
+  if (r.status === "escalated" && ESCALATION_TEXT[r.escalation_reason]) {
+    // amount_dispute is also raised by the customer ("another amount is still owed") while the recorded refund equals the due amount.
+    const text = r.escalation_reason === "amount_dispute" && !(Number(r.dispute_egp) > 0) ? "العميل بيقول إن فيه مبلغ تاني مستحق، والطلب مفتوح عند دعم وصلة." : ESCALATION_TEXT[r.escalation_reason];
+    out.push(`<p class="order-detail">${escapeHTML(text)}</p>`);
+  }
+  if (role !== "customer" && r.internal_alert_at && ["handed_over", "inspected"].includes(r.status)) out.push(`<p class="order-detail"><b>تنبيه داخلي:</b> قرب اليوم السابع من استلام المنتج ولسه مفيش رد مسجل. ده تنبيه من وصلة ومش بيغير أي مدة قانونية.</p>`);
   if (r.refund_due_egp != null) out.push(`<p class="order-detail"><b>قيمة المرتجع المستحقة:</b> ${escapeHTML(formatEGP(r.refund_due_egp))} (قيمة الكمية المرجعة بس)</p>`);
   if (r.refund_recorded_egp != null && r.status !== "inspected") out.push(`<p class="order-detail"><b>المبلغ اللي سجله التاجر:</b> ${escapeHTML(formatEGP(r.refund_recorded_egp))}${Number(r.dispute_egp) > 0 ? ` · الفرق المتنازع عليه ${escapeHTML(formatEGP(r.dispute_egp))}` : ""}</p>`);
   if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
@@ -184,7 +189,7 @@ export function merchantReturnsSection(returns, busy = false) {
 }
 
 export function staffReturnsSection(returns, busy = false) {
-  const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at));
+  const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at) || (r.internal_alert_at && ["handed_over", "inspected"].includes(r.status)));
   const open = (Array.isArray(returns) ? returns : []).filter(isActiveReturn).length;
   return `<section class="page-panel" id="staff-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>مرتجعات محتاجة دعم</h2></div></div><p class="muted">مفتوح دلوقتي: ${open} · محتاج قرار: ${list.length}</p>${list.length ? list.map((r) => returnCard(r, "staff", busy)).join("") : '<p class="tracking-empty">لا توجد مرتجعات مصعّدة.</p>'}</section>`;
 }
