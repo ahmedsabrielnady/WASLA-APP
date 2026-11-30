@@ -4514,6 +4514,7 @@ async function init() {
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+      if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     } catch (error) {
       showToast(error.message, "error");
     }
