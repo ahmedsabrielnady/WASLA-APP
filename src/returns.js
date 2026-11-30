@@ -101,7 +101,7 @@ function facts(r, role) {
   if (r.refund_due_egp != null) out.push(`<p class="order-detail"><b>قيمة المرتجع المستحقة:</b> ${escapeHTML(formatEGP(r.refund_due_egp))} (قيمة الكمية المرجعة بس)</p>`);
   if (r.refund_recorded_egp != null && r.status !== "inspected") out.push(`<p class="order-detail"><b>المبلغ اللي سجله التاجر:</b> ${escapeHTML(formatEGP(r.refund_recorded_egp))}${Number(r.dispute_egp) > 0 ? ` · الفرق المتنازع عليه ${escapeHTML(formatEGP(r.dispute_egp))}` : ""}</p>`);
   if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
-  if (Number(r.delivery_fee_egp) > 0) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))} مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
+  if (Number(r.delivery_fee_egp) > 0 && !(Number(r.wasla_fee_refund_due_egp) > 0)) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))} مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
   if (Number(r.wasla_fee_refund_due_egp) > 0) out.push(r.wasla_fee_refund_recorded_egp != null
     ? `<p class="order-detail"><b>رد رسوم التوصيل:</b> وصلة سجلت رد ${escapeHTML(formatEGP(r.wasla_fee_refund_recorded_egp))} (رسوم التوصيل الأصلية) من حسابها، مش من التاجر.</p>`
     : `<p class="order-detail"><b>رد رسوم التوصيل:</b> لأن ده عيب أو عدم مطابقة، وصلة هترد رسوم التوصيل الأصلية ${escapeHTML(formatEGP(r.wasla_fee_refund_due_egp))} من حسابها، مش من التاجر. لسه ما اتسجلش.</p>`);
