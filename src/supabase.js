@@ -1879,6 +1879,18 @@ export const dataApi = {
     });
   },
 
+  async getOrderProcedures(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token || !orderId) return null;
+    try {
+      return await request(`/rest/v1/consultation_procedures?${new URLSearchParams({
+        select: "id,status,referral_label,procedure:procedure_types(name)",
+        order_id: `eq.${orderId}`,
+        order: "created_at.asc"
+      })}`, { token: session.access_token });
+    } catch { return null; }
+  },
+
   async doctorRecordVisitOutcome(orderId, performed = null, cancelled = null, none = false) {
     assertLiveWritesAllowed("تسجيل إجراءات الزيارة");
     if (!orderId) throw new Error("الحجز غير محدد.");
