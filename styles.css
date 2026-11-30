@@ -2351,3 +2351,31 @@ html[data-theme=dark] .grp-chip.is-active { background: var(--th); border-color:
 .grp-tile:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: center; min-height: 84px; gap: 14px; flex-wrap: wrap; }
 .grp-tile:last-child:nth-child(odd) small { flex-basis: 100%; margin-inline-start: 66px; margin-top: -10px; }
 .grp-bar-flat { position: static; margin: 4px 0 12px; contain: inline-size; max-width: 100%; }
+
+/* Returns (draft policy, TEST only) */
+.ret-box { margin-top: 12px; display: grid; gap: 10px; }
+.ret-card { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+.ret-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ret-head .status-pill { white-space: normal; text-align: right; line-height: 1.5; }
+.status-pill.ret-st-requested, .status-pill.ret-st-under_review { background: #fff4d6; color: #8a5a00; }
+.status-pill.ret-st-approved, .status-pill.ret-st-handed_over, .status-pill.ret-st-inspected, .status-pill.ret-st-refund_recorded { background: #e3f0ff; color: #1556b0; }
+.status-pill.ret-st-rejected, .status-pill.ret-st-escalated { background: #fde8e6; color: #a8281c; }
+.status-pill.ret-st-refund_confirmed, .status-pill.ret-st-closed { background: #dff5e8; color: #0a6b3c; }
+.ret-form { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ret-form label { display: grid; gap: 4px; font-size: 14px; }
+.ret-form input:not([type=radio]), .ret-form select, .ret-form textarea { width: 100%; box-sizing: border-box; }
+.ret-form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ret-form legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.ret-form .btn { width: 100%; }
+.ret-request, .ret-history { margin-top: 10px; }
+.ret-request > summary, .ret-history > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.ret-tl { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; border-inline-start: 2px solid var(--line); padding-inline-start: 12px; }
+.ret-tl li { display: grid; gap: 2px; font-size: 13px; }
+.ret-tl li span { color: var(--muted); }
+.ret-tl li p { margin: 0; overflow-wrap: anywhere; }
+.ret-card .order-detail { overflow-wrap: anywhere; }
+html[data-theme=dark] .ret-card, html[data-theme=dark] .ret-form, html[data-theme=dark] .ret-tl { border-color: #2c3d46; }
+html[data-theme=dark] .status-pill.ret-st-requested, html[data-theme=dark] .status-pill.ret-st-under_review { background: #413413; color: #f2cf7a; }
+html[data-theme=dark] .status-pill.ret-st-approved, html[data-theme=dark] .status-pill.ret-st-handed_over, html[data-theme=dark] .status-pill.ret-st-inspected, html[data-theme=dark] .status-pill.ret-st-refund_recorded { background: #1d3550; color: #9cc8ff; }
+html[data-theme=dark] .status-pill.ret-st-rejected, html[data-theme=dark] .status-pill.ret-st-escalated { background: #3f1a17; color: #de6f65; }
+html[data-theme=dark] .status-pill.ret-st-refund_confirmed, html[data-theme=dark] .status-pill.ret-st-closed { background: #233f2e; color: #93efc2; }
