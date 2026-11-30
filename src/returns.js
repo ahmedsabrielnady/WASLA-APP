@@ -1,0 +1,184 @@
+// Returns for delivered store orders (goods only). DRAFT policy, TEST backend only.
+// Pure rendering helpers: no network, no state. main.js owns data loading and click handling.
+import { escapeHTML, formatEGP } from "./domain.js";
+
+export const RETURN_STATUS_LABEL = {
+  requested: "مطلوب",
+  under_review: "قيد مراجعة التاجر",
+  approved: "موافق عليه",
+  rejected: "مرفوض",
+  escalated: "مُصعَّد لدعم وصلة",
+  handed_over: "تم تسليم المنتج للتاجر",
+  inspected: "تم الفحص",
+  refund_recorded: "التاجر سجّل رد المبلغ، بانتظار تأكيد العميل",
+  refund_confirmed: "العميل أكد استلام المبلغ",
+  closed: "مغلق"
+};
+
+export const RETURN_KIND_LABEL = { defect: "عيب أو عدم مطابقة", change_of_mind: "تغيير رأي" };
+
+export const MIND_REJECTION_LABEL = {
+  perishable: "سلعة سريعة التلف",
+  hygiene_opened: "منتج صحي أو داخلي اتفتح غلافه",
+  custom_made: "اتصنع بمواصفات حددها العميل",
+  condition_changed: "حالة المنتج اتغيرت بسبب العميل",
+  cosmetics: "مستحضر تجميل",
+  sealed_media: "كتب أو برامج",
+  jewelry: "حلي أو مجوهرات",
+  other_statutory: "استثناء قانوني تاني (اكتب السبب)"
+};
+
+export const DEFECT_REJECTION_LABEL = {
+  no_defect_found: "ما لقيتش عيب في المنتج",
+  not_this_order: "المنتج مش من الطلب ده",
+  other: "سبب تاني (اكتب السبب)"
+};
+
+const ROLE_LABEL = { customer: "العميل", merchant: "التاجر", staff: "دعم وصلة", admin: "دعم وصلة", system: "تلقائي" };
+
+const ESCALATION_TEXT = {
+  rejection_disputed: "العميل اعترض على الرفض، والطلب عند دعم وصلة.",
+  merchant_late: "التاجر اتأخر عن الرد، والطلب عند دعم وصلة.",
+  amount_dispute: "المبلغ المسجل أقل من المستحق، والفرق عند دعم وصلة.",
+  refund_not_received: "العميل بيقول إنه ما استلمش المبلغ، والطلب عند دعم وصلة."
+};
+
+const WHEN = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+function when(value) { const d = new Date(value); return Number.isNaN(d.getTime()) ? "" : WHEN.format(d); }
+
+export function isActiveReturn(r) { return !!r && r.status !== "closed"; }
+
+export function returnsForOrder(returns, orderId) {
+  return (Array.isArray(returns) ? returns : []).filter((r) => r.order_id === orderId);
+}
+
+// Quantity still open for a new return: refunded ones and active ones count, cancelled or support-closed ones do not.
+export function returnableQty(order, returns) {
+  const used = returnsForOrder(returns, order.id).filter((r) => r.status !== "closed" || r.outcome === "refunded").reduce((sum, r) => sum + Number(r.qty || 0), 0);
+  return Math.max(Number(order.quantity || 0) - used, 0);
+}
+
+export function canOfferReturn(order, returns) {
+  if (!order || order.status !== "done" || order.product_id == null) return false;
+  if (returnsForOrder(returns, order.id).some(isActiveReturn)) return false;
+  return returnableQty(order, returns) > 0;
+}
+
+function disabledAttr(disabled) { return disabled ? "disabled" : ""; }
+
+function timeline(events) {
+  const list = Array.isArray(events) ? events : [];
+  if (!list.length) return "";
+  return `<ol class="ret-tl">${list.map((e) => `<li><strong>${escapeHTML(RETURN_STATUS_LABEL[e.to] || e.to)}</strong><span>${escapeHTML(ROLE_LABEL[e.role] || "")}${e.at ? ` · ${escapeHTML(when(e.at))}` : ""}</span>${e.note ? `<p>${escapeHTML(e.note)}</p>` : ""}</li>`).join("")}</ol>`;
+}
+
+function shippingLine(r) {
+  if (r.shipping_payer === "merchant") return "مصاريف شحن الإرجاع على التاجر.";
+  if (r.shipping_payer === "customer") return "مصاريف شحن الإرجاع على العميل.";
+  return "مصاريف شحن الإرجاع لسه ما اتحددتش. بتتفق عليها مع التاجر قبل التسليم.";
+}
+
+function rejectionText(r) {
+  const label = r.reason_kind === "change_of_mind" ? MIND_REJECTION_LABEL[r.rejection_code] : DEFECT_REJECTION_LABEL[r.rejection_code];
+  return `${label || ""}${r.rejection_note ? `${label ? ": " : ""}${r.rejection_note}` : ""}`;
+}
+
+function facts(r, role) {
+  const out = [];
+  out.push(`<div class="order-meta"><span>${escapeHTML(RETURN_KIND_LABEL[r.reason_kind] || "")} · ${escapeHTML(String(r.qty))} من ${escapeHTML(String(r.order_qty))}</span></div>`);
+  if (r.reason_note) out.push(`<p class="order-detail"><b>${role === "customer" ? "ملاحظتك" : "ملاحظة العميل"}:</b> ${escapeHTML(r.reason_note)}</p>`);
+  if (["requested", "under_review"].includes(r.status) && r.merchant_due_at) out.push(`<p class="order-detail">هدف رد التاجر: ${escapeHTML(when(r.merchant_due_at))}. ده هدف خدمة من وصلة، مش مدة قانونية.</p>`);
+  if (r.status === "approved") out.push(`<p class="order-detail"><b>طريقة تسليم المنتج:</b> ${escapeHTML(r.handover_note || "")}</p><p class="order-detail">${escapeHTML(shippingLine(r))}</p>`);
+  if (r.status === "rejected") out.push(`<p class="order-detail"><b>سبب الرفض:</b> ${escapeHTML(rejectionText(r))}</p>`);
+  if (r.status === "escalated" && ESCALATION_TEXT[r.escalation_reason]) out.push(`<p class="order-detail">${escapeHTML(ESCALATION_TEXT[r.escalation_reason])}</p>`);
+  if (r.refund_due_egp != null) out.push(`<p class="order-detail"><b>قيمة المرتجع المستحقة:</b> ${escapeHTML(formatEGP(r.refund_due_egp))} (قيمة الكمية المرجعة بس)</p>`);
+  if (r.refund_recorded_egp != null && r.status !== "inspected") out.push(`<p class="order-detail"><b>المبلغ اللي سجله التاجر:</b> ${escapeHTML(formatEGP(r.refund_recorded_egp))}${Number(r.dispute_egp) > 0 ? ` · الفرق المتنازع عليه ${escapeHTML(formatEGP(r.dispute_egp))}` : ""}</p>`);
+  if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
+  if (r.status === "closed") out.push(`<p class="order-detail">${r.outcome === "refunded" ? "اتقفل بتأكيد العميل استلام المبلغ." : r.outcome === "cancelled_by_customer" ? "العميل ألغى الطلب." : "اتقفل بقرار دعم وصلة."}</p>`);
+  return out.join("");
+}
+
+function pill(status) { return `<span class="status-pill ret-st-${escapeHTML(status)}"><i></i>${escapeHTML(RETURN_STATUS_LABEL[status] || status)}</span>`; }
+
+function customerActions(r, busy) {
+  const d = disabledAttr(busy);
+  const id = escapeHTML(r.id);
+  if (r.status === "rejected") return `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-dispute" data-return-id="${id}" ${d}>اعتراض على الرفض</button></div>`;
+  if (r.status === "refund_recorded") return `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="return-confirm" data-received="yes" data-return-id="${id}" ${d}>استلمت المبلغ</button><button class="btn btn-outline btn-small" data-action="return-confirm" data-received="no" data-return-id="${id}" ${d}>ما استلمتش</button></div>`;
+  if (["requested", "under_review", "approved"].includes(r.status)) return `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-cancel" data-return-id="${id}" ${d}>إلغاء طلب المرتجع</button></div>`;
+  return "";
+}
+
+function options(map) { return Object.entries(map).map(([k, v]) => `<option value="${escapeHTML(k)}">${escapeHTML(v)}</option>`).join(""); }
+
+function merchantActions(r, busy) {
+  const d = disabledAttr(busy);
+  const id = escapeHTML(r.id);
+  if (["requested", "under_review"].includes(r.status)) {
+    const rej = r.reason_kind === "change_of_mind" ? MIND_REJECTION_LABEL : DEFECT_REJECTION_LABEL;
+    return `${r.status === "requested" ? `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-start-review" data-return-id="${id}" ${d}>بدأت المراجعة</button></div>` : ""}
+      <form class="ret-form" data-form="return-approve" data-return-id="${id}"><label>طريقة تسليم المنتج ليك<input name="handover" maxlength="200" required placeholder="مثلًا: يسلمه في المحل من 10 لـ 5"></label><button class="btn btn-primary btn-small" type="submit" ${d}>موافقة</button></form>
+      <form class="ret-form" data-form="return-reject" data-return-id="${id}"><label>سبب الرفض<select name="code" required><option value="">اختار</option>${options(rej)}</select></label><label>تفاصيل (مطلوبة لو اخترت "سبب تاني")<input name="note" maxlength="300"></label><p class="muted">${r.reason_kind === "change_of_mind" ? "رفض تغيير الرأي لازم يكون لاستثناء من القائمة." : "العميل يقدر يعترض، والخلاف على العيب بيروح لدعم وصلة."}</p><button class="btn btn-outline btn-small" type="submit" ${d}>رفض</button></form>`;
+  }
+  if (r.status === "approved") return `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="return-received" data-return-id="${id}" ${d}>استلمت المنتج المرجع</button></div>`;
+  if (r.status === "handed_over") return `<form class="ret-form" data-form="return-inspect" data-return-id="${id}"><label>ملاحظة الفحص (اختياري)<input name="note" maxlength="300"></label><button class="btn btn-primary btn-small" type="submit" ${d}>تم الفحص</button></form>`;
+  if (r.status === "inspected") return `<form class="ret-form" data-form="return-refund" data-return-id="${id}"><p class="muted">المستحق هو قيمة الكمية المرجعة بس. لو سجلت أقل منه، الفرق بيتصعّد لدعم وصلة ولا يتقفل المرتجع.</p><label>المبلغ اللي رديته كاش (جنيه)<input name="amount" type="number" inputmode="numeric" min="1" max="${escapeHTML(String(r.refund_due_egp || ""))}" value="${escapeHTML(String(r.refund_due_egp || ""))}" required></label><button class="btn btn-primary btn-small" type="submit" ${d}>سجلت رد المبلغ</button></form>`;
+  return "";
+}
+
+function staffActions(r, busy) {
+  const d = disabledAttr(busy);
+  const referred = r.status === "refund_recorded" && r.referred_at;
+  if (r.status !== "escalated" && !referred) return "";
+  const acts = [];
+  if (["rejection_disputed", "merchant_late"].includes(r.escalation_reason)) acts.push(["approve", "موافقة على المرتجع (اكتب طريقة التسليم)"]);
+  if (r.status === "escalated") acts.push(["send_back", "رجّعه للتاجر أو للخطوة السابقة"]);
+  acts.push(["close", "قفل المرتجع بقرار دعم"]);
+  return `<form class="ret-form" data-form="return-staff" data-return-id="${escapeHTML(r.id)}"><label>القرار<select name="action" required>${acts.map(([k, v]) => `<option value="${k}">${escapeHTML(v)}</option>`).join("")}</select></label><label>ملاحظة القرار (مطلوبة)<input name="note" minlength="3" maxlength="300" required></label><button class="btn btn-primary btn-small" type="submit" ${d}>حفظ القرار</button></form>`;
+}
+
+export function returnCard(r, role, busy = false) {
+  const title = `${escapeHTML(r.item_name || "منتج")}${r.order_ref ? ` · <bdi dir="ltr">#${escapeHTML(String(r.order_ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}`;
+  const actions = role === "customer" ? customerActions(r, busy) : role === "merchant" ? merchantActions(r, busy) : staffActions(r, busy);
+  return `<article class="order-card ret-card" id="return-${escapeHTML(r.id)}" data-return-status="${escapeHTML(r.status)}">
+    <div class="ret-head"><strong>${title}</strong>${pill(r.status)}</div>
+    ${facts(r, role)}
+    ${actions}
+    <details class="ret-history"><summary>سجل الحالات</summary>${timeline(r.events)}</details>
+  </article>`;
+}
+
+// Customer, inside the order card: the open return (or the last one) and, when allowed, the request form.
+export function customerReturnPanel(order, returns, busy = false) {
+  const mine = returnsForOrder(returns, order.id);
+  const shown = mine.find(isActiveReturn) || mine[0];
+  let html = shown ? returnCard(shown, "customer", busy) : "";
+  if (canOfferReturn(order, returns)) {
+    const max = returnableQty(order, returns);
+    const qtyField = max > 1 ? `<label>الكمية المرجعة<input name="qty" type="number" inputmode="numeric" min="1" max="${max}" value="1" required></label>` : `<input type="hidden" name="qty" value="1">`;
+    html += `<details class="ret-request"><summary>طلب مرتجع</summary>
+      <form class="ret-form" data-form="return-request" data-order-id="${escapeHTML(order.id)}">
+        <p class="muted">مسودة سياسة تحت المراجعة القانونية. المرتجع للسلع بس. الفلوس بترجع كاش من التاجر وانت بتأكد استلامها.</p>
+        ${qtyField}
+        <fieldset><legend>السبب</legend>
+          <label class="check-row"><input type="radio" name="kind" value="defect" required><span>${escapeHTML(RETURN_KIND_LABEL.defect)} (المدة أطول، من غير تكلفة عليك)</span></label>
+          <label class="check-row"><input type="radio" name="kind" value="change_of_mind"><span>${escapeHTML(RETURN_KIND_LABEL.change_of_mind)} (في استثناءات منصوص عليها)</span></label>
+        </fieldset>
+        <label>تفاصيل (اختياري)<textarea name="note" rows="2" maxlength="500"></textarea></label>
+        <button class="btn btn-primary btn-small" type="submit" ${disabledAttr(busy)}>ابعت طلب المرتجع</button>
+      </form></details>`;
+  }
+  return html ? `<div class="ret-box">${html}</div>` : "";
+}
+
+export function merchantReturnsSection(returns, busy = false) {
+  const list = (Array.isArray(returns) ? returns : []).filter(isActiveReturn);
+  if (!list.length) return "";
+  return `<section class="page-panel" id="merchant-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>طلبات المرتجع (${list.length})</h2></div></div>${list.map((r) => returnCard(r, "merchant", busy)).join("")}</section>`;
+}
+
+export function staffReturnsSection(returns, busy = false) {
+  const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at));
+  const open = (Array.isArray(returns) ? returns : []).filter(isActiveReturn).length;
+  return `<section class="page-panel" id="staff-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>مرتجعات محتاجة دعم</h2></div></div><p class="muted">مفتوح دلوقتي: ${open} · محتاج قرار: ${list.length}</p>${list.length ? list.map((r) => returnCard(r, "staff", busy)).join("") : '<p class="tracking-empty">لا توجد مرتجعات مصعّدة.</p>'}</section>`;
+}
