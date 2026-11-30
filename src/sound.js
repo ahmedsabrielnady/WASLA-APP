@@ -1,4 +1,4 @@
-x/ Short in-app notification tone. Web Audio only: no audio files, no network calls.
+ / Short in-app notification tone. Web Audio only: no audio files, no network calls.
 const SOUND_KEY = "wasla.sound.enabled";
 const SEEN_KEY = "wasla.sound.lastId";
 
