@@ -226,7 +226,10 @@ export function merchantReturnsSection(returns, busy = false) {
 }
 
 export function staffReturnsSection(returns, busy = false) {
-  const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at) || (r.internal_alert_at && ["approved", "handed_over", "inspected"].includes(r.status)));
+  // A Wasla fee refund that is due, or recorded and still unconfirmed, needs support even when nothing
+  // escalated the return: otherwise the staff fee form would be unreachable.
+  const feePending = (r) => Number(r.wasla_fee_refund_due_egp) > 0 && !r.wasla_fee_refund_confirmed_at && r.status !== "closed";
+  const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at) || (r.internal_alert_at && ["approved", "handed_over", "inspected"].includes(r.status)) || feePending(r));
   const open = (Array.isArray(returns) ? returns : []).filter(isActiveReturn).length;
-  return `<section class="page-panel" id="staff-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>مرتجعات محتاجة دعم</h2></div></div><p class="muted">مفتوح دلوقتي: ${open} · محتاج قرار: ${list.length}</p>${list.length ? list.map((r) => returnCard(r, "staff", busy)).join("") : '<p class="tracking-empty">لا توجد مرتجعات مصعّدة.</p>'}</section>`;
+  return `<section class="page-panel" id="staff-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>مرتجعات محتاجة دعم</h2></div></div><p class="muted">مفتوح دلوقتي: ${open} · محتاج قرار: ${list.length}</p>${list.length ? list.map((r) => returnCard(r, "staff", busy)).join("") : '<p class="tracking-empty">مفيش مرتجعات محتاجة دعم دلوقتي.</p>'}</section>`;
 }
