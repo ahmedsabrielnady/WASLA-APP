@@ -1,7 +1,9 @@
--- wasla-test ONLY. Draft, NOT applied. Pending the owner's decision on the operating model (proposed by main to Ahmed, no answer yet).
--- Model under review: admin hands the fee amount to the courier as custody (عهدة) before the visit; the custody closes on the customer's confirmation;
--- if the customer did not receive it, the custody stays open until the courier returns the amount to admin. Nothing here moves money: it records custody only.
--- Deliberately out of scope: netting against courier_pay_egp, any service fee, any automatic assumption that the customer received the cash.
+-- wasla-test ONLY. Draft, NOT applied. Pending the owner's decision on the operating model (proposed to Ahmed, no answer yet).
+-- Model under review: admin hands the fee amount to the courier as custody (عهدة) before the visit. The custody closes as delivered ONLY on the
+-- customer's own confirmation. If the customer says the cash did not arrive, the custody stays open until the courier returns it to admin, and that
+-- return needs a recorded receiver and a note. Nothing here moves money; it records custody only.
+-- Out of scope on purpose: netting against courier_pay_egp, any service fee, any assumption that silence means receipt.
+-- Wasla funds this refund from its own money. The custody is never issued against the merchant's refund columns and never reduces what the merchant owes.
 create table if not exists public.return_fee_custody (
   id uuid primary key default pg_catalog.gen_random_uuid(),
   return_id uuid not null references public.return_requests(id) on delete restrict,
@@ -10,55 +12,61 @@ create table if not exists public.return_fee_custody (
   status text not null default 'with_courier' check (status in ('with_courier','delivered','returned')),
   issued_by uuid not null references public.profiles(id) on delete restrict,
   issued_at timestamptz not null default pg_catalog.now(),
-  closed_at timestamptz,
-  note text check (note is null or char_length(note) <= 300)
+  delivered_at timestamptz,
+  returned_at timestamptz,
+  returned_to uuid references public.profiles(id) on delete restrict,
+  close_note text check (close_note is null or char_length(close_note) <= 300)
 );
+-- One custody at a time per return, and a return can never hold more custody than the fee it recorded.
+create unique index if not exists return_fee_custody_open_idx on public.return_fee_custody (return_id) where status = 'with_courier';
 create index if not exists return_fee_custody_return_idx on public.return_fee_custody (return_id);
 create index if not exists return_fee_custody_courier_idx on public.return_fee_custody (courier_id) where status = 'with_courier';
 alter table public.return_fee_custody enable row level security;
--- Only the fee already recorded on the return can be handed over, and only once at a time.
-create unique index if not exists return_fee_custody_open_idx on public.return_fee_custody (return_id) where status = 'with_courier';
 
 create or replace function public.staff_issue_fee_custody(p_return uuid, p_courier uuid, p_amount numeric, p_note text default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
-declare r public.return_requests; v_id uuid;
+declare r public.return_requests; v_id uuid; v_open numeric; v_all numeric;
 begin
   if not public.is_staff() then raise exception 'الصلاحية للموظفين فقط' using errcode = '42501'; end if;
   select * into r from public.return_requests where id = p_return for update;
   if not found then raise exception 'المرتجع مش موجود' using errcode = '22023'; end if;
   if r.wasla_fee_refund_recorded_egp is null then raise exception 'سجل رد الرسوم الأول قبل تسليم العهدة' using errcode = '22023'; end if;
+  if p_courier is null then raise exception 'اختار المندوب' using errcode = '22023'; end if;
   if p_amount is distinct from r.wasla_fee_refund_recorded_egp then raise exception 'العهدة لازم تساوي رد الرسوم المسجل (%)', r.wasla_fee_refund_recorded_egp using errcode = '22023'; end if;
-  insert into public.return_fee_custody (return_id, courier_id, amount_egp, issued_by, note)
+  select coalesce(sum(amount_egp), 0) into v_all from public.return_fee_custody where return_id = p_return;
+  if v_all + p_amount > r.wasla_fee_refund_recorded_egp then raise exception 'مجموع العهد أكبر من رد الرسوم المسجل' using errcode = '22023'; end if;
+  select amount_egp into v_open from public.return_fee_custody where return_id = p_return and status = 'with_courier' for update;
+  if found then raise exception 'فيه عهدة نشطة على المرتجع ده. اقفلها الأول' using errcode = '22023'; end if;
+  insert into public.return_fee_custody (return_id, courier_id, amount_egp, issued_by, close_note)
     values (p_return, p_courier, p_amount, auth.uid(), pg_catalog.nullif(pg_catalog.btrim(coalesce(p_note,'')), '')) returning id into v_id;
-  perform public.return_log(r.id, r.status, r.status, 'تسليم عهدة رد الرسوم للمندوب من الإدارة. ده تسجيل عهدة، مش إثبات استلام العميل.');
+  perform public.return_log(r.id, r.status, r.status, 'تسليم عهدة رد الرسوم للمندوب من الإدارة (من حساب وصلة، مش من فلوس التاجر). ده تسجيل عهدة، مش إثبات استلام العميل.');
   perform public.return_notify_staff(r.id);
   return v_id;
 end $$;
 
-create or replace function public.staff_close_fee_custody(p_custody uuid, p_outcome text, p_note text default null)
+-- The only staff-side close is "returned to admin". "Delivered" is written by the customer's confirmation trigger below, never by staff.
+create or replace function public.staff_return_fee_custody(p_custody uuid, p_received_by uuid, p_note text)
 returns void language plpgsql security definer set search_path = '' as $$
-declare c public.return_fee_custody; r public.return_requests;
+declare c public.return_fee_custody; r public.return_requests; v_note text := pg_catalog.btrim(coalesce(p_note,''));
 begin
   if not public.is_staff() then raise exception 'الصلاحية للموظفين فقط' using errcode = '42501'; end if;
-  if p_outcome not in ('delivered','returned') then raise exception 'اختار نتيجة العهدة' using errcode = '22023'; end if;
+  if p_received_by is null then raise exception 'سجل مين استلم العهدة في الإدارة' using errcode = '22023'; end if;
+  if char_length(v_note) < 5 then raise exception 'اكتب إثبات رجوع العهدة (5 حروف على الأقل)' using errcode = '22023'; end if;
   select * into c from public.return_fee_custody where id = p_custody for update;
   if not found then raise exception 'العهدة مش موجودة' using errcode = '22023'; end if;
   if c.status <> 'with_courier' then raise exception 'العهدة اتقفلت قبل كده' using errcode = '22023'; end if;
   select * into r from public.return_requests where id = c.return_id;
-  update public.return_fee_custody set status = p_outcome, closed_at = pg_catalog.now(),
-    note = coalesce(pg_catalog.nullif(pg_catalog.btrim(coalesce(p_note,'')), ''), note) where id = p_custody;
-  perform public.return_log(r.id, r.status, r.status, case when p_outcome = 'returned'
-    then 'رجعت عهدة رد الرسوم للإدارة. ده مش تأكيد استلام من العميل.'
-    else 'عهدة رد الرسوم اتقفلت كمُسلّمة للمندوب.' end);
+  update public.return_fee_custody set status = 'returned', returned_at = pg_catalog.now(), returned_to = p_received_by, close_note = v_note where id = p_custody;
+  perform public.return_log(r.id, r.status, r.status, 'رجعت عهدة رد الرسوم للإدارة بإثبات استلام. ده مش تأكيد استلام من العميل، والمرتجع بيفضل زي ما هو.');
   perform public.return_notify_staff(r.id);
 end $$;
 
--- The customer's own confirmation is what closes the delivery side; it never happens by silence.
+-- Delivered is set by the customer's own confirmation only. A dispute or silence leaves the custody open.
 create or replace function public.return_fee_custody_mark_delivered() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if new.wasla_fee_refund_confirmed_at is not null and old.wasla_fee_refund_confirmed_at is null then
-    update public.return_fee_custody set status = 'delivered', closed_at = pg_catalog.now()
+    update public.return_fee_custody set status = 'delivered', delivered_at = pg_catalog.now()
       where return_id = new.id and status = 'with_courier';
   end if;
   return new;
@@ -68,7 +76,7 @@ create trigger return_fee_custody_delivered after update on public.return_reques
   for each row execute function public.return_fee_custody_mark_delivered();
 
 revoke all on function public.staff_issue_fee_custody(uuid, uuid, numeric, text) from public, anon, authenticated;
-revoke all on function public.staff_close_fee_custody(uuid, text, text) from public, anon, authenticated;
+revoke all on function public.staff_return_fee_custody(uuid, uuid, text) from public, anon, authenticated;
 revoke all on function public.return_fee_custody_mark_delivered() from public, anon, authenticated;
 grant execute on function public.staff_issue_fee_custody(uuid, uuid, numeric, text) to authenticated;
-grant execute on function public.staff_close_fee_custody(uuid, text, text) to authenticated;
+grant execute on function public.staff_return_fee_custody(uuid, uuid, text) to authenticated;
