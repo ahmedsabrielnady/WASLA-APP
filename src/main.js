@@ -120,6 +120,7 @@ const state = {
   providerRecord: null,
   providerOrders: [],
   doctorProcedures: null,
+  doctorOrderProcedures: {},
   providerError: "",
   providerSaving: false
 };
@@ -676,6 +677,29 @@ async function loadMedicalNotes() {
   if (state.profile?.role === "doctor") {
     try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
   }
+}
+
+function doctorProcedureRecordSection() {
+  if (state.profile?.role !== "doctor") return "";
+  const rows = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["in_progress", "done"].includes(o.status)).slice(0, 6);
+  if (!rows.length) return "";
+  return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>تسجيل إجراءات الزيارة</h2></div></div>
+    <p class="geo-hint">علّم كل إجراء: اتعمل ولا اتلغى. المبالغ مش بتتحدد من هنا.</p>
+    ${rows.map((o) => {
+      const list = state.doctorOrderProcedures[o.id];
+      const body = list === undefined
+        ? `<button class="btn btn-outline btn-small" data-action="doctor-load-procedures" data-order-id="${escapeHTML(o.id)}">عرض إجراءات الحجز</button>`
+        : !Array.isArray(list)
+          ? '<p class="form-error">تعذر تحميل إجراءات الحجز.</p>'
+          : list.length === 0
+            ? '<p class="tracking-empty">مفيش إجراءات مضافة على الحجز ده.</p>'
+            : `${list.map((p) => {
+                const name = p.procedure?.name || p.referral_label || "إجراء";
+                if (p.status !== "confirmed") return `<div class="order-meta"><span>${escapeHTML(name)} — ${escapeHTML(p.status === "performed" ? "منفَّذ" : p.status === "cancelled" ? "ملغي" : p.status)}</span></div>`;
+                return `<div class="check-row"><span>${escapeHTML(name)}</span><label><input type="radio" name="p_${escapeHTML(p.id)}" value="performed" checked> منفَّذ</label><label><input type="radio" name="p_${escapeHTML(p.id)}" value="cancelled"> ملغي</label></div>`;
+              }).join("")}<button class="btn btn-primary btn-small" data-action="doctor-save-procedures" data-order-id="${escapeHTML(o.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ نتيجة الزيارة</button>`;
+      return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(o.ref || "")}</strong><span class="status-pill">${escapeHTML(statusLabel(o.status))}</span></div>${body}</article>`;
+    }).join("")}</section>`;
 }
 
 function doctorProceduresSection() {
@@ -1855,7 +1879,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + doctorProceduresSection() + medicalNotesSection() + "</div>";
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + doctorProceduresSection() + doctorProcedureRecordSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
@@ -3598,6 +3622,39 @@ root.addEventListener("click", async (event) => {
           await dataApi.providerSetOrderStatus(orderId, nextStatus, "تم تحديث الحالة من مساحة مقدم الخدمة");
         }
         showToast("تم تحديث حالة الطلب.", "success");
+        await refreshProvider();
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
+    } else if (action === "doctor-load-procedures") {
+      if (state.profile?.role !== "doctor") throw new Error("غير مصرح بعرض إجراءات الحجز.");
+      const orderId = button.dataset.orderId;
+      state.providerSaving = true;
+      render();
+      try {
+        state.doctorOrderProcedures[orderId] = await dataApi.getOrderProcedures(orderId);
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
+    } else if (action === "doctor-save-procedures") {
+      if (state.profile?.role !== "doctor") throw new Error("غير مصرح بتسجيل إجراءات الزيارة.");
+      const orderId = button.dataset.orderId;
+      const card = button.closest(".order-card");
+      const performed = [];
+      const cancelled = [];
+      (card ? [...card.querySelectorAll("input[type=radio]:checked")] : []).forEach((r) => {
+        const id = r.name.replace(/^p_/, "");
+        (r.value === "performed" ? performed : cancelled).push(id);
+      });
+      if (!performed.length && !cancelled.length) throw new Error("علّم إجراء واحد على الأقل.");
+      state.providerSaving = true;
+      render();
+      try {
+        await dataApi.doctorRecordVisitOutcome(orderId, performed, cancelled, false);
+        showToast("اتسجلت نتيجة الزيارة.", "success");
+        delete state.doctorOrderProcedures[orderId];
         await refreshProvider();
       } finally {
         state.providerSaving = false;
