@@ -1,0 +1,148 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const storage = new Map();
+globalThis.localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+globalThis.window = { location: { hostname: "test-delivery-dispatch.wasla-app-d5v.pages.dev" } };
+
+const { dataApi } = await import("../src/supabase.js");
+const R = await import("../src/returns.js");
+
+const order = { id: "o1", status: "done", product_id: 5, quantity: 3 };
+const base = { id: "r1", order_id: "o1", item_name: "منتج", order_ref: "ORD-1234", order_qty: 3, qty: 2, reason_kind: "change_of_mind", reason_note: null, status: "requested", events: [{ at: "2026-11-30T08:00:00Z", role: "customer", from: null, to: "requested", note: null }] };
+
+function withSession(t, handler) {
+  localStorage.setItem("wasla.auth.session.v1", JSON.stringify({ access_token: "tok", refresh_token: "ref", expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push({ url: String(url), options }); return { ok: true, status: 200, text: async () => (handler ? handler(String(url)) : "") }; };
+  t.after(() => { globalThis.fetch = original; });
+  return calls;
+}
+
+test("returns API calls the right RPCs with the customer token", async (t) => {
+  const calls = withSession(t);
+  await dataApi.requestReturn("o1", 2, "defect", " فيه عيب ");
+  await dataApi.confirmReturnRefund("r1", false);
+  await dataApi.staffResolveReturn("r1", "close", "تمت المراجعة");
+  assert.match(calls[0].url, /\/rpc\/customer_request_return$/);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { p_order: "o1", p_qty: 2, p_kind: "defect", p_note: "فيه عيب" });
+  assert.equal(calls[0].options.headers.Authorization, "Bearer tok");
+  assert.match(calls[1].url, /\/rpc\/customer_confirm_return_refund$/);
+  assert.equal(JSON.parse(calls[1].options.body).p_received, false);
+  assert.match(calls[2].url, /\/rpc\/staff_resolve_return$/);
+});
+
+test("returns API rejects bad input before any network call", async (t) => {
+  const calls = withSession(t);
+  await assert.rejects(dataApi.requestReturn("", 1, "defect"), /الطلب غير محدد/);
+  await assert.rejects(dataApi.requestReturn("o1", 0, "defect"), /كمية/);
+  await assert.rejects(dataApi.requestReturn("o1", 1, "other"), /سبب/);
+  await assert.rejects(dataApi.requestReturn("o1", 1, "defect", "x".repeat(501)), /500/);
+  await assert.rejects(dataApi.approveReturn("r1", "  "), /طريقة تسليم/);
+  await assert.rejects(dataApi.rejectReturn("r1", ""), /سبب الرفض/);
+  await assert.rejects(dataApi.recordReturnRefund("r1", 0), /مبلغ/);
+  await assert.rejects(dataApi.staffResolveReturn("r1", "delete", "ملاحظة"), /القرار/);
+  await assert.rejects(dataApi.staffResolveReturn("r1", "close", "x"), /ملاحظة/);
+  assert.equal(calls.length, 0);
+});
+
+test("listReturns returns an array and tolerates a non-array body", async (t) => {
+  withSession(t, () => JSON.stringify([base]));
+  assert.equal((await dataApi.listReturns()).length, 1);
+  withSession(t, () => JSON.stringify({ x: 1 }));
+  assert.deepEqual(await dataApi.listReturns(), []);
+});
+
+test("customer panel offers a request only for a delivered store order with quantity left", () => {
+  assert.match(R.customerReturnPanel(order, [], false), /data-form="return-request"/);
+  assert.match(R.customerReturnPanel(order, [], false), /name="qty" type="number"[^>]*max="3"/);
+  assert.equal(R.customerReturnPanel({ ...order, status: "confirmed" }, [], false), "");
+  assert.equal(R.customerReturnPanel({ ...order, product_id: null }, [], false), "");
+  const used = [{ ...base, qty: 3, status: "closed", outcome: "refunded" }];
+  assert.equal(R.canOfferReturn(order, used), false);
+  const cancelled = [{ ...base, qty: 3, status: "closed", outcome: "cancelled_by_customer" }];
+  assert.equal(R.returnableQty(order, cancelled), 3);
+  assert.doesNotMatch(R.customerReturnPanel(order, [base], false), /data-form="return-request"/, "one active return at a time");
+});
+
+test("customer sees the exact status wording and the matching actions", () => {
+  const rec = { ...base, status: "refund_recorded", refund_due_egp: 80, refund_recorded_egp: 80, dispute_egp: 0 };
+  const html = R.customerReturnPanel(order, [rec], false);
+  assert.match(html, /التاجر سجّل رد المبلغ، بانتظار تأكيد العميل/);
+  assert.match(html, /data-received="yes"/);
+  assert.match(html, /data-received="no"/);
+  assert.match(html, /السكوت لا يقفله|لحد ما العميل يأكد/);
+  const late = R.customerReturnPanel(order, [{ ...rec, referred_at: "2026-12-08T00:00:00Z" }], false);
+  assert.match(late, /اتحال لدعم وصلة/);
+  assert.match(late, /data-return-status="refund_recorded"/, "silence must not change the status");
+  const rej = R.customerReturnPanel(order, [{ ...base, status: "rejected", rejection_code: "perishable" }], false);
+  assert.match(rej, /data-action="return-dispute"/);
+  assert.match(rej, /سريعة التلف/);
+});
+
+test("48 hour target is labelled as an internal service target, not a legal deadline", () => {
+  const html = R.customerReturnPanel(order, [{ ...base, merchant_due_at: "2026-12-02T08:00:00Z" }], false);
+  assert.match(html, /هدف رد التاجر/);
+  assert.match(html, /مش مدة قانونية/);
+});
+
+test("amount dispute shows recorded, due and the open difference", () => {
+  const html = R.returnCard({ ...base, status: "escalated", escalation_reason: "amount_dispute", refund_due_egp: 80, refund_recorded_egp: 50, dispute_egp: 30 }, "customer");
+  assert.match(html, /المبلغ اللي سجله التاجر/);
+  assert.match(html, /الفرق المتنازع عليه/);
+  assert.match(html, /عند دعم وصلة/);
+});
+
+test("merchant refund form cannot exceed the entitlement and warns that a lower amount escalates", () => {
+  const html = R.returnCard({ ...base, status: "inspected", refund_due_egp: 80 }, "merchant");
+  assert.match(html, /name="amount"[^>]*max="80"/);
+  assert.match(html, /الفرق بيتصعّد/);
+  assert.doesNotMatch(html, /data-action="return-confirm"/, "merchant cannot confirm for the customer");
+});
+
+test("merchant rejection of a change of mind lists statutory exceptions only; a defect has its own list", () => {
+  const mind = R.returnCard({ ...base, status: "requested" }, "merchant");
+  assert.match(mind, /value="perishable"/);
+  assert.doesNotMatch(mind, /no_defect_found/);
+  const defect = R.returnCard({ ...base, reason_kind: "defect", status: "under_review" }, "merchant");
+  assert.match(defect, /no_defect_found/);
+  assert.doesNotMatch(defect, /value="perishable"/);
+});
+
+test("staff only get decisions that fit the escalation", () => {
+  const dispute = R.returnCard({ ...base, status: "escalated", escalation_reason: "rejection_disputed" }, "staff");
+  assert.match(dispute, /value="approve"/);
+  const amount = R.returnCard({ ...base, status: "escalated", escalation_reason: "amount_dispute" }, "staff");
+  assert.doesNotMatch(amount, /value="approve"/);
+  assert.match(amount, /value="send_back"/);
+  const referred = R.returnCard({ ...base, status: "refund_recorded", referred_at: "2026-12-08T00:00:00Z" }, "staff");
+  assert.doesNotMatch(referred, /value="send_back"/);
+  assert.match(referred, /value="close"/);
+  assert.equal(R.returnCard({ ...base, status: "requested" }, "staff").includes("data-form=\"return-staff\""), false);
+});
+
+test("user text in notes is escaped", () => {
+  const html = R.returnCard({ ...base, reason_note: "<img src=x onerror=alert(1)>", events: [{ at: null, role: "merchant", to: "rejected", note: "<b>x</b>" }] }, "merchant");
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.doesNotMatch(html, /<b>x<\/b>/);
+});
+
+test("wiring: returns exist only on the test backend and the policy limits are in the SQL, not the repo contacts", () => {
+  const cfg = readFileSync(new URL("../src/config.js", import.meta.url), "utf8");
+  assert.match(cfg, /returnsEnabled: ON_TEST_ALIAS/);
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(main, /CONFIG\.returnsEnabled \? customerReturnPanel/);
+  assert.match(main, /CONFIG\.returnsEnabled && state\.profile\?\.role === "merchant" \? merchantReturnsSection/);
+  assert.match(main, /CONFIG\.returnsEnabled \? staffReturnsSection/);
+  assert.match(main, /return_update:/);
+  const sql = readFileSync(new URL("../supabase/drafts/20261130000500_returns.sql", import.meta.url), "utf8");
+  assert.match(sql, /wasla-test ONLY/);
+  assert.match(sql, /return_events_no_change before update or delete/);
+  assert.match(sql, /status = 'refund_recorded' and referred_at is null/, "silence refers to support, never closes");
+  assert.doesNotMatch(sql, /status = 'closed'[^;]*refund_recorded_at < /, "no automatic close on silence");
+  assert.doesNotMatch(sql, /\b01[0-9]{9}\b/, "no phone numbers in the draft");
+  assert.doesNotMatch(readFileSync(new URL("../src/returns.js", import.meta.url), "utf8"), /\b01[0-9]{9}\b/);
+  assert.match(sql, /p_amount > r\.refund_due_egp/);
+});
