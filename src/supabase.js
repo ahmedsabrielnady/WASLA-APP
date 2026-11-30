@@ -1825,6 +1825,17 @@ export const dataApi = {
     });
   },
 
+  async doctorRecordVisitOutcome(orderId, performed = null, cancelled = null, none = false) {
+    assertLiveWritesAllowed("تسجيل إجراءات الزيارة");
+    if (!orderId) throw new Error("الحجز غير محدد.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_record_visit_outcome", {
+      method: "POST", token: session.access_token,
+      body: { p_order: orderId, p_performed: performed, p_cancelled: cancelled, p_none: none === true }
+    });
+  },
+
   async getProducts() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
