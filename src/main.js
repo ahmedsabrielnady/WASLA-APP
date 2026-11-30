@@ -119,6 +119,7 @@ const state = {
   crmSaving: false,
   providerRecord: null,
   providerOrders: [],
+  doctorProcedures: null,
   providerError: "",
   providerSaving: false
 };
@@ -671,6 +672,21 @@ async function loadMedicalNotes() {
   state.medicalNotes = null;
   state.doctorFile = null;
   try { state.medicalNotes = await dataApi.getMedicalNotes(); } catch { state.medicalNotes = null; }
+  state.doctorProcedures = null;
+  if (state.profile?.role === "doctor") {
+    try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
+  }
+}
+
+function doctorProceduresSection() {
+  if (state.profile?.role !== "doctor" || !Array.isArray(state.doctorProcedures)) return "";
+  const labels = { performed: "منفَّذة", cancelled: "ملغية", confirmed: "بانتظار تسجيل الطبيب" };
+  const rows = state.doctorProcedures.slice(0, 20).map((p) => {
+    const name = p.procedure?.name || p.referral_label || "إجراء";
+    const when = p.performed_at || p.decided_at || p.created_at;
+    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(name)}</strong><span class="status-pill">${escapeHTML(labels[p.status] || p.status)}</span></div><div class="order-meta"><span>الحجز: ${escapeHTML(p.order?.ref || "—")}</span></div><div class="order-meta"><span>${when ? escapeHTML(formatAppointment(when)) : ""}</span></div></article>`;
+  }).join("");
+  return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>إجراءاتي</h2></div></div><p class="geo-hint">آخر 20 إجراء على حجوزاتك وحالتها، من غير تفاصيل طبية إضافية.</p>${rows || '<p class="tracking-empty">مفيش إجراءات مسجَّلة لسه.</p>'}</section>`;
 }
 
 const NOTIFICATION_TEXT = {
@@ -1839,7 +1855,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + doctorProceduresSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
