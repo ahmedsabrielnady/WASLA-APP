@@ -10,7 +10,7 @@ import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
-import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults } from "./product-import.js";
+import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 
 const root = document.querySelector("#app");
@@ -1537,7 +1537,7 @@ function loyaltyCard() {
 function pendingCartsOverview() {
   const open = CART_CATEGORIES.filter((category) => cartLines(category).length);
   if (!open.length) return `<div class="pending-carts is-empty" id="my-cart"><span class="empty-art">${aisleArt("other")}</span><h3>سلتي</h3><p class="cart-empty">سلتك فاضية دلوقتي. ضيف منتجات من الماركت أو المطاعم وهتلاقيها هنا.</p><div class="cart-empty-actions"><button class="btn btn-primary btn-small" data-action="sector" data-sector="market">الماركت</button><button class="btn btn-outline btn-small" data-action="sector" data-sector="food">المطاعم</button></div></div>`;
-  return `<div class="pending-carts" id="my-cart"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
+  return `<div class="pending-carts" id="my-cart"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${category === "market" ? marketCartTitle(cartLines(category).map((l) => l.product.aisle)) : CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
 }
 
 function ordersView() {
