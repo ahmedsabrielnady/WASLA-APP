@@ -10,7 +10,7 @@ test("the doctor sees a list of recorded procedures with their status", () => {
   assert.match(main, /state\.profile\?\.role !== "doctor" \|\| !Array\.isArray\(state\.doctorProcedures\)/);
   assert.match(main, /performed: "منفَّذة", cancelled: "ملغية"/);
   assert.match(main, /مفيش إجراءات مسجَّلة لسه\./);
-  assert.match(main, /\+ healthProviderSection\(\) \+ doctorProceduresSection\(\) \+ medicalNotesSection\(\)/);
+  assert.match(main, /\+ healthProviderSection\(\) \+ doctorProceduresSection\(\) \+ doctorProcedureRecordSection\(\) \+ medicalNotesSection\(\)/);
 });
 
 test("the list reads only the minimum fields and no medical or money columns", () => {
