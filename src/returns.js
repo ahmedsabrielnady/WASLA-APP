@@ -19,13 +19,13 @@ export const RETURN_KIND_LABEL = { defect: "عيب أو عدم مطابقة", ch
 
 export const MIND_REJECTION_LABEL = {
   perishable: "سلعة سريعة التلف",
-  hygiene_opened: "منتج صحي أو داخلي اتفتح غلافه",
+  hygiene_opened: "ملابس داخلية أو فستان زفاف اتشال غلافه",
   custom_made: "اتصنع بمواصفات حددها العميل",
   condition_changed: "حالة المنتج اتغيرت بسبب العميل",
-  cosmetics: "مستحضر تجميل",
+  cosmetics: "مستلزمات أو مستحضرات تجميل",
   sealed_media: "كتب أو برامج",
   jewelry: "حلي أو مجوهرات",
-  other_statutory: "استثناء قانوني تاني (اكتب السبب)"
+  other_statutory: "استثناء قانوني تاني (اكتب المادة أو النص اللي بتستند له)"
 };
 
 export const DEFECT_REJECTION_LABEL = {
