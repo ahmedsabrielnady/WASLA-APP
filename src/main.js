@@ -708,7 +708,7 @@ function doctorProceduresSection() {
   const rows = state.doctorProcedures.slice(0, 20).map((p) => {
     const name = p.procedure?.name || p.referral_label || "إجراء";
     const when = p.performed_at || p.decided_at || p.created_at;
-    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(name)}</strong><span class="status-pill">${escapeHTML(labels[p.status] || p.status)}</span></div><div class="order-meta"><span>الحجز: ${escapeHTML(p.order?.ref || "—")}</span></div><div class="order-meta"><span>${when ? escapeHTML(formatAppointment(when)) : ""}</span></div></article>`;
+    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(name)}</strong><span class="status-pill">${escapeHTML(labels[p.status] || p.status)}</span></div><div class="order-meta"><span>${when ? escapeHTML(formatAppointment(when)) : ""}</span></div></article>`;
   }).join("");
   return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>إجراءاتي</h2></div></div><p class="geo-hint">آخر 20 إجراء على حجوزاتك وحالتها، من غير تفاصيل طبية إضافية.</p>${rows || '<p class="tracking-empty">مفيش إجراءات مسجَّلة لسه.</p>'}</section>`;
 }
