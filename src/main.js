@@ -9,6 +9,7 @@ import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
+import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
@@ -56,6 +57,7 @@ const state = {
   pendingAddress: "",
   search: "",
   myOrders: [],
+  returns: [],
   nursingTimeRetry: null,
   changeRequests: [],
   notifications: [],
@@ -484,6 +486,7 @@ function orderCard(order) {
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
       ${changeRequestPanel(order)}
+      ${CONFIG.returnsEnabled ? customerReturnPanel(order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
       ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">أكد إنك استلمت الطلب</button>`) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
@@ -683,7 +686,8 @@ const NOTIFICATION_TEXT = {
   doctor_note: "الدكتور أضاف ملاحظة على أحد حجوزاتك.",
   course_changed: "حصل تغيير في إحدى الدورات المسجل فيها.",
   lab_status: "حالة أحد طلباتك اتغيرت.",
-  lab_result_ready: "في نتيجة جاهزة لأحد طلباتك."
+  lab_result_ready: "في نتيجة جاهزة لأحد طلباتك.",
+  return_update: "فيه تحديث على طلب مرتجع. افتحه من طلباتي أو من لوحتك."
 };
 
 const NOTIFICATION_TARGET = {
@@ -1757,7 +1761,7 @@ function operationsView() {
     offers: state.operationsOffers,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
-  }) + staffProductImportSection() + notificationsSection() + deliveryQueueSection("staff") + staffDeliveryTools();
+  }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
 }
 
 function crmView() {
@@ -1805,7 +1809,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
+  }) + notificationsSection() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
@@ -2279,6 +2283,7 @@ async function fetchCustomerData() {
     soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
     soft(() => dataApi.getNursingItems(), null).then((v) => { state.nursingItems = v; }),
     soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }),
+    CONFIG.returnsEnabled ? soft(() => dataApi.listReturns(), []).then((v) => { state.returns = v; }) : Promise.resolve(),
     soft(() => dataApi.getMyConfirmedOrderIds(), []).then((v) => { state.confirmedOrderIds = v; }),
     loadMedicalNotes(), loadCourses(), sessionsP, labP, productsP
   ]);
@@ -2358,6 +2363,7 @@ async function refreshOperations() {
     try { state.deliveryAreas = await dataApi.getDeliveryAreas(); } catch { state.deliveryAreas = []; }
     try { state.clinicFees = state.profile?.role === "admin" ? await dataApi.getClinicFees() : {}; } catch { state.clinicFees = {}; }
     state.opsChangeRequests = await dataApi.getMyChangeRequests();
+    if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     state.view = "operations";
   } catch (error) {
     showToast(error.message, "error");
@@ -2365,6 +2371,20 @@ async function refreshOperations() {
   render();
 }
 
+
+// Returns (draft policy, TEST backend only). Every action reloads the list so all three roles see the same history.
+async function runReturnAction(fn, okMessage) {
+  if (CONFIG.isPublicPreview) throw new Error("المرتجعات متوقفة في نسخة المعاينة.");
+  if (!CONFIG.returnsEnabled) throw new Error("المرتجعات متاحة على نسخة الاختبار بس.");
+  if (!state.user?.id) throw new Error("سجل الدخول أولًا.");
+  await runWithBusyState(state, async () => {
+    render();
+    await fn();
+    try { state.returns = await dataApi.listReturns(); } catch { /* the toast below is still true; the next reload shows the list */ }
+    showToast(okMessage, "success");
+  });
+  render();
+}
 
 async function refreshProvider() {
   const providerRoles = ["doctor", "technician", "teacher", "courier", "merchant"];
@@ -2378,6 +2398,7 @@ async function refreshProvider() {
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
     state.mySchedule = null;
     if (state.profile?.role === "doctor" && state.providerRecord?.id) {
@@ -3334,6 +3355,21 @@ root.addEventListener("click", async (event) => {
         showToast("تم تأكيد الاستلام، شكرًا ليك", "success");
         render();
       });
+    } else if (action === "return-dispute") {
+      if (!window.confirm("هتعترض على رفض التاجر؟ الطلب هيروح لدعم وصلة.")) return;
+      await runReturnAction(() => dataApi.disputeReturn(button.dataset.returnId), "اتبعت اعتراضك لدعم وصلة.");
+    } else if (action === "return-cancel") {
+      if (!window.confirm("تلغي طلب المرتجع؟")) return;
+      await runReturnAction(() => dataApi.cancelReturn(button.dataset.returnId), "اتلغى طلب المرتجع.");
+    } else if (action === "return-confirm") {
+      const received = button.dataset.received === "yes";
+      if (!window.confirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة.")) return;
+      await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ واتقفل المرتجع." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.");
+    } else if (action === "return-start-review") {
+      await runReturnAction(() => dataApi.startReturnReview(button.dataset.returnId), "اتسجلت بداية المراجعة.");
+    } else if (action === "return-received") {
+      if (!window.confirm("تأكد إنك استلمت المنتج المرجع.")) return;
+      await runReturnAction(() => dataApi.markReturnReceived(button.dataset.returnId), "اتسجل استلام المنتج.");
     } else if (action === "customer-cancel-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
       if (CONFIG.isPublicPreview) throw new Error("إلغاء الطلبات متوقف في نسخة المعاينة.");
@@ -4148,6 +4184,18 @@ root.addEventListener("submit", async (event) => {
         render();
       }
     }
+    if (form.dataset.form && form.dataset.form.startsWith("return-")) {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const id = form.dataset.returnId;
+      const kind = form.dataset.form;
+      if (kind === "return-request") await runReturnAction(() => dataApi.requestReturn(form.dataset.orderId, values.qty, values.kind, values.note), "اتبعت طلب المرتجع للتاجر.");
+      else if (kind === "return-approve") await runReturnAction(() => dataApi.approveReturn(id, values.handover), "وافقت على المرتجع.");
+      else if (kind === "return-reject") await runReturnAction(() => dataApi.rejectReturn(id, values.code, values.note), "اتسجل رفض المرتجع والعميل يقدر يعترض.");
+      else if (kind === "return-inspect") await runReturnAction(() => dataApi.inspectReturn(id, values.note), "اتسجل الفحص.");
+      else if (kind === "return-refund") await runReturnAction(() => dataApi.recordReturnRefund(id, values.amount), "اتسجل رد المبلغ، والمرتجع مستني تأكيد العميل.");
+      else if (kind === "return-staff") await runReturnAction(() => dataApi.staffResolveReturn(id, values.action, values.note), "اتسجل قرار الدعم.");
+      return;
+    }
     if (form.dataset.form === "dispatch-order") {
       if (CONFIG.isPublicPreview) throw new Error("التحويل متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح.");
@@ -4483,6 +4531,7 @@ async function init() {
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
   }
 
