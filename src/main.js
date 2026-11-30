@@ -9,7 +9,7 @@ import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
 import { renderProviderView } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
-import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
+import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 
@@ -1003,15 +1003,15 @@ function merchantProductsSection() {
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ الاسم والسعر والتصنيف</button></div>
       </form>
       <form data-form="product-stock" data-product-id="${escapeHTML(p.id)}" ${isWeightProduct(p) ? 'data-weight="1"' : ""} novalidate>
-        ${isWeightProduct(p) ? `<label>المخزون بالكيلو<input type="number" name="stock" min="0" max="1000" step="0.25" value="${escapeHTML(String(Number(p.stock) / 1000))}" required></label>` : `<label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>`}
+        ${isWeightProduct(p) ? `<label>المخزون بالكيلو<input type="number" name="stock" min="0" max="1000" step="0.25" value="${escapeHTML(String(Number(p.stock) / 1000))}" required></label>` : hasVariantStock(p) ? `<p class="muted">المخزون (${escapeHTML(String(p.stock))}) محسوب من مخزون كل خيار. عدّله من خيارات العميل تحت.</p>` : `<label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>`}
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ المخزون</button><button class="btn btn-outline btn-small" type="button" data-action="toggle-product" data-product-id="${escapeHTML(p.id)}" data-active="${p.active ? "no" : "yes"}" ${disabled}>${p.active ? "إخفاء" : "إظهار"}</button></div>
       </form>
       <form data-form="product-sale" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>طريقة البيع<select name="soldBy"><option value="unit" ${isWeightProduct(p) ? "" : "selected"}>بالقطعة</option><option value="weight" ${isWeightProduct(p) ? "selected" : ""}>بالوزن (السعر للكيلو)</option></select></label>
         <label class="step-field" ${isWeightProduct(p) ? "" : "hidden"}>خطوة الوزن<select name="stepG">${WEIGHT_STEPS.map((g) => `<option value="${g}" ${Number(p.weight_step_g || 250) === g ? "selected" : ""}>${escapeHTML(formatWeight(g))}</option>`).join("")}</select></label>
         ${p.category === "market" ? `<label>القسم (الرف)<select name="aisle"><option value="">بدون قسم</option>${Object.values(STORE_SECTORS).map((sec) => `<optgroup label="${escapeHTML(sec.title)}">${sec.groups.flatMap((g) => g.aisles.filter((a) => a !== "none").map((a) => `<option value="${a}" ${p.aisle === a ? "selected" : ""}>${escapeHTML(g.label === aisleLabel(a) ? g.label : g.label + " › " + aisleLabel(a))}</option>`)).join("")}</optgroup>`).join("")}</select></label>` : ""}
-        <label>خيارات للعميل (سطر لكل مجموعة)<textarea name="options" rows="3" maxlength="600" placeholder="التحميص*: فاتح، وسط، غامق&#10;النوع: سادة، محوج +5">${escapeHTML(optionsToText(p.options))}</textarea></label>
-        <p class="muted">النجمة بعد الاسم تعني اختيار إجباري. "+ رقم" بعد الخيار يزود السعر بالجنيه.</p>
+        <label>خيارات للعميل (سطر لكل مجموعة)<textarea name="options" rows="3" maxlength="600" placeholder="المقاس*: S =5، M =3، L =0&#10;اللون: أسود، أبيض +5">${escapeHTML(optionsToText(p.options))}</textarea></label>
+        <p class="muted">النجمة بعد الاسم تعني اختيار إجباري. "+ رقم" بعد الخيار يزود السعر بالجنيه. "= رقم" بعد الخيار هو المخزون المتاح منه (مثلًا S =5، M =3) لمجموعة واحدة بس.</p>
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ طريقة البيع</button></div>
       </form>
     </article>`);
@@ -1972,7 +1972,7 @@ function productSheetView() {
   const w = isWeightProduct(p);
   const total = lineTotal(p, { weightG: sh.weightG, qty: sh.qty, opts: sh.opts });
   const name = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
-  const groups = (p.options || []).map((g) => `<fieldset class="ps-group"><legend>${escapeHTML(g.label)}${g.required ? " <small>مطلوب</small>" : ""}</legend><div class="ps-chips">${(g.choices || []).map((c) => { const on = sh.opts?.[g.label] === c.label; return `<button type="button" class="ps-chip ${on ? "is-on" : ""}" aria-pressed="${on}" data-action="ps-opt" data-group="${escapeHTML(g.label)}" data-choice="${escapeHTML(c.label)}">${escapeHTML(c.label)}${c.delta_egp ? ` <small>+${escapeHTML(formatEGP(c.delta_egp))}${w ? " / كجم" : ""}</small>` : ""}</button>`; }).join("")}</div></fieldset>`).join("");
+  const groups = (p.options || []).map((g) => `<fieldset class="ps-group"><legend>${escapeHTML(g.label)}${g.required ? " <small>مطلوب</small>" : ""}</legend><div class="ps-chips">${(g.choices || []).map((c) => { const on = sh.opts?.[g.label] === c.label; const out = choiceSoldOut(c); return `<button type="button" class="ps-chip ${on ? "is-on" : ""}${out ? " is-out" : ""}" aria-pressed="${on}" ${out ? "disabled" : ""} data-action="ps-opt" data-group="${escapeHTML(g.label)}" data-choice="${escapeHTML(c.label)}">${escapeHTML(c.label)}${out ? " <small>نفد</small>" : ""}${c.delta_egp ? ` <small>+${escapeHTML(formatEGP(c.delta_egp))}${w ? " / كجم" : ""}</small>` : ""}</button>`; }).join("")}</div></fieldset>`).join("");
   const amount = w
     ? `<div class="ps-qty"><button type="button" aria-label="إنقاص الوزن" data-action="ps-w" data-delta="-1">−</button><b>${escapeHTML(formatWeight(sh.weightG))}</b><button type="button" aria-label="زيادة الوزن" data-action="ps-w" data-delta="1">+</button></div>`
     : `<div class="ps-qty"><button type="button" aria-label="إنقاص" data-action="ps-q" data-delta="-1">−</button><b>${escapeHTML(String(sh.qty))}</b><button type="button" aria-label="زيادة" data-action="ps-q" data-delta="1">+</button></div>`;
@@ -2816,13 +2816,17 @@ root.addEventListener("click", async (event) => {
         if (action === "ps-opt") {
           const g = button.dataset.group, c = button.dataset.choice;
           const def = (product.options || []).find((x) => x.label === g);
+          if ((def?.choices || []).some((x) => x.label === c && choiceSoldOut(x))) return;
           if (sh.opts[g] === c) { if (!def?.required) delete sh.opts[g]; } else sh.opts[g] = c;
+          const vs = selectedChoiceStock(product, sh.opts);
+          if (vs !== null) sh.qty = Math.max(1, Math.min(sh.qty, vs));
         } else if (action === "ps-w") {
           const step = Number(product.weight_step_g) || 250;
           const cap = Math.min(MAX_WEIGHT_G, Math.floor(Number(product.stock) / step) * step);
           sh.weightG = Math.max(step, Math.min(cap, sh.weightG + (Number(button.dataset.delta) < 0 ? -step : step)));
         } else if (action === "ps-q") {
-          sh.qty = Math.max(1, Math.min(20, Number(product.stock) || 1, sh.qty + (Number(button.dataset.delta) < 0 ? -1 : 1)));
+          const vs = selectedChoiceStock(product, sh.opts);
+          sh.qty = Math.max(1, Math.min(20, Number(product.stock) || 1, vs === null ? 20 : vs, sh.qty + (Number(button.dataset.delta) < 0 ? -1 : 1)));
         } else if (action === "ps-add") {
           const miss = missingRequired(product, sh.opts);
           if (miss) throw new Error(`اختار ${miss} الأول.`);
@@ -2840,6 +2844,8 @@ root.addEventListener("click", async (event) => {
             const q = (existing?.qty || 0) + fresh.qty;
             if (q > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
             if (q > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
+            const vs = selectedChoiceStock(product, sh.opts);
+            if (vs !== null && q > vs) throw new Error("المقاس ده المتوفر منه " + vs + " بس.");
             fresh.qty = q;
           }
           if (!existing && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
