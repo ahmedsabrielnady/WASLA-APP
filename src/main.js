@@ -13,6 +13,7 @@ import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz } from "./sound.js";
+import { watchNotifications } from "./live.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 
@@ -2130,7 +2131,40 @@ function supportView() {
     </section>`;
 }
 
+// Keeps one live channel open for the signed-in user, so a new notification beeps
+// without a reload. The periodic refresh stays as the fallback when the socket drops.
+let notificationWatch = null;
+let notificationWatchUser = "";
+
+function startNotificationWatch() {
+  const userId = state.user?.id;
+  if (!userId) {
+    if (notificationWatch) { try { notificationWatch(); } catch { /* already closed */ } }
+    notificationWatch = null;
+    notificationWatchUser = "";
+    return;
+  }
+  if (notificationWatch && notificationWatchUser === userId) return;
+  if (notificationWatch) { try { notificationWatch(); } catch { /* already closed */ } }
+  notificationWatchUser = userId;
+  notificationWatch = watchNotifications({
+    supabaseUrl: CONFIG.supabaseUrl,
+    publishableKey: CONFIG.supabasePublishableKey,
+    userId,
+    getAccessToken: () => authApi.getAccessToken(),
+    onInsert: (row) => {
+      const list = Array.isArray(state.notifications) ? state.notifications.slice() : [];
+      if (list.some((item) => String(item.id) === String(row.id))) return;
+      list.unshift({ id: row.id, kind: row.kind, ref_id: row.ref_id, created_at: row.created_at, read_at: row.read_at });
+      state.notifications = list.slice(0, 20);
+      noteNotifications(state.notifications);
+      render();
+    }
+  });
+}
+
 function render() {
+  startNotificationWatch();
   const view = state.view === "orders" ? ordersView()
     : state.view === "operations" ? operationsView()
     : state.view === "crm" ? crmView()
