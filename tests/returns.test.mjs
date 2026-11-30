@@ -146,3 +146,18 @@ test("wiring: returns exist only on the test backend and the policy limits are i
   assert.doesNotMatch(readFileSync(new URL("../src/returns.js", import.meta.url), "utf8"), /\b01[0-9]{9}\b/);
   assert.match(sql, /p_amount > r\.refund_due_egp/);
 });
+
+test("delivery fee is shown for review only, photos open on demand, and another amount can stay open", () => {
+  const r = { id: "r1", status: "refund_recorded", reason_kind: "defect", qty: 1, order_qty: 1, item_name: "x", delivery_fee_egp: 20, photo_paths: ["11111111-1111-1111-1111-111111111111/1.jpg"], refund_due_egp: 40, refund_recorded_egp: 40, events: [] };
+  const html = R.returnCard(r, "customer", false);
+  assert.match(html, /رسوم التوصيل المسجلة للطلب/);
+  assert.match(html, /مش داخلة في قيمة المرتجع المحسوبة/);
+  assert.match(html, /data-action="return-photos"/);
+  assert.match(html, /data-action="return-other-amount"/);
+  assert.doesNotMatch(R.returnCard({ ...r, delivery_fee_egp: 0, photo_paths: [] }, "customer"), /رسوم التوصيل المسجلة|return-photos/);
+  const sql = readFileSync(new URL("../supabase/drafts/20261130000600_return_photos_fee_review.sql", import.meta.url), "utf8");
+  assert.match(sql, /public = false|false, 2097152/);
+  assert.match(sql, /escalation_reason = 'amount_dispute'/);
+  assert.doesNotMatch(sql, /status = 'closed'/, "flagging another amount never closes the return");
+  assert.match(readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8"), /return-photos/);
+});
