@@ -16,6 +16,14 @@ test("no visit-outcome control before the visit starts or after it ends", () => 
   assert.doesNotMatch(renderProviderView({ ...base, orders: [{ ...visit, status: "done" }] }), /doctor-record-visit-outcome/);
 });
 
+test("the control is an explicit statement, not a silent bypass", () => {
+  const html = renderProviderView({ ...base, orders: [visit] });
+  assert.match(html, /لم تُنفّذ إجراءات إضافية/);
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(main, /ما اتعملش فيها أي إجراء إضافي غير الكشف/);
+  assert.doesNotMatch(html, />تسجيل إجراءات الزيارة</);
+});
+
 test("the control calls the existing visit-outcome RPC, not a new one", () => {
   const api = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
   assert.match(api, /rpc\/doctor_record_visit_outcome/);
@@ -28,4 +36,9 @@ test("a clinic booking that is still new shows the requested time, not the confi
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   assert.match(main, /الموعد المطلوب:/);
   assert.match(main, /الموعد المؤكد:/);
+});
+
+test("a finished clinic visit asks the patient to confirm the visit, not a delivery receipt", () => {
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(main, /order\.sector === "clinic" \? "أكد إن الكشف تم" : "أكد إنك استلمت الطلب"/);
 });
