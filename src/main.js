@@ -13,6 +13,7 @@ import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
+import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 
 const root = document.querySelector("#app");
 const PENDING_ORDER_SERVICE_KEY = "wasla.pending-order-service.v1";
@@ -2088,6 +2089,8 @@ function render() {
     ${modalView()}
     ${productSheetView()}
   `;
+  // A render must never look like a wiped form: put back whatever the customer already typed.
+  restoreDrafts(root);
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
   document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
@@ -3672,6 +3675,10 @@ root.addEventListener("submit", async (event) => {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
+  // Keep the typed values before anything can re-render, then stop on the wrong field only.
+  captureDraft(form);
+  if (validateForm(form).length) return;
+  let submitted = false;
 
   try {
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
@@ -4393,9 +4400,19 @@ root.addEventListener("submit", async (event) => {
         render();
       }
     }
+    submitted = true;
   } catch (error) {
-    render();
-    showToast(error.message || "تعذر إكمال العملية.", "error");
+    // Never re-render the form away on an error: the customer keeps every field he filled.
+    const message = error.message || "تعذر إكمال العملية.";
+    if (form.isConnected === false) {
+      render();
+      showFormError(root.querySelector(`form[data-form="${form.dataset.form}"]`) || form, message);
+    } else {
+      showFormError(form, message);
+    }
+    showToast(message, "error");
+  } finally {
+    if (submitted) { clearDraft(form); render(); }
   }
 });
 
@@ -4413,7 +4430,13 @@ const syncCartBar = () => {
 window.addEventListener("scroll", () => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }, { passive: true });
 window.addEventListener("hashchange", () => setTimeout(syncCartBar, 400));
 new MutationObserver(() => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }).observe(root, { childList: true, subtree: true });
+root.addEventListener("input", (event) => {
+  const form = event.target?.closest?.("form[data-form]");
+  if (form) captureDraft(form);
+});
 root.addEventListener("change", async (event) => {
+  const typedForm = event.target?.closest?.("form[data-form]");
+  if (typedForm) captureDraft(typedForm);
   if (event.target?.name === "soldBy") { const lab = event.target.closest("form")?.querySelector(".step-field"); if (lab) lab.hidden = event.target.value !== "weight"; }
   if (event.target.matches?.("[data-edu-subject]")) { state.edu = { ...state.edu, subject: event.target.value }; render(); return; }
   if (event.target.matches?.("[data-ops-status], [data-ops-sector]")) {
