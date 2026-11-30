@@ -2121,6 +2121,18 @@ export const dataApi = {
     });
   },
 
+  async confirmDeliveryReceipt(requestId) {
+    assertLiveWritesAllowed("تأكيد استلام التوصيل");
+    if (!requestId) throw new Error("اختر الطلب.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/customer_confirm_delivery", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_request: requestId }
+    });
+  },
+
   async getCashSummary() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
