@@ -455,6 +455,26 @@ async function attachProductNames(rows, token) {
   return list;
 }
 
+// Vehicle details for car orders, read through a function that only returns rows to the order's own
+// customer, its assigned provider or staff. This keeps the car visible to the technician even when the
+// customer never shared a location, which the location-based read requires.
+async function attachVehicleDetails(rows, token) {
+  const list = Array.isArray(rows) ? rows : [];
+  const ids = [...new Set(list.filter((o) => o.sector === "car" && o.id).map((o) => o.id))];
+  if (!ids.length) return list;
+  try {
+    const found = await request("/rest/v1/rpc/get_order_vehicles", { method: "POST", token, body: { p_orders: ids } });
+    const byId = new Map((Array.isArray(found) ? found : []).map((row) => [String(row.order_id), row]));
+    list.forEach((o) => {
+      const v = byId.get(String(o.id));
+      if (!v) return;
+      o.vehicle_make = v.make; o.vehicle_model = v.model; o.vehicle_year = v.year;
+      o.vehicle_plate = v.plate; o.vehicle_fault = v.fault;
+    });
+  } catch { /* cards still work without vehicle details */ }
+  return list;
+}
+
 export const dataApi = {
   async getProfile(userId) {
     const session = await getValidSession();
@@ -617,7 +637,7 @@ export const dataApi = {
     for (let attempt = 0; attempt < 6; attempt += 1) {
       const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : "", optional.name ? "product_name" : ""].filter(Boolean).join(",");
       try {
-        return await attachProductNames(await loadAll(select), session.access_token);
+        return await attachVehicleDetails(await attachProductNames(await loadAll(select), session.access_token), session.access_token);
       } catch (error) {
         const message = String(error?.message);
         if (optional.preferred && /preferred_at/.test(message)) optional.preferred = false;
@@ -627,7 +647,7 @@ export const dataApi = {
         else throw error;
       }
     }
-    return attachProductNames(await loadAll(base), session.access_token);
+    return attachVehicleDetails(await attachProductNames(await loadAll(base), session.access_token), session.access_token);
   },
 
   async getOrder(orderId) {
@@ -905,6 +925,7 @@ export const dataApi = {
         list.forEach((o) => { if (o.product_id != null) o.product_name = byId.get(String(o.product_id)) || null; });
       } catch { /* the order list still works without product names */ }
     }
+    await attachVehicleDetails(list, session.access_token);
     return { provider, orders: list };
   },
 
