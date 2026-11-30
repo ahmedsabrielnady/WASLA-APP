@@ -39,7 +39,7 @@ const state = {
   sectorError: false,
   customerDataAt: 0,
   customerDataPromise: null,
-  geoForm: { landmark: "", phone: "", make: "", model: "", plate: "", color: "", consent: false },
+  geoForm: { landmark: "", phone: "", make: "", model: "", plate: "", color: "", year: "", fault: "", consent: false },
   geoCards: {},
   clinicLocations: {},
   deliveryPins: { pickup: null, dropoff: null, share: false },
@@ -1957,7 +1957,9 @@ function orderModal() {
             <label>الماركة<input data-geo="make" maxlength="40" value="${escapeHTML(state.geoForm.make)}" placeholder="تويوتا"></label>
             <label>الموديل<input data-geo="model" maxlength="40" value="${escapeHTML(state.geoForm.model)}" placeholder="كورولا"></label>
             <label>رقم اللوحة<input data-geo="plate" maxlength="20" value="${escapeHTML(state.geoForm.plate)}" placeholder="أ ب ج 1234"></label>
+            <label>سنة الموديل<input data-geo="year" inputmode="numeric" maxlength="4" value="${escapeHTML(state.geoForm.year)}" placeholder="2015"></label>
             <label>اللون (اختياري)<input data-geo="color" maxlength="30" value="${escapeHTML(state.geoForm.color)}"></label>
+            <label>وصف العطل أو الطلب (اختياري)<textarea data-geo="fault" maxlength="300" rows="2" placeholder="مثال: العربية بتفصل بعد التشغيل بدقيقتين">${escapeHTML(state.geoForm.fault)}</textarea></label>
           </fieldset>` : ""}
           <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع والمنطقة ورقم العقار"></label>
           <label>ملاحظات إضافية<textarea name="notes" maxlength="500" rows="3" placeholder="تفاصيل تساعد مقدم الخدمة"></textarea></label>
@@ -2574,7 +2576,7 @@ async function submitAuth(form) {
 }
 
 function resetGeoForm() {
-  state.geoForm = { landmark: "", phone: "", make: "", model: "", plate: "", color: "", consent: false };
+  state.geoForm = { landmark: "", phone: "", make: "", model: "", plate: "", color: "", year: "", fault: "", consent: false };
 }
 
 function syncGeoForm(scope = root) {
@@ -2657,7 +2659,7 @@ async function loadProviderGeo(orderId) {
     } else {
       const links = directionsLinks(row.out_lat, row.out_lng);
       const tel = telHref(row.out_customer_phone);
-      const vehicle = row.out_vehicle_plate ? `<dt>السيارة</dt><dd>${escapeHTML(row.out_vehicle_make)} ${escapeHTML(row.out_vehicle_model)}${row.out_vehicle_color ? ` · ${escapeHTML(row.out_vehicle_color)}` : ""} · ${escapeHTML(row.out_vehicle_plate)}</dd>` : "";
+      const vehicle = row.out_vehicle_plate ? `<dt>السيارة</dt><dd>${escapeHTML(row.out_vehicle_make)} ${escapeHTML(row.out_vehicle_model)}${row.out_vehicle_color ? ` · ${escapeHTML(row.out_vehicle_color)}` : ""}${row.out_vehicle_year ? ` · موديل ${escapeHTML(String(row.out_vehicle_year))}` : ""} · ${escapeHTML(row.out_vehicle_plate)}</dd>${row.out_vehicle_fault ? `<dt>وصف العطل</dt><dd>${escapeHTML(row.out_vehicle_fault)}</dd>` : ""}` : "";
       state.geoCards[orderId] = { html: `<div class="geo-card">
         <div class="geo-map" data-geo-view data-lat="${escapeHTML(row.out_lat)}" data-lng="${escapeHTML(row.out_lng)}"></div>
         <dl>${row.out_landmark ? `<dt>علامة مميزة</dt><dd>${escapeHTML(row.out_landmark)}</dd>` : ""}${vehicle}</dl>
@@ -2772,7 +2774,7 @@ async function submitOrder(form) {
           await dataApi.saveOrderLocation(record.out_order_id, { lat: location.lat, lng: location.lng, accuracy: location.accuracy || null, landmark: geo.landmark, contactPhone: geo.phone, consent: true });
         }
         if (state.pendingService.sector === "car") {
-          await dataApi.saveOrderVehicle(record.out_order_id, { make: geo.make, model: geo.model, plate: geo.plate, color: geo.color });
+          await dataApi.saveOrderVehicle(record.out_order_id, { make: geo.make, model: geo.model, plate: geo.plate, color: geo.color, year: geo.year, fault: geo.fault });
         }
       } catch (error) {
         geoSaveError = error.message || "تعذر حفظ الموقع أو بيانات السيارة.";
