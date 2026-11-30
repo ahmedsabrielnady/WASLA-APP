@@ -97,11 +97,11 @@ function facts(r, role) {
     const text = r.escalation_reason === "amount_dispute" && !(Number(r.dispute_egp) > 0) ? "العميل بيقول إن فيه مبلغ تاني مستحق، والطلب مفتوح عند دعم وصلة." : ESCALATION_TEXT[r.escalation_reason];
     out.push(`<p class="order-detail">${escapeHTML(text)}</p>`);
   }
-  if (role !== "customer" && r.internal_alert_at && ["handed_over", "inspected"].includes(r.status)) out.push(`<p class="order-detail"><b>تنبيه داخلي:</b> قرب اليوم السابع من استلام المنتج ولسه مفيش رد مسجل. ده تنبيه من وصلة ومش بيغير أي مدة قانونية.</p>`);
+  if (role !== "customer" && r.internal_alert_at && ["approved", "handed_over", "inspected"].includes(r.status)) out.push(`<p class="order-detail"><b>تنبيه داخلي:</b> قربت مهلة الأسبوع المنصوص عليها ولسه مفيش رد مسجل. ده تنبيه من وصلة ومش بيغير أي مدة قانونية.</p>`);
   if (r.refund_due_egp != null) out.push(`<p class="order-detail"><b>قيمة المرتجع المستحقة:</b> ${escapeHTML(formatEGP(r.refund_due_egp))} (قيمة الكمية المرجعة بس)</p>`);
   if (r.refund_recorded_egp != null && r.status !== "inspected") out.push(`<p class="order-detail"><b>المبلغ اللي سجله التاجر:</b> ${escapeHTML(formatEGP(r.refund_recorded_egp))}${Number(r.dispute_egp) > 0 ? ` · الفرق المتنازع عليه ${escapeHTML(formatEGP(r.dispute_egp))}` : ""}</p>`);
   if (r.status === "refund_recorded") out.push(`<p class="order-detail">${r.referred_at ? "المرتجع لسه مفتوح واتحال لدعم وصلة لأن استلام المبلغ ما اتأكدش. السكوت لا يقفله." : "المرتجع لسه مفتوح لحد ما العميل يأكد استلام المبلغ."}</p>`);
-  if (Number(r.delivery_fee_egp) > 0) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))}. مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
+  if (Number(r.delivery_fee_egp) > 0) out.push(`<p class="order-detail"><b>رسوم التوصيل المسجلة للطلب:</b> ${escapeHTML(formatEGP(r.delivery_fee_egp))} مش داخلة في قيمة المرتجع المحسوبة، وبتتراجع مع دعم وصلة.</p>`);
   if (Array.isArray(r.photo_paths) && r.photo_paths.length) out.push(`<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="return-photos" data-return-id="${escapeHTML(r.id)}" data-paths="${escapeHTML(r.photo_paths.join("|"))}">عرض الصور (${r.photo_paths.length})</button></div><div class="ret-photos" aria-live="polite"></div>`);
   if (r.status === "closed") out.push(`<p class="order-detail">${r.outcome === "refunded" ? "اتقفل بتأكيد العميل استلام المبلغ." : r.outcome === "cancelled_by_customer" ? "العميل ألغى الطلب." : "اتقفل بقرار دعم وصلة."}</p>`);
   return out.join("");
@@ -189,7 +189,7 @@ export function merchantReturnsSection(returns, busy = false) {
 }
 
 export function staffReturnsSection(returns, busy = false) {
-  const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at) || (r.internal_alert_at && ["handed_over", "inspected"].includes(r.status)));
+  const list = (Array.isArray(returns) ? returns : []).filter((r) => r.status === "escalated" || (r.status === "refund_recorded" && r.referred_at) || (r.internal_alert_at && ["approved", "handed_over", "inspected"].includes(r.status)));
   const open = (Array.isArray(returns) ? returns : []).filter(isActiveReturn).length;
   return `<section class="page-panel" id="staff-returns"><div class="section-heading"><div><span class="eyebrow">مرتجعات</span><h2>مرتجعات محتاجة دعم</h2></div></div><p class="muted">مفتوح دلوقتي: ${open} · محتاج قرار: ${list.length}</p>${list.length ? list.map((r) => returnCard(r, "staff", busy)).join("") : '<p class="tracking-empty">لا توجد مرتجعات مصعّدة.</p>'}</section>`;
 }
