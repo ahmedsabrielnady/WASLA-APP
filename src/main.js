@@ -486,8 +486,8 @@ function orderCard(order) {
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
       ${changeRequestPanel(order)}
-      ${CONFIG.returnsEnabled ? customerReturnPanel(order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
       ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">أكد إنك استلمت الطلب</button>`) : ""}
+      ${CONFIG.returnsEnabled ? customerReturnPanel(order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
         ${order.status === "new" ? `<button class="btn btn-outline btn-small" data-action="customer-cancel-order" data-order-id="${escapeHTML(order.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التأكيد</button>` : ""}
@@ -1797,7 +1797,7 @@ function providerGuestView() {
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -1809,7 +1809,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
