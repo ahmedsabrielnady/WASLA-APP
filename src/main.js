@@ -449,7 +449,7 @@ function orderItemName(order) {
     const cat = order.product_category || product?.category;
     const label = cat === "food" ? "المطعم" : cat === "supplies" ? "مستلزمات طبية" : sector;
     const wm = String(order.notes || "").match(/الوزن: ([^·|]+?)(?: ·| \||$)/);
-    return `${label} · ${product?.name || "منتج"} × ${wm ? wm[1].trim() : (Number(order.quantity) || 1)}`;
+    return `${label} · ${product?.name || order.product_name || "منتج"} × ${wm ? wm[1].trim() : (Number(order.quantity) || 1)}`;
   }
   return item?.name ? `${sector} · ${item.name}` : sector;
 }
