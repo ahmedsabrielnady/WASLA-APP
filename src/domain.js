@@ -268,11 +268,13 @@ export const SECTOR_ANCHORS = Object.freeze({
   education: ["education", "course-catalogue"],
   delivery: ["delivery-request", "store", "food"]
 });
+// A visitor with no account can walk the store shelves. Signing in is still required to hold a cart or place an order.
+export const GUEST_BROWSE_SECTORS = Object.freeze(["market", "shop"]);
 export function sectorEntryPlan({ code, signedIn, isCustomer, present = new Set() }) {
   const sector = SECTORS.find((entry) => entry.code === code);
   if (!sector) return { kind: "unknown" };
   if (sector.mode === "order") return { kind: "services" };
-  if (!signedIn) return { kind: "login" };
+  if (!signedIn) return GUEST_BROWSE_SECTORS.includes(sector.code) ? { kind: "browse" } : { kind: "login" };
   if (!isCustomer) return { kind: "customer-only" };
   const anchors = SECTOR_ANCHORS[code] || [];
   const found = anchors.find((id) => present.has(id));

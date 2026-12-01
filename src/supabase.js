@@ -1919,16 +1919,17 @@ export const dataApi = {
 
   async getProducts() {
     const session = await getValidSession();
-    if (!session?.access_token) return null;
+    // A visitor browses the shelves with the publishable key alone; row access is limited by the anon policy.
+    const token = session?.access_token || null;
     const build = (select, category) => { const p = new URLSearchParams({ select, active: "eq.true", stock: "gt.0", order: "id.asc", limit: "50" }); if (category) p.set("category", `eq.${category}`); return p; };
     try {
       // One small page per category, so a big market catalogue cannot crowd out restaurants or supplies.
-      const pages = await Promise.all(["market", "food", "supplies"].map((c) => request(`/rest/v1/products?${build(PRODUCT_SELECT, c)}`, { token: session.access_token })));
+      const pages = await Promise.all(["market", "food", "supplies"].map((c) => request(`/rest/v1/products?${build(PRODUCT_SELECT, c)}`, { token })));
       return pages.flat();
     } catch (error) {
       // Before the category/aisle drafts are applied the extra columns do not exist.
       if (!/category|aisle|unit|image_url|barcode|sold_by|weight_step_g|options/.test(String(error?.message))) throw error;
-      const rows = await request(`/rest/v1/products?${build("id,name,price_egp,discount_price_egp,stock")}`, { token: session.access_token });
+      const rows = await request(`/rest/v1/products?${build("id,name,price_egp,discount_price_egp,stock")}`, { token });
       return Array.isArray(rows) ? rows.map((row) => ({ ...row, category: "market" })) : rows;
     }
   },
@@ -1936,7 +1937,7 @@ export const dataApi = {
   // Server-side search and paging for big catalogues. Asks for one extra row to know whether more exist.
   async searchProducts({ category, q, aisle, offset = 0, limit = 24 }) {
     const session = await getValidSession();
-    if (!session?.access_token) return { rows: [], more: false };
+    const token = session?.access_token || null;
     if (!["market", "food", "supplies"].includes(category)) return { rows: [], more: false };
     const p = new URLSearchParams({ select: PRODUCT_SELECT, active: "eq.true", stock: "gt.0", category: `eq.${category}`, order: "id.asc", limit: String(limit + 1), offset: String(Math.max(0, Number(offset) || 0)) });
     const term = String(q || "").replace(/[%*,()\\]/g, " ").trim().slice(0, 60);
@@ -1948,7 +1949,7 @@ export const dataApi = {
     else if (named.length === 1) p.set("aisle", `eq.${named[0]}`);
     else if (named.length > 1) p.set("aisle", `in.(${named.join(",")})`);
     else if (wantNone) p.set("aisle", "is.null");
-    const rows = await request(`/rest/v1/products?${p}`, { token: session.access_token });
+    const rows = await request(`/rest/v1/products?${p}`, { token });
     const list = Array.isArray(rows) ? rows : [];
     return { rows: list.slice(0, limit), more: list.length > limit };
   },

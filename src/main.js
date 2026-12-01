@@ -3390,6 +3390,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "cart-step") {
       try {
         if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+        if (!state.user?.id) openAuth("login");
         if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
         const category = button.dataset.category;
         if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
@@ -3907,6 +3908,9 @@ root.addEventListener("click", async (event) => {
       } else if (plan.kind === "login") {
         showToast("سجّل دخولك الأول عشان تشوف المتاح في القطاع ده.", "info");
         openAuth("login");
+      } else if (plan.kind === "browse") {
+        // Shelves stay open to a visitor. A cart, checkout and order history still need an account.
+        openSectorPage(code);
       } else if (plan.kind === "customer-only") {
         showToast("أقسام الخدمات دي بتظهر لحسابات العملاء.", "info");
       } else {
