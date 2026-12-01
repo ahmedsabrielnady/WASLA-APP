@@ -13,7 +13,9 @@ test("guest order intent survives email confirmation page reload", () => {
 });
 
 test("new customers enter registration directly from a service card", () => {
-  assert.ok(main.includes('if (!state.user) {\n    openAuth("register");'));
+  const open = main.slice(main.indexOf("function openOrder("), main.indexOf("async function ensureGuestSectorData"));
+  assert.match(open, /if \(!state\.user\) \{[\s\S]*?openAuth\("register"\);[\s\S]*?return;/);
+  assert.match(open, /showToast\("سجّل دخولك عشان تطلب الخدمة\."/);
 });
 
 test("pending service intent is cleared after success, explicit close, or incompatible role", () => {

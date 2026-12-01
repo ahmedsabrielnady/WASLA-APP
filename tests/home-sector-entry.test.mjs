@@ -15,9 +15,9 @@ test("every sector has an inline SVG icon and no emoji is left in the UI source"
   assert.doesNotMatch(main, emoji);
 });
 
-test("a visitor tapping a service sector is sent to login, never to unrelated services", () => {
+test("a visitor opens every sector and is asked to sign in at the action, not at the door", () => {
   for (const code of ["clinic", "nursing", "food", "education", "delivery"]) {
-    assert.equal(sectorEntryPlan({ code, signedIn: false, isCustomer: false }).kind, "login", code);
+    assert.equal(sectorEntryPlan({ code, signedIn: false, isCustomer: false }).kind, "browse", code);
   }
   assert.equal(sectorEntryPlan({ code: "car", signedIn: false, isCustomer: false }).kind, "services");
   assert.equal(sectorEntryPlan({ code: "maintenance", signedIn: false, isCustomer: false }).kind, "services");
@@ -80,8 +80,10 @@ test("auth modal hides signup and email-registration copy when signup is closed"
   assert.doesNotMatch(m, /!CONFIG\.isPublicPreview/);
 });
 
-test("header login button does not offer a new account when signup is closed", () => {
-  assert.match(main, /CONFIG\.isPublicPreview \|\| CONFIG\.isTestBackend \? "تسجيل الدخول" : "دخول \/ حساب جديد"/);
+test("the header offers no sign-in button to a visitor: signing in is asked at the action", () => {
+  const header = main.slice(main.indexOf("function header()"), main.indexOf("const BRAND_SVG"));
+  assert.doesNotMatch(header, /data-action="auth"/);
+  assert.doesNotMatch(header, /حساب جديد/);
 });
 
 test("brand link keeps a 44px touch target", () => {

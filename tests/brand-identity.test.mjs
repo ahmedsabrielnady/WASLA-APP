@@ -14,8 +14,8 @@ test("WASLA brand uses the Latin W monogram across the main app surfaces", () =>
 
 test("WASLA brand tokens preserve emerald and deep navy contrast", () => {
   const css = read("../styles.css");
-  assert.match(css, /--green:\s*#00a878/i);
-  assert.match(css, /--navy:\s*#09263b/i);
+  assert.match(css, /--wl-brand:\s*#FF6A1F/i);
+  assert.match(css, /--wl-cream:\s*#F1E9DD/i);
   assert.match(css, /WASLA identity system/);
   assert.match(css, /prefers-reduced-motion/);
 });
@@ -23,8 +23,8 @@ test("WASLA brand tokens preserve emerald and deep navy contrast", () => {
 test("browser title and PWA theme use the WASLA wordmark identity", () => {
   const html = read("../index.html");
   const manifest = read("../manifest.webmanifest");
-  const icon = read("../wasla-icon.svg");
+  const icon = read("../index.html");
   assert.match(html, /WASLA \| وصلة/);
-  assert.match(manifest, /"theme_color": "#087b61"/);
-  assert.match(icon, /fill="url\(#mark\)"/);
+  assert.match(manifest, /"theme_color": "#FF6A1F"/);
+  assert.match(icon, /assets\/brand\/favicon-32\.png/);
 });

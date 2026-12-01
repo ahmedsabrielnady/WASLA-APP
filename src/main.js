@@ -164,7 +164,7 @@ function isDarkTheme() { return document.documentElement.getAttribute("data-them
 function setTheme(mode) {
   document.documentElement.setAttribute("data-theme", mode);
   try { localStorage.setItem("wasla-theme", mode); } catch {}
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0b1117" : "#087b61");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0b1117" : "#FF6A1F");
 }
 function unreadNotifCount() {
   const seen = new Set();
@@ -192,8 +192,7 @@ function header() {
   return `
     <header class="hdr hdr-v2">
       <a class="hdr-brand hm-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">
-        <span class="hm-mark" aria-hidden="true">W</span>
-        <span class="hm-word">وصلة<small>WASLA</small></span>
+        <span class="wl" aria-hidden="true"><span class="wl-ar">وصلة</span></span>
       </a>
       <div class="hdr-end">
         <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(CONFIG.appCity)}</span></span>
@@ -208,7 +207,7 @@ function header() {
   `;
 }
 
-const BRAND_SVG = `<svg class="brand-svg" viewBox="0 0 112 36" role="img" aria-hidden="true" focusable="false"><rect x="76" width="36" height="36" rx="11" fill="#0e7a4a"/><path d="M84.5 11.5l4.2 13 5.3-9.2 5.3 9.2 4.2-13" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="68" y="26" text-anchor="start" font-family="Tajawal, sans-serif" font-size="24" font-weight="800" fill="#101c15">وصلة</text></svg>`;
+const BRAND_SVG = `<span class="wl wl-foot" aria-hidden="true"><span class="wl-ar">وصلة</span><span class="wl-en">WASLA</span></span>`;
 
 function roleLabel(role) {
   return ({ customer: "عميل", doctor: "دكتور", technician: "فني", teacher: "مدرس", courier: "مندوب توصيل", merchant: "تاجر", staff: "فريق التشغيل", admin: "الإدارة" })[role] || "حسابي";
@@ -422,16 +421,22 @@ function homeOfferBanner() {
 }
 
 function homeViewB() {
-  const name = homeFirstName();
-  const hello = name ? `${homeGreeting()} يا ${name}` : homeGreeting();
+  const canSeeOrders = !state.user || state.profile?.role === "customer";
   return `
     ${homeActiveBar()}
-    <p class="hm-hello">${escapeHTML(hello)}</p>
-    <form class="hm-search" data-form="home-search" role="search">
-      <input type="search" name="q" placeholder="اطلب إيه النهارده؟" aria-label="ابحث عن منتج أو قسم" maxlength="60" autocomplete="off">
-      <button type="submit" aria-label="بحث">${SEARCH_SVG}</button>
-    </form>
-    <section class="hm-sec">
+    <section class="hm-hero">
+      <h1 class="hm-title">محتاج إيه النهاردة؟</h1>
+      <p class="hm-sub">كل خدمات يومك، من مكان واحد. اختار اللي تحتاجه، ووصلة معاك.</p>
+      <div class="hm-ctas${canSeeOrders ? "" : " is-single"}">
+        <button type="button" class="hm-cta hm-cta-primary" data-action="home-sectors" href="#sectors">شوف الخدمات</button>
+        ${canSeeOrders ? '<button type="button" class="hm-cta hm-cta-secondary" data-action="orders">طلباتي</button>' : ""}
+      </div>
+      <form class="hm-search hm-search-sm" data-form="home-search" role="search">
+        <input type="search" name="q" placeholder="ابحث عن خدمة أو منتج" aria-label="ابحث عن منتج أو قسم" maxlength="60" autocomplete="off">
+        <button type="submit" aria-label="بحث">${SEARCH_SVG}</button>
+      </form>
+    </section>
+    <section class="hm-sec" id="sectors">
       <h2 class="hm-h">الأقسام</h2>
       ${homeSectorGrid()}
     </section>
@@ -3225,6 +3230,7 @@ root.addEventListener("click", async (event) => {
     if (action === "page-tab") { state.pageTabs[state.view] = Number(button.dataset.tabIndex) || 0; render(); window.scrollTo({ top: 0 }); return; }
     if (action === "edu-view") { state.edu = { ...state.edu, view: button.dataset.view === "list" ? "list" : "grid" }; render(); return; }
     if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
     if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "provider-filter") { state.providerFilter = button.dataset.filter || ""; state.listLimits = { ...(state.listLimits || {}), providerOrders: ORDERS_PAGE_SIZE }; render(); return; }
