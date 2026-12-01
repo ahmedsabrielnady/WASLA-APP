@@ -18,7 +18,6 @@ try {
 
 export const AR2EN = Object.freeze({
   // shell
-  "وصلة": "Wasla",
   "وصلة، الرئيسية": "Wasla, home",
   "شبين القناطر": "Shibin El Qanater",
   "وصلة · شبين القناطر": "Wasla · Shibin El Qanater",
@@ -38,7 +37,7 @@ export const AR2EN = Object.freeze({
   // home
   "محتاج إيه النهاردة؟": "What do you need today?",
   "كل خدمات يومك، من مكان واحد. اختار اللي تحتاجه، ووصلة معاك.": "Every service you need, in one place. Pick what you want, and Wasla is with you.",
-  "شوف الخدمات": "Browse services",
+  "شوف الخدمات": "Services",
   "ابحث عن خدمة أو منتج": "Search for a service or product",
   "ابحث عن منتج أو قسم": "Search for a product or section",
   "بحث": "Search",
@@ -73,11 +72,17 @@ export function setLang(next) {
   applyLang();
 }
 
+const TITLES = {
+  ar: "WASLA | وصلة — كل اللي محتاجه، قريب منك.",
+  en: "WASLA — everything you need, close to you."
+};
+
 export function applyLang() {
   const d = document.documentElement;
   d.setAttribute("lang", lang === EN ? "en" : "ar");
   d.setAttribute("dir", lang === EN ? "ltr" : "rtl");
   d.setAttribute("data-lang", lang);
+  if (document.title) document.title = TITLES[lang];
 }
 
 export function t(arabic) {
