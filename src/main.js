@@ -196,7 +196,7 @@ function header() {
         <span class="wl" aria-hidden="true"><span class="wl-ar">وصلة</span><span class="wl-en">WASLA</span></span>
       </a>
       <div class="hdr-end">
-        <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(CONFIG.appCity)}</span></span>
+        <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(getLang() === "en" ? "Shibin" : CONFIG.appCity)}</span></span>
         ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? '<b class="hdr-dot" aria-hidden="true"></b>' : ""}</button>` : ""}
         <button class="hdr-icon hdr-lang" data-action="toggle-lang" aria-label="${getLang() === "en" ? "العربية" : "English"}" title="${getLang() === "en" ? "العربية" : "English"}">${getLang() === "en" ? "ع" : "EN"}</button>
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
