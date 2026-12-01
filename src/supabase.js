@@ -1917,6 +1917,16 @@ export const dataApi = {
     });
   },
 
+  // Guest-safe seller names: the product_seller view exposes only the product id and the display name.
+  async getProductSellers(ids, token) {
+    const list = [...new Set((ids || []).map((id) => Number(id)).filter((id) => Number.isFinite(id)))];
+    if (!list.length) return {};
+    try {
+      const rows = await request(`/rest/v1/product_seller?${new URLSearchParams({ select: "product_id,seller_name", product_id: `in.(${list.join(",")})` })}`, { token: token || null });
+      return Object.fromEntries((Array.isArray(rows) ? rows : []).map((row) => [String(row.product_id), row.seller_name]));
+    } catch { return {}; }
+  },
+
   async getProducts() {
     const session = await getValidSession();
     // A visitor browses the shelves with the publishable key alone; row access is limited by the anon policy.
@@ -1925,7 +1935,9 @@ export const dataApi = {
     try {
       // One small page per category, so a big market catalogue cannot crowd out restaurants or supplies.
       const pages = await Promise.all(["market", "food", "supplies"].map((c) => request(`/rest/v1/products?${build(PRODUCT_SELECT, c)}`, { token })));
-      return pages.flat();
+      const rows = pages.flat();
+      const sellers = await this.getProductSellers(rows.map((row) => row.id), token);
+      return rows.map((row) => (sellers[String(row.id)] ? { ...row, seller_name: sellers[String(row.id)] } : row));
     } catch (error) {
       // Before the category/aisle drafts are applied the extra columns do not exist.
       if (!/category|aisle|unit|image_url|barcode|sold_by|weight_step_g|options/.test(String(error?.message))) throw error;

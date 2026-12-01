@@ -1555,6 +1555,7 @@ function productCard(p, category) {
   const sheetProduct = needsSheet(p);
   const inCart = (state.carts?.[category] || []).filter((line) => String(line.id) === String(p.id)).reduce((n, line) => n + (sheetProduct ? 1 : Number(line.qty) || 0), 0);
   const store = state.merchantNames?.[p.merchant_id];
+  const sellerName = String(p.seller_name || store || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
   const aisle = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
   const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
   const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
@@ -1570,6 +1571,7 @@ function productCard(p, category) {
     <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
+      ${sellerName ? `<p class="product-store">${escapeHTML(sellerName)}</p>` : ""}
       <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
       <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
     </div>
