@@ -2504,4 +2504,4 @@ html[data-theme=dark] .mb-stat strong, html[data-theme=dark] .mo-head strong, ht
 .track-head .status-pill { white-space: nowrap; }
 .tc-call { min-height: 40px; display: inline-flex; align-items: center; }
 .track-head .status-pill { min-width: max-content; flex: 0 0 auto; }
-html[data-theme=dark] .tc-call { background: rgba(15, 155, 112, .22); color: #7fe0bd; }
+html[data-theme=dark] .tc-call { background: #0f9b70; color: #fff; }
