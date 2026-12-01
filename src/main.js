@@ -16,6 +16,7 @@ import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, set
 import { watchNotifications } from "./live.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
+import { getLang, setLang, translateDOM, arabicLeft } from "./i18n.js";
 
 const root = document.querySelector("#app");
 const PENDING_ORDER_SERVICE_KEY = "wasla.pending-order-service.v1";
@@ -197,6 +198,7 @@ function header() {
       <div class="hdr-end">
         <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(CONFIG.appCity)}</span></span>
         ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? '<b class="hdr-dot" aria-hidden="true"></b>' : ""}</button>` : ""}
+        <button class="hdr-icon hdr-lang" data-action="toggle-lang" aria-label="${getLang() === "en" ? "العربية" : "English"}" title="${getLang() === "en" ? "العربية" : "English"}">${getLang() === "en" ? "ع" : "EN"}</button>
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
@@ -2446,6 +2448,7 @@ function render() {
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
   mountGeoWidgets();
+  if (getLang() === "en" && ["home", "sector", "support"].includes(state.view)) translateDOM(root);
 }
 
 async function loadCatalog() {
@@ -4117,6 +4120,10 @@ root.addEventListener("click", async (event) => {
       );
       await Promise.all([refreshOperations(), loadCatalog()]);
       showToast("تم إيقاف التغطية. ستتوقف الخدمة عن استقبال الطلبات إذا لم يوجد بديل.", "success");
+    } else if (action === "toggle-lang") {
+      setLang(getLang() === "en" ? "ar" : "en");
+      render();
+      showToast(getLang() === "en" ? "Language: English" : "اللغة: العربية", "success");
     } else if (action === "copy-invite") {
       if (!state.latestInviteCode) throw new Error("لا يوجد كود دعوة لنسخه.");
       await navigator.clipboard.writeText(state.latestInviteCode);
