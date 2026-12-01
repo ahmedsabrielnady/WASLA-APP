@@ -1571,7 +1571,7 @@ function productCard(p, category) {
     <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
-      ${sellerName ? `<p class="product-store">${escapeHTML(sellerName)}</p>` : ""}
+      ${sellerName ? `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>` : ""}
       <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
       <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
     </div>
