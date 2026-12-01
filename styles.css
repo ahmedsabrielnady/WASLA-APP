@@ -2362,6 +2362,11 @@ html[data-theme=dark] .secb .sec-soon, html[data-theme=dark] .sec .sec-soon { ba
 .grp-chip.is-active { background: var(--th); border-color: var(--th); color: #fff; }
 html[data-theme=dark] .grp-tile { background: #162329; border-color: #242a2e; }
 html[data-theme=dark] .grp-tile small { color: #9fb0a8; }
+html[data-theme=dark] .store-head-card { background: #162329; border-color: #242a2e; box-shadow: none; }
+html[data-theme=dark] .store-head-body strong { color: #eaf3ee; }
+html[data-theme=dark] .store-head-body small { color: #9fb0a8; }
+html[data-theme=dark] .store-head-avatar { background: #123326; color: #7fe0b0; }
+html[data-theme=dark] .store-head-badge { background: #123326; color: #7fe0b0; }
 html[data-theme=dark] .grp-art { background: color-mix(in srgb, var(--th) 24%, #162329); color: #fff; }
 html[data-theme=dark] .grp-chip { background: #162329; border-color: #242a2e; color: #e6efe9; }
 html[data-theme=dark] .grp-chip.is-active { background: var(--th); border-color: var(--th); color: #fff; }
