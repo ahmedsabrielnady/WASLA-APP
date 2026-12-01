@@ -1758,6 +1758,31 @@ export const dataApi = {
     return request("/rest/v1/rpc/teacher_cancel_session", { method: "POST", token: session.access_token, body: { p_session: sessionId } });
   },
 
+  // View counting is fire-and-forget: a failed count must never block browsing.
+  async recordView(kind, id, visitorKey) {
+    try {
+      await request("/rest/v1/rpc/record_view", { method: "POST", body: { p_kind: String(kind), p_target: String(id), p_visitor_key: String(visitorKey || "") } });
+    } catch { /* counting is best effort */ }
+  },
+
+  async getMerchantViewStats() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try {
+      const rows = await request("/rest/v1/rpc/merchant_view_stats", { method: "POST", token: session.access_token, body: {} });
+      return Array.isArray(rows) ? rows[0] || null : rows || null;
+    } catch { return null; }
+  },
+
+  async getMerchantTopProducts(limit = 5) {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    try {
+      const rows = await request("/rest/v1/rpc/merchant_top_products", { method: "POST", token: session.access_token, body: { p_limit: Number(limit) || 5 } });
+      return Array.isArray(rows) ? rows : [];
+    } catch { return []; }
+  },
+
   // Visitor-facing catalogue reads. Each one goes through a view that exposes only public columns to the publishable key.
   async getPublicDoctors() {
     try {

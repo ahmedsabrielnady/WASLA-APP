@@ -1109,6 +1109,8 @@ async function loadHealthWork() {
   state.merchantProducts = null;
   if (provider?.id && provider.kind === "merchant") {
     try { state.merchantProducts = await dataApi.getMyProducts(provider.id); } catch { state.merchantProducts = null; }
+    try { state.merchantViews = await dataApi.getMerchantViewStats(); } catch { state.merchantViews = null; }
+    try { state.merchantTop = await dataApi.getMerchantTopProducts(5); } catch { state.merchantTop = []; }
   }
   if (!provider?.id || provider.kind !== "merchant") return;
   try { state.labRequests = await dataApi.getMyLabRequests(); } catch { state.labRequests = null; }
@@ -1178,6 +1180,20 @@ function merchantGroupBar(list) {
   return `<div class="grp-bar grp-bar-flat" role="group" aria-label="أقسام منتجاتي">${chip("", "الكل", list.length)}${[...counts.entries()].map(([k, n]) => chip(k, productGroupLabel(k), n)).join("")}</div>`;
 }
 
+// How many people saw my shelf and my products. Merchant-only, always visible to the owner.
+function merchantViewsCard() {
+  const v = state.merchantViews;
+  if (!v) return "";
+  const n = (x) => new Intl.NumberFormat("ar-EG").format(Number(x) || 0);
+  const top = Array.isArray(state.merchantTop) ? state.merchantTop.slice(0, 5) : [];
+  return `<section class="page-panel health-panel" id="merchant-views">
+    <div class="section-heading"><div><span class="eyebrow">المشاهدات</span><h2>كام واحد شاف صفحتي</h2></div></div>
+    <div class="ly-nums"><div><b>${n(v.page_total)}</b><small>مشاهدة لصفحتي</small></div><div><b>${n(v.page_7d)}</b><small>آخر ٧ أيام</small></div><div><b>${n(v.product_total)}</b><small>مشاهدة لمنتجاتي</small></div></div>
+    ${top.length ? `<div class="orders-list">${top.map((row) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(row.name)}</strong><span class="status-pill">${n(row.views)} مشاهدة</span></div></article>`).join("")}</div>` : '<p class="tracking-empty">لسه مفيش مشاهدات لمنتجاتك.</p>'}
+    <p class="deposit-note">مشاهداتك انت مش بتتحسب، والزيارة المتكررة من نفس الجهاز في نفس الجلسة بتتحسب مرة واحدة.</p>
+  </section>`;
+}
+
 function merchantProductsSection() {
   if (!Array.isArray(state.merchantProducts) || state.profile?.role !== "merchant") return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
@@ -1209,6 +1225,7 @@ function merchantProductsSection() {
     <section class="page-panel health-panel" id="merchant-products">
       <div class="section-heading"><div><span class="eyebrow">التاجر</span><h2>منتجاتي</h2></div></div>
       <p class="deposit-note">أنت تحدد الاسم والسعر والمخزون. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
+      ${merchantViewsCard()}
       ${productImportCard(disabled)}
       <form data-form="product-add" novalidate>
         <label>اسم المنتج<input name="name" maxlength="120" required></label>
@@ -1558,6 +1575,15 @@ function storeHeadCard(title) {
 
 // Seller names already loaded for the shelves in view, so the filter never needs an extra request.
 // A seller only appears where that seller actually has something to show.
+// One key per browser session, so repeat views from the same phone in the same visit count once.
+function visitorKey() {
+  try {
+    let k = sessionStorage.getItem("wasla.visitor");
+    if (!k) { k = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem("wasla.visitor", k); }
+    return k;
+  } catch { return ""; }
+}
+
 function sellersForCategory(category, aisleScope = null) {
   const allowed = Array.isArray(aisleScope) ? new Set(aisleScope.map((a) => a || "none")) : null;
   const names = new Set();
@@ -1591,7 +1617,7 @@ function productCard(p, category, sectorKey = "") {
     <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
-      ${sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
+      ${sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
       <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
       <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
     </div>
@@ -3177,6 +3203,12 @@ for (const type of ["pointerdown", "touchstart", "mouseover"]) {
 }
 
 root.addEventListener("click", async (event) => {
+  // Tapping a card body counts a product view; the add button does not.
+  const card = event.target.closest?.(".product-card");
+  if (card && !event.target.closest("[data-action]")) {
+    const pid = card.querySelector("[data-product]")?.dataset.product;
+    if (pid) dataApi.recordView("product", pid, visitorKey());
+  }
   const button = event.target.closest("[data-action]");
   if (!button) return;
 
@@ -3562,6 +3594,7 @@ root.addEventListener("click", async (event) => {
       const key = button.dataset.category;
       const seller = button.dataset.seller || "";
       if (button.dataset.open === "1") {
+        if (button.dataset.sellerId) dataApi.recordView("seller", button.dataset.sellerId, visitorKey());
         // Tapping the seller name on a card shows that seller's shelf: the whole sector, every aisle, no group.
         state.storeGroup = { ...(state.storeGroup || {}), [key]: "" };
         const def = STORE_SECTORS[key];
