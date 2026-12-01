@@ -5171,6 +5171,9 @@ async function init() {
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
+    // The provider workspace opens here on a fresh load too, so the merchant panels
+    // (منتجاتي and the views card) must load their data here, not only after a manual refresh.
+    await loadHealthWork();
     if (state.profile?.role === "doctor") {
       try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
     }
