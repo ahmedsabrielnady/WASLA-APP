@@ -1184,11 +1184,14 @@ function merchantGroupBar(list) {
 function merchantViewsCard() {
   const v = state.merchantViews;
   if (!v) return "";
-  const n = (x) => new Intl.NumberFormat("ar-EG").format(Number(x) || 0);
+  const n = (x) => {
+    const v = Number(x) || 0;
+    return v > 999 ? new Intl.NumberFormat("ar-EG", { notation: "compact", maximumFractionDigits: 1 }).format(v) : new Intl.NumberFormat("ar-EG").format(v);
+  };
   const top = Array.isArray(state.merchantTop) ? state.merchantTop.slice(0, 5) : [];
   return `<section class="page-panel health-panel" id="merchant-views">
     <div class="section-heading"><div><span class="eyebrow">المشاهدات</span><h2>كام واحد شاف صفحتي</h2></div></div>
-    <div class="ly-nums"><div><b>${n(v.page_total)}</b><small>مشاهدة لصفحتي</small></div><div><b>${n(v.page_7d)}</b><small>آخر ٧ أيام</small></div><div><b>${n(v.product_total)}</b><small>مشاهدة لمنتجاتي</small></div></div>
+    <div class="mv-grid"><div class="mv-cell"><b class="mv-num">${n(v.page_total)}</b><span class="mv-lbl">مشاهدة لصفحتي</span></div><div class="mv-cell"><b class="mv-num">${n(v.page_7d)}</b><span class="mv-lbl">آخر ٧ أيام</span></div><div class="mv-cell"><b class="mv-num">${n(v.product_total)}</b><span class="mv-lbl">مشاهدة لمنتجاتي</span></div></div>
     ${top.length ? `<div class="orders-list">${top.map((row) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(row.name)}</strong><span class="status-pill">${n(row.views)} مشاهدة</span></div></article>`).join("")}</div>` : '<p class="tracking-empty">لسه مفيش مشاهدات لمنتجاتك.</p>'}
     <p class="deposit-note">مشاهداتك انت مش بتتحسب، والزيارة المتكررة من نفس الجهاز في نفس الجلسة بتتحسب مرة واحدة.</p>
   </section>`;
