@@ -1545,7 +1545,8 @@ body { background: var(--ds-bg); color: var(--ds-ink); }
 .stepper { background: #f1f5f2; }
 .stepper button { background: var(--ds-brand); width: 40px; }
 .aisle-tile { flex-direction: row; padding: 0 14px; min-height: 40px; border-radius: var(--r-pill); font-size: var(--t-sm); font-weight: 600; box-shadow: none; white-space: nowrap; }
-.aisle-tile.is-active { background: var(--ds-brand); color: #fff; border-color: var(--ds-brand); }
+.aisle-tile.is-active { background: var(--ds-brand); color: #fff; border-color: var(--ds-brand); outline: none; }
+html[data-theme=dark] .aisle-tile.is-active { background: var(--ds-brand); border-color: var(--ds-brand); color: #fff; outline: none; }
 .cart-bar { background: var(--ds-ink); box-shadow: 0 6px 18px rgba(16,28,21,.18); }
 
 /* Cards: one flat level */

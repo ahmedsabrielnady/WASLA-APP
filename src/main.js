@@ -3390,8 +3390,8 @@ root.addEventListener("click", async (event) => {
     } else if (action === "cart-step") {
       try {
         if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-        if (!state.user?.id) openAuth("login");
-        if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
+        if (!state.user?.id) { showToast("سجّل دخولك الأول عشان تطلب.", "info"); openAuth("login"); return; }
+        if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
         const category = button.dataset.category;
         if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
         const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
