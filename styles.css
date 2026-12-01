@@ -2503,3 +2503,5 @@ html[data-theme=dark] .mo-card { border-color: var(--green); }
 html[data-theme=dark] .mb-stat strong, html[data-theme=dark] .mo-head strong, html[data-theme=dark] .mo-item strong, html[data-theme=dark] .mo-total strong, html[data-theme=dark] .mo-prep-chip { color: #e8eff4; }
 .track-head .status-pill { white-space: nowrap; }
 .tc-call { min-height: 40px; display: inline-flex; align-items: center; }
+.track-head .status-pill { min-width: max-content; flex: 0 0 auto; }
+html[data-theme=dark] .tc-call { background: rgba(15, 155, 112, .22); color: #7fe0bd; }
