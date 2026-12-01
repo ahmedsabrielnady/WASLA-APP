@@ -2440,7 +2440,7 @@ html[data-theme=dark] input[aria-invalid="true"], html[data-theme=dark] select[a
 .store-panel .pcrow .pc-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .store-panel .pcrow h3 { min-height: 0; font-size: 14px; font-weight: 700; }
 .store-panel .pcrow .product-meta { min-height: 0; font-size: 11.5px; }
-.store-panel .pcrow .product-store { font-size: 11.5px; margin: 2px 0 0; }
+.store-panel .pcrow .product-store { font-size: 13px; font-weight: 800; line-height: 1.25; margin: 3px 0 0; }
 .store-panel .pcrow .pc-price strong { font-size: 15.5px; }
 .store-panel .pcrow .pc-ctl { position: static; inset: auto; flex: 0 0 auto; margin: 0; }
 .store-panel .pcrow .pc-ctl .add-btn { width: 38px; height: 38px; min-width: 38px; }
