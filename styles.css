@@ -2515,7 +2515,7 @@ html[data-theme=dark] .tc-call { background: #0f9b70; color: #fff; }
 /* Home (identity v2): greeting, one search, real sector grid, reorder card, one offer banner */
 .hdr-v2 { gap: 8px; }
 .hm-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
-.hm-mark { width: 38px; height: 38px; border-radius: 12px; background: var(--green); color: #fff; display: grid; place-items: center; font-size: 20px; font-weight: 800; }
+.hm-mark { width: 44px; height: 44px; border-radius: 13px; background: var(--green); color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 800; box-shadow: 0 6px 16px rgba(14,122,74,.24); }
 .hm-word { display: flex; flex-direction: column; line-height: 1.05; color: var(--navy); font-size: 21px; font-weight: 800; }
 .hm-word small { font-size: 9px; letter-spacing: .18em; color: var(--muted); font-weight: 700; margin-top: 2px; }
 .hm-loc { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border-radius: 999px; background: var(--ds-soft, #eef4f1); color: var(--ds-ink, #101c15); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
@@ -2566,11 +2566,9 @@ html[data-theme=dark] .hm-off-txt small { color: #b99a63; }
 
 /* Header at 390: the city chip and the three icon buttons share one row with the wordmark. */
 @media (max-width: 430px) {
-  .hdr-v2 { padding: 8px 10px; gap: 6px; }
-  .hdr-v2 .hdr-end { gap: 6px; min-width: 0; }
-  .hdr-v2 .hm-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 18px; }
+  .hdr-v2 { padding: 8px 8px; gap: 5px; }
+  .hdr-v2 .hdr-end { gap: 5px; min-width: 0; }
   .hdr-v2 .hm-word { font-size: 19px; }
-  .hdr-v2 .hdr-icon, .hdr-v2 .hdr-avatar { width: 42px; height: 42px; }
-  .hdr-v2 .hm-loc { max-width: 140px; min-width: 0; }
+  .hdr-v2 .hm-loc { padding: 7px 10px; max-width: 132px; min-width: 0; }
   .hdr-v2 .hm-loc > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
