@@ -4097,10 +4097,18 @@ root.addEventListener("submit", async (event) => {
         if (sector.code === "market" || sector.code === "shop") { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector") render(); }
         return;
       }
+      // One search box over both product sectors: the market first, then تسوق when
+      // the market has nothing, so a household item is never hidden behind a sector.
       state.storeSearch.market = { q: term };
       openSectorPage("market");
       state.sectorLoading = true; render(); await ensureProducts();
-      await runStoreSearch("market", true);
+      await runStoreSearch("market", true, { q: term });
+      if (!((state.storeSearch.market && state.storeSearch.market.ids) || []).length) {
+        state.storeSearch.shop = { q: term };
+        openSectorPage("shop");
+        state.sectorLoading = true; render(); await ensureProducts();
+        await runStoreSearch("shop", true, { q: term });
+      }
       return;
     }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
