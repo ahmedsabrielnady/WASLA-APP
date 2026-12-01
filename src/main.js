@@ -2063,6 +2063,7 @@ function providerView() {
     profile: state.profile,
     provider: state.providerRecord,
     orders: state.providerOrders,
+    products: state.merchantProducts,
     limit: (state.listLimits && state.listLimits.providerOrders) || ORDERS_PAGE_SIZE,
     preview: CONFIG.isPublicPreview,
     saving: state.providerSaving,
