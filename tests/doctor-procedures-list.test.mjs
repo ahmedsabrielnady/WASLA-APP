@@ -15,12 +15,18 @@ test("the doctor sees a list of recorded procedures with their status", () => {
 
 test("the list reads only the minimum fields and no medical or money columns", () => {
   assert.match(api, /async getDoctorProcedures\(\)/);
-  assert.match(api, /select: "id,order_id,status,referral_label,created_at,performed_at,decided_at,procedure:procedure_types\(name\),order:orders\(ref,scheduled_at\)"/);
+  // The row columns are listed once and reused, so the embed and the plain fallback cannot drift apart.
+  assert.match(api, /const cols = "id,order_id,status,referral_label,created_at,performed_at,decided_at"/);
+  assert.match(api, /select: cols \+ ",procedure:procedure_types\(name\)"/);
+  assert.match(api, /select: cols,/);
   assert.doesNotMatch(api, /consultation_procedures\?[^`]*price_snapshot_egp/);
   assert.doesNotMatch(api, /consultation_procedures\?[^`]*note/);
 });
 
 test("a missing procedures schema hides the section instead of breaking the doctor page", () => {
-  assert.match(api, /if \(\/consultation_procedures\|procedure_types\|schema cache\|relation\/i\.test\(String\(error\?\.message\)\)\) return null;/);
+  const fn = api.slice(api.indexOf("async getDoctorProcedures()"), api.indexOf("async getCourses("));
+  // The embed can fail on policy or a missing relation; the plain read is the fallback and a second failure means no section.
+  assert.match(fn, /catch \{\n      \/\/ Embeds can fail[\s\S]*?select: cols,/);
+  assert.match(fn, /catch \{\n        return null;\n      \}/);
   assert.match(main, /if \(state\.profile\?\.role === "doctor"\) \{\n    try \{ state\.doctorProcedures = await dataApi\.getDoctorProcedures\(\); \} catch \{ state\.doctorProcedures = null; \}/);
 });

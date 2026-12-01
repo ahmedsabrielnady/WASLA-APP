@@ -1,11 +1,11 @@
-const CACHE_NAME = "wasla-shell-v14";
+const CACHE_NAME = "wasla-shell-v17";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./theme.js",
   "./manifest.webmanifest",
-  "./wasla-icon.svg",
+  "./assets/brand/icon-192.png",
   "./src/config.js",
   "./src/domain.js",
   "./src/supabase.js",
@@ -63,7 +63,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification("وصلة", {
     body: "عندك إشعار جديد في وصلة",
-    icon: "./wasla-icon.svg",
+    icon: "./assets/brand/icon-192.png",
     tag: "wasla-generic",
     vibrate: [40, 60, 40],
     data: { url: "./" }

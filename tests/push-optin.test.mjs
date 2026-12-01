@@ -23,7 +23,9 @@ test("service worker shows one fixed generic line and never reads the payload", 
   assert.match(push, /عندك إشعار جديد في وصلة/);
   assert.doesNotMatch(push, /event\.data/);
   assert.doesNotMatch(push, /\.json\(\)|\.text\(\)/);
-  assert.match(sw, /wasla-shell-v8/);
+  const version = Number((sw.match(/const CACHE_NAME = "wasla-shell-v(\d+)"/) || [])[1]);
+  assert.ok(version >= 8, `shell cache version is ${version}, expected v8 or newer`);
+  assert.match(sw, /caches\.delete\(key\)/);
 });
 
 test("support check needs service worker, PushManager and Notification", () => {
