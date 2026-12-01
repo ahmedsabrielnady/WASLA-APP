@@ -2501,3 +2501,5 @@ html[data-theme=dark] .track-courier strong, html[data-theme=dark] .ts-row stron
 html[data-theme=dark] .mb-stat, html[data-theme=dark] .mo-card, html[data-theme=dark] .mo-prep-chip { background: #162329; border-color: #26363f; }
 html[data-theme=dark] .mo-card { border-color: var(--green); }
 html[data-theme=dark] .mb-stat strong, html[data-theme=dark] .mo-head strong, html[data-theme=dark] .mo-item strong, html[data-theme=dark] .mo-total strong, html[data-theme=dark] .mo-prep-chip { color: #e8eff4; }
+.track-head .status-pill { white-space: nowrap; }
+.tc-call { min-height: 40px; display: inline-flex; align-items: center; }

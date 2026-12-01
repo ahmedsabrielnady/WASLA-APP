@@ -423,17 +423,20 @@ function sectorView() {
 const TRACK_STEPS = [
   { label: "استلمنا طلبك", statuses: ["new"] },
   { label: "التاجر بيجهّز الأصناف", statuses: ["confirmed", "accepted", "preparing"] },
-  { label: "المندوب في الطريق", statuses: ["assigned", "picked_up"] },
+  { label: "المندوب في الطريق", statuses: ["assigned", "picked_up", "in_progress"] },
   { label: "وصل لحد عندك", statuses: ["delivered", "done"] }
 ];
 
-function trackStepIndex(status) {
+function trackStepIndex(status, hasCourier = false) {
+  if (hasCourier && !["delivered", "done", "cancelled"].includes(status)) return 2;
   const index = TRACK_STEPS.findIndex((step) => step.statuses.includes(status));
   return index < 0 ? 0 : index;
 }
 
 function storeTrackCard(order, tracking, events) {
-  const current = trackStepIndex(tracking.status);
+  const courierName = String(tracking.courier_name || "").trim();
+  const courierPhone = String(tracking.courier_phone || "").replace(/[^0-9+]/g, "");
+  const current = trackStepIndex(tracking.status, Boolean(courierName));
   const stamp = (statuses) => {
     const hit = events.find((entry) => statuses.includes(entry.status));
     return hit ? shortWhen(hit.at) : "";
@@ -445,10 +448,13 @@ function storeTrackCard(order, tracking, events) {
   }).join("");
   const total = Number(order.price_egp);
   const hasTotal = Number.isFinite(total) && total > 0;
-  const courierLine = current >= 2 ? "في الطريق إليك" : "هيتحدد قبل التحرك";
+  const courierLine = courierName ? "مندوب التوصيل · في الطريق إليك" : "هيتحدد قبل التحرك";
+  const courierCard = courierName
+    ? `<div class="track-courier"><div class="tc-body"><strong>${escapeHTML(courierName)}</strong><small>${escapeHTML(courierLine)}</small></div>${courierPhone ? `<a class="tc-call" href="tel:${escapeHTML(courierPhone)}">اتصال</a>` : ""}</div>`
+    : `<div class="track-courier"><div class="tc-body"><strong>المندوب</strong><small>${escapeHTML(courierLine)}</small></div></div>`;
   return `
     <div class="track-card"><ol class="track-steps">${steps}</ol></div>
-    <div class="track-courier"><div class="tc-body"><strong>المندوب</strong><small>${escapeHTML(courierLine)}</small></div></div>
+    ${courierCard}
     <div class="track-sum">
       <div class="ts-row"><span>الطلب</span><strong>${escapeHTML(orderItemName(order))}</strong></div>
       <div class="ts-row"><span>الدفع</span><strong>عند الاستلام</strong></div>
