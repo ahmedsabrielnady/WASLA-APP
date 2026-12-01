@@ -1556,11 +1556,14 @@ function storeHeadCard(title) {
   </div>`;
 }
 
-// Seller names already loaded for a category, so the filter never needs an extra request.
-function sellersForCategory(category) {
+// Seller names already loaded for the shelves in view, so the filter never needs an extra request.
+// A seller only appears where that seller actually has something to show.
+function sellersForCategory(category, aisleScope = null) {
+  const allowed = Array.isArray(aisleScope) ? new Set(aisleScope.map((a) => a || "none")) : null;
   const names = new Set();
   for (const p of state.products || []) {
     if ((p.category || "market") !== category) continue;
+    if (allowed && !allowed.has(p.aisle || "none")) continue;
     const name = String(p.seller_name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
     if (name) names.add(name);
   }
@@ -1621,7 +1624,8 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const groupChips = def && (group || searching || sellerActive) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
   const aisleChips = group && group.aisles.filter((a) => a !== "none").length > 1 ? `<div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(group.aisles.filter((a) => a !== "none").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div>` : "";
   const sellerNow = state.storeSeller?.[sectorKey] || "";
-  const sellerNames = sellersForCategory(category);
+  const sellerScope = group ? group.aisles : def ? sectorAisles(sectorKey) : null;
+  const sellerNames = sellersForCategory(category, sellerScope);
   const sellerBar = sellerNames.length > 1 ? `<div class="seller-bar" role="group" aria-label="فلتر البائع"><span class="seller-bar-label">البائع</span><button type="button" class="seller-chip ${!sellerNow ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="">الكل</button>${sellerNames.map((n) => `<button type="button" class="seller-chip ${sellerNow === n ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="${escapeHTML(n)}">${escapeHTML(n)}</button>`).join("")}</div>` : "";
   const searchBox = `<div class="store-search store-search-v2">
         <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${sectorKey}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${placeholder}"></label>
