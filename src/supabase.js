@@ -1758,6 +1758,26 @@ export const dataApi = {
     return request("/rest/v1/rpc/teacher_cancel_session", { method: "POST", token: session.access_token, body: { p_session: sessionId } });
   },
 
+  // Visitor-facing catalogue reads. Each one goes through a view that exposes only public columns to the publishable key.
+  async getPublicDoctors() {
+    try {
+      return await request(`/rest/v1/public_doctors?${new URLSearchParams({ select: "id,display_name,specialty,area,clinic_fee_egp", order: "display_name.asc", limit: "20" })}`, { token: null });
+    } catch { return []; }
+  },
+
+  async getPublicNursingItems() {
+    try {
+      return await request(`/rest/v1/public_nursing_items?${new URLSearchParams({ select: "id,name,price_egp", order: "id.asc", limit: "30" })}`, { token: null });
+    } catch { return []; }
+  },
+
+  async getPublicCourses() {
+    try {
+      const rows = await request(`/rest/v1/public_courses?${new URLSearchParams({ select: "id,title,subject,description,lessons,mode,price_egp,seats,teacher_name", order: "created_at.desc", limit: "50" })}`, { token: null });
+      return (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, teacher: row.teacher_name ? { display_name: row.teacher_name } : null }));
+    } catch { return []; }
+  },
+
   async getDoctors() {
     const session = await getValidSession();
     if (!session?.access_token) return null;

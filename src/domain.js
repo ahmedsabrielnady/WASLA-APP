@@ -274,7 +274,8 @@ export function sectorEntryPlan({ code, signedIn, isCustomer, present = new Set(
   const sector = SECTORS.find((entry) => entry.code === code);
   if (!sector) return { kind: "unknown" };
   if (sector.mode === "order") return { kind: "services" };
-  if (!signedIn) return GUEST_BROWSE_SECTORS.includes(sector.code) ? { kind: "browse" } : { kind: "login" };
+  // Every sector opens for a visitor. Signing in is asked at the moment of acting, not at the door.
+  if (!signedIn) return { kind: "browse" };
   if (!isCustomer) return { kind: "customer-only" };
   const anchors = SECTOR_ANCHORS[code] || [];
   const found = anchors.find((id) => present.has(id));

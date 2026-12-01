@@ -2546,6 +2546,7 @@ function openOrder(item) {
   state.pendingService = item;
   localStorage.setItem(PENDING_ORDER_SERVICE_KEY, String(item.id));
   if (!state.user) {
+    showToast("سجّل دخولك عشان تطلب الخدمة.", "info");
     openAuth("register");
     return;
   }
@@ -2558,6 +2559,24 @@ function openOrder(item) {
 }
 
 // One catalogue read fills the shelves. A visitor uses the publishable key alone; the row policy limits it.
+// What a visitor needs to browse a sector before signing in: the public catalogue rows for it, nothing personal.
+async function ensureGuestSectorData(code) {
+  const jobs = [];
+  const fill = (key, fn) => {
+    if (Array.isArray(state[key])) return;
+    jobs.push(fn().then((rows) => { state[key] = Array.isArray(rows) ? rows : []; }).catch(() => { state[key] = []; }));
+  };
+  if (code === "clinic") fill("doctors", () => dataApi.getPublicDoctors());
+  if (code === "nursing") fill("nursingItems", () => dataApi.getPublicNursingItems());
+  if (code === "education") fill("courses", () => dataApi.getPublicCourses());
+  if (code === "delivery") fill("deliveryAreas", () => dataApi.getDeliveryAreas());
+  if (!jobs.length) return;
+  state.sectorLoading = true;
+  render();
+  await Promise.all(jobs);
+  state.sectorLoading = false;
+}
+
 async function ensureProducts() {
   if (Array.isArray(state.products)) return;
   try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
@@ -3480,6 +3499,7 @@ root.addEventListener("click", async (event) => {
       });
       render();
     } else if (action === "enroll-session") {
+      if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الحصة.", "info"); openAuth("login"); return; }
       if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
       if (!window.confirm("تأكيد التسجيل في الحصة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية.")) return;
       await runWithBusyState(state, async () => {
@@ -3493,6 +3513,7 @@ root.addEventListener("click", async (event) => {
       });
       render();
     } else if (action === "enroll-course") {
+      if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الدورة.", "info"); openAuth("login"); return; }
       if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
       if (!window.confirm("تأكيد التسجيل في الدورة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية. الدفع للمدرس مباشرة.")) return;
       await runWithBusyState(state, async () => {
@@ -4092,9 +4113,12 @@ root.addEventListener("click", async (event) => {
         showToast("سجّل دخولك الأول عشان تشوف المتاح في القطاع ده.", "info");
         openAuth("login");
       } else if (plan.kind === "browse") {
-        // Shelves stay open to a visitor. A cart, checkout and order history still need an account.
+        // Every shelf stays open to a visitor. A cart, a booking and an order still start with an account.
         openSectorPage(code);
-        if (!Array.isArray(state.products)) { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector" && state.activeSector === code) render(); }
+        const needsProducts = ["market", "shop", "food", "clinic"].includes(code);
+        if (needsProducts && !Array.isArray(state.products)) { state.sectorLoading = true; render(); await ensureProducts(); }
+        await ensureGuestSectorData(code);
+        if (state.view === "sector" && state.activeSector === code) render();
       } else if (plan.kind === "customer-only") {
         showToast("أقسام الخدمات دي بتظهر لحسابات العملاء.", "info");
       } else {
@@ -4125,6 +4149,12 @@ root.addEventListener("submit", async (event) => {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
+  // A visitor browses every shelf freely; ordering, booking and requesting a service always start with an account.
+  if (["cart-checkout", "clinic-book", "delivery-request", "nursing-request"].includes(form.dataset.form) && !state.user?.id) {
+    showToast("سجّل دخولك عشان تكمل الطلب.", "info");
+    openAuth("login");
+    return;
+  }
   // Keep the typed values before anything can re-render, then stop on the wrong field only.
   captureDraft(form);
   if (validateForm(form).length) return;
