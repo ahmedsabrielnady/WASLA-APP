@@ -12,6 +12,8 @@ import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
+import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz } from "./sound.js";
+import { watchNotifications } from "./live.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 
@@ -51,6 +53,7 @@ const state = {
   staffImportMerchant: "",
   storeSearch: {},
   storeGroup: {},
+  storeSeller: {},
   merchantGroup: "",
   deliveryRoutes: {},
   clinicDraft: null,
@@ -185,15 +188,20 @@ function header() {
       <div class="menu-who"><span class="avatar">${initial}</span><div><strong>${escapeHTML(displayName)}</strong><small>${escapeHTML(roleLabel(role))}</small></div></div>
       ${items.map(([act, label]) => `<button role="menuitem" class="${act === "provider-invite" ? "menu-divide" : ""}" data-action="${act}">${label}</button>`).join("")}
       <button role="menuitem" class="menu-out" data-action="logout">تسجيل الخروج</button></div>` : "";
+  const unread = unreadNotifCount();
   return `
-    <header class="hdr">
-      <a class="hdr-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">${BRAND_SVG}</a>
+    <header class="hdr hdr-v2">
+      <a class="hdr-brand hm-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">
+        <span class="hm-mark" aria-hidden="true">W</span>
+        <span class="hm-word">وصلة<small>WASLA</small></span>
+      </a>
       <div class="hdr-end">
-        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unreadNotifCount() ? ` (${unreadNotifCount()} جديد)` : ""}">${BELL_SVG}${unreadNotifCount() ? `<b class="hdr-badge is-bell" dir="ltr">${Math.min(unreadNotifCount(), 99)}</b>` : ""}</button>` : ""}
+        <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(CONFIG.appCity)}</span></span>
+        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? '<b class="hdr-dot" aria-hidden="true"></b>' : ""}</button>` : ""}
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
-          : `<button class="btn btn-primary btn-small" data-action="auth">${CONFIG.isPublicPreview || CONFIG.isTestBackend ? "تسجيل الدخول" : "دخول / حساب جديد"}</button>`}
+          : ""}
       </div>
       ${sheet}
     </header>
@@ -319,34 +327,117 @@ function sectorCardsB() {
   }).join("");
 }
 
-function homeViewB() {
-  const quick = [["food", "أكل"], ["market", "سوبر ماركت"], ["shop", "تسوق"], ["clinic", "حجز دكتور"], ["nursing", "تمريض"], ["maintenance", "صيانة"], ["car", "سيارتك"]];
-  return `
-    <section class="hb-hero">
-      <svg class="hb-skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 90V62h24V44h26v18h18V30h28v32h20V50h24v12h22V36h30v26h20V52h26v10h22V40h28v22h22V56h30v34z" fill="#fff" fill-opacity=".10"/><path d="M0 90V74h40V60h30v14h26V66h34v8h30V58h28v16h32V64h36v10h38V62h26v28z" fill="#fff" fill-opacity=".14"/></svg>
-      <p class="home-kicker">شبين القناطر</p>
-      <h1>كل خدمات مدينتك<br>في مكان واحد</h1>
-      <p class="home-sub">دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك وادفع عند الاستلام.</p>
-      <div class="home-actions">
-        <a class="btn btn-light" href="#sectors">استكشف الأقسام</a>
-        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
+const HOME_TILE_SECTORS = Object.freeze(["market", "food", "clinic", "delivery", "maintenance", "shop", "nursing", "education", "car"]);
+const ACTIVE_ORDER_STATUSES = Object.freeze(["new", "quoted", "confirmed", "in_progress", "pending", "accepted", "preparing", "assigned", "picked_up"]);
+const ACTIVE_ORDER_PHRASE = Object.freeze({
+  new: "وصل، مستني التأكيد",
+  quoted: "وصلك عرض سعر، راجعه",
+  accepted: "اتأكد وجارٍ التجهيز",
+  confirmed: "اتأكد وجارٍ التجهيز",
+  pending: "قيد المراجعة",
+  in_progress: "جارٍ التنفيذ",
+  preparing: "بيتجهز",
+  assigned: "المندوب في الطريق",
+  picked_up: "مع المندوب"
+});
+const GRID_SVG = SVGH('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>');
+const GIFT_SVG = SVGH('<rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M2.5 9h19M12 9v11"/><path d="M12 9c-4 0-5.5-1.5-5.5-3.2C6.5 4.4 8 3.5 9.4 4.2 11 5 12 9 12 9zM12 9c4 0 5.5-1.5 5.5-3.2 0-1.4-1.5-2.3-2.9-1.6C13 5 12 9 12 9z"/>');
+const PIN_SVG = SVGH('<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/>');
+const SEARCH_SVG = SVGH('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>');
+
+function cairoHour() {
+  try { return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Cairo" }).format(new Date())); }
+  catch { return new Date().getHours(); }
+}
+function homeGreeting() {
+  return cairoHour() < 12 ? "صباح الخير" : "مساء الخير";
+}
+function homeFirstName() {
+  const raw = String(state.profile?.full_name || "").trim();
+  if (!raw) return "";
+  const first = raw.split(/\s+/)[0].replace(/[.,،]/g, "");
+  return /^(أ|م|د|eng|mr|mrs|dr)$/i.test(first) ? (raw.split(/\s+/)[1] || "") : first;
+}
+function homeShortDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  try { return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(date); } catch { return ""; }
+}
+function homeActiveOrder() {
+  if (!state.user?.id || state.profile?.role !== "customer") return null;
+  return (state.myOrders || []).filter((order) => order && ACTIVE_ORDER_STATUSES.includes(order.status))[0] || null;
+}
+function homeActiveBar() {
+  const order = homeActiveOrder();
+  if (!order) return "";
+  const prep = String(order.notes || "").match(/وقت التجهيز:\s*(\d+)\s*دقيقة/);
+  const eta = prep ? ` · متوقع ${prep[1]} دقيقة` : "";
+  const noun = order.sector === "clinic" ? "حجزك" : "طلبك";
+  const phrase = ACTIVE_ORDER_PHRASE[order.status] || "جارٍ التنفيذ";
+  const line = `${noun} ${phrase}`;
+  return `<section class="hm-live" aria-label="طلب جاري">
+      <div class="hm-live-txt"><strong>${escapeHTML(line)}${escapeHTML(eta)}</strong><small>${escapeHTML(order.ref || "")} · ${escapeHTML(statusLabel(order.status))}</small></div>
+      <button type="button" class="hm-live-btn" data-action="home-track" data-order-id="${escapeHTML(String(order.id))}">تتبع</button>
+    </section>`;
+}
+function homeSectorGrid() {
+  const codes = HOME_TILE_SECTORS.filter((code) => sectorHasLiveData(code) !== false);
+  if (!codes.length) return "";
+  return `<div class="hm-grid">${codes.map((code) => {
+    const sector = SECTORS.find((entry) => entry.code === code);
+    if (!sector) return "";
+    return `<button type="button" class="hm-tile" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hm-ico">${icon(sectorIconSvg(code))}</span><strong>${escapeHTML(sector.title)}</strong></button>`;
+  }).join("")}</div>`;
+}
+function homeLastOrder() {
+  if (!state.user?.id || state.profile?.role !== "customer") return "";
+  const orders = (state.myOrders || [])
+    .filter((order) => order && order.product_id != null && order.status !== "cancelled")
+    .slice()
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  const order = orders[0];
+  if (!order) return "";
+  const product = (state.products || []).find((entry) => String(entry.id) === String(order.product_id));
+  const weight = String(order.notes || "").match(/الوزن: ([^·|]+?)(?: ·| \||$)/);
+  const name = product?.name || "منتج";
+  const qty = weight ? weight[1].trim() : `${Number(order.quantity) || 1}×`;
+  const store = state.merchantNames?.[order.provider_id] || sectorLabel(order.sector);
+  return `<section class="hm-sec">
+      <h2 class="hm-h">اطلب تاني بسرعة <span>· آخر طلباتك</span></h2>
+      <div class="hm-reorder">
+        <div class="hm-re-body"><strong>${escapeHTML(name)} ${escapeHTML(qty)}</strong><small>${escapeHTML(store)}</small><small>${escapeHTML(homeShortDate(order.created_at))} · ${escapeHTML(formatEGP(order.price_egp))}</small></div>
+        <button type="button" class="hm-re-btn" data-action="reorder" data-id="${escapeHTML(String(order.id))}">اطلبهم تاني</button>
       </div>
+    </section>`;
+}
+function homeOfferBanner() {
+  const offers = (state.offers || []).map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((offer) => offer.text);
+  const pick = offers.find((offer) => /توصيل|شحن|مجان/.test(offer.text)) || offers[0] || null;
+  const text = pick ? pick.text : "توصيل مجاني طول فترة التجربة";
+  const sub = pick ? "عرض من وصلة" : "التوصيل مجاني للعميل طول فترة التجربة، والدفع عند الاستلام.";
+  const inner = `<span class="hm-off-ico" aria-hidden="true">${GIFT_SVG}</span><span class="hm-off-txt"><strong>${escapeHTML(text)}</strong><small>${escapeHTML(sub)}</small></span>`;
+  return pick
+    ? `<button type="button" class="hm-offer" data-action="offer" data-offer-id="${escapeHTML(String(pick.id))}" data-sector="${escapeHTML(pick.sector || "")}">${inner}</button>`
+    : `<div class="hm-offer">${inner}</div>`;
+}
+
+function homeViewB() {
+  const name = homeFirstName();
+  const hello = name ? `${homeGreeting()} يا ${name}` : homeGreeting();
+  return `
+    ${homeActiveBar()}
+    <p class="hm-hello">${escapeHTML(hello)}</p>
+    <form class="hm-search" data-form="home-search" role="search">
+      <input type="search" name="q" placeholder="اطلب إيه النهارده؟" aria-label="ابحث عن منتج أو قسم" maxlength="60" autocomplete="off">
+      <button type="submit" aria-label="بحث">${SEARCH_SVG}</button>
+    </form>
+    <section class="hm-sec">
+      <h2 class="hm-h">الأقسام</h2>
+      ${homeSectorGrid()}
     </section>
-    ${offerTicker()}
-    <section class="hb-quick" aria-label="الأكثر طلبًا">
-      <h2 class="hb-h">الأكثر طلبًا</h2>
-      <div class="hb-chips">${quick.map(([code, label]) => `<button class="hb-chip" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hb-dot"></span>${label}</button>`).join("")}</div>
-    </section>
+    ${homeLastOrder()}
+    ${homeOfferBanner()}
     ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
-    <section class="section-block" id="sectors">
-      <h2 class="hb-h">كل الأقسام</h2>
-      <div class="secb-grid">${sectorCardsB()}</div>
-    </section>
-    <section class="hb-promises">
-      <div><b>1</b><strong>الدفع عند الاستلام</strong><span>مفيش دفع أونلاين دلوقتي.</span></div>
-      <div><b>2</b><strong>تابع طلبك</strong><span>الحالة بتظهر خطوة بخطوة.</span></div>
-      <div><b>3</b><strong>خصوصيتك محفوظة</strong><span>موقعك ورقمك لمقدم الخدمة المسند بس.</span></div>
-    </section>
   `;
 }
 
@@ -418,6 +509,49 @@ function sectorView() {
   `;
 }
 
+const TRACK_STEPS = [
+  { label: "استلمنا طلبك", statuses: ["new"] },
+  { label: "التاجر بيجهّز الأصناف", statuses: ["confirmed", "accepted", "preparing"] },
+  { label: "المندوب في الطريق", statuses: ["assigned", "picked_up", "in_progress"] },
+  { label: "وصل لحد عندك", statuses: ["delivered", "done"] }
+];
+
+function trackStepIndex(status, hasCourier = false) {
+  if (hasCourier && !["delivered", "done", "cancelled"].includes(status)) return 2;
+  const index = TRACK_STEPS.findIndex((step) => step.statuses.includes(status));
+  return index < 0 ? 0 : index;
+}
+
+function storeTrackCard(order, tracking, events) {
+  const courierName = String(tracking.courier_name || "").trim();
+  const courierPhone = String(tracking.courier_phone || "").replace(/[^0-9+]/g, "");
+  const current = trackStepIndex(tracking.status, Boolean(courierName));
+  const stamp = (statuses) => {
+    const hit = events.find((entry) => statuses.includes(entry.status));
+    return hit ? shortWhen(hit.at) : "";
+  };
+  const steps = TRACK_STEPS.map((step, index) => {
+    const when = stamp(step.statuses);
+    const cls = index < current ? "is-done" : index === current ? "is-now" : "";
+    return `<li class="${cls}"><span class="tl-dot" aria-hidden="true"></span><div><strong>${escapeHTML(step.label)}</strong>${when ? `<small>${escapeHTML(when)}</small>` : ""}</div></li>`;
+  }).join("");
+  const total = Number(order.price_egp);
+  const hasTotal = Number.isFinite(total) && total > 0;
+  const courierLine = courierName ? "مندوب التوصيل · في الطريق إليك" : "هيتحدد قبل التحرك";
+  const courierCard = courierName
+    ? `<div class="track-courier"><div class="tc-body"><strong>${escapeHTML(courierName)}</strong><small>${escapeHTML(courierLine)}</small></div>${courierPhone ? `<a class="tc-call" href="tel:${escapeHTML(courierPhone)}">اتصال</a>` : ""}</div>`
+    : `<div class="track-courier"><div class="tc-body"><strong>المندوب</strong><small>${escapeHTML(courierLine)}</small></div></div>`;
+  return `
+    <div class="track-card"><ol class="track-steps">${steps}</ol></div>
+    ${courierCard}
+    <div class="track-sum">
+      <div class="ts-row"><span>الطلب</span><strong>${escapeHTML(orderItemName(order))}</strong></div>
+      <div class="ts-row"><span>الدفع</span><strong>عند الاستلام</strong></div>
+      ${hasTotal ? `<div class="ts-row is-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(total))}</strong></div>` : ""}
+    </div>
+    <p class="track-note">هنقولك أول ما يتحرك، مش هنزعجك كل دقيقة.</p>`;
+}
+
 function orderTrackingPanel(order) {
   if (state.trackingOrderId !== order.id) return "";
   if (state.trackingLoadingId === order.id) {
@@ -433,7 +567,8 @@ function orderTrackingPanel(order) {
     : "";
   return `
     <section class="order-tracking-panel" aria-label="تفاصيل متابعة الطلب">
-      <div class="tracking-summary"><strong>الحالة الحالية</strong><span>${escapeHTML(statusLabel(tracking.status))}</span></div>
+      <div class="track-head"><span class="track-ref" dir="ltr">#${escapeHTML(String(tracking.ref || order.ref || "").replace(/^[A-Za-z]+-/, ""))}</span><span class="status-pill st-${escapeHTML(tracking.status)}"><i></i>${escapeHTML(statusLabel(tracking.status))}</span></div>
+      ${tracking.sector === "store" ? storeTrackCard(order, tracking, events) : `<div class="tracking-summary"><strong>الحالة الحالية</strong><span>${escapeHTML(statusLabel(tracking.status))}</span></div>`}
       ${tracking.scheduled_at ? `<p class="tracking-schedule">الموعد: ${escapeHTML(formatDate(tracking.scheduled_at))}</p>` : ""}
       ${queue}
       <strong class="tracking-heading">سجل التحديثات</strong>
@@ -804,6 +939,8 @@ function notificationsSection() {
   return `
     <div class="notifications-box" id="my-notifications">
       <div class="section-heading"><div><span class="eyebrow">تنبيهات</span><h2>آخر التنبيهات${unread ? ` <span class="badge-count">${unread} جديد</span>` : ""}</h2></div></div>
+      <button class="btn btn-outline btn-small" data-action="toggle-sound">${soundEnabled() ? "كتم صوت التنبيه" : "تشغيل صوت التنبيه"}</button>
+      <button class="btn btn-outline btn-small" data-action="toggle-vibration">${vibrationEnabled() ? "كتم الاهتزاز" : "تشغيل الاهتزاز"}</button>
       ${unread ? '<button class="btn btn-outline btn-small" data-action="mark-notifications-read">تمت قراءة الكل</button>' : ""}
       <div class="orders-list">${list.slice(0, nLimit).map((n) => `${notificationItem(n)}`).join("")}</div>
       ${list.length > nLimit ? `<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="notif">عرض ${list.length - nLimit} تنبيه أقدم</button>` : ""}
@@ -972,6 +1109,8 @@ async function loadHealthWork() {
   state.merchantProducts = null;
   if (provider?.id && provider.kind === "merchant") {
     try { state.merchantProducts = await dataApi.getMyProducts(provider.id); } catch { state.merchantProducts = null; }
+    try { state.merchantViews = await dataApi.getMerchantViewStats(); } catch { state.merchantViews = null; }
+    try { state.merchantTop = await dataApi.getMerchantTopProducts(5); } catch { state.merchantTop = []; }
   }
   if (!provider?.id || provider.kind !== "merchant") return;
   try { state.labRequests = await dataApi.getMyLabRequests(); } catch { state.labRequests = null; }
@@ -1041,6 +1180,23 @@ function merchantGroupBar(list) {
   return `<div class="grp-bar grp-bar-flat" role="group" aria-label="أقسام منتجاتي">${chip("", "الكل", list.length)}${[...counts.entries()].map(([k, n]) => chip(k, productGroupLabel(k), n)).join("")}</div>`;
 }
 
+// How many people saw my shelf and my products. Merchant-only, always visible to the owner.
+function merchantViewsCard() {
+  const v = state.merchantViews;
+  if (!v) return "";
+  const n = (x) => {
+    const v = Number(x) || 0;
+    return v > 999 ? new Intl.NumberFormat("ar-EG", { notation: "compact", maximumFractionDigits: 1 }).format(v) : new Intl.NumberFormat("ar-EG").format(v);
+  };
+  const top = Array.isArray(state.merchantTop) ? state.merchantTop.slice(0, 5) : [];
+  return `<section class="page-panel health-panel" id="merchant-views">
+    <div class="section-heading"><div><span class="eyebrow">المشاهدات</span><h2>كام واحد شاف صفحتي</h2></div></div>
+    <div class="mv-grid"><div class="mv-cell"><b class="mv-num">${n(v.page_total)}</b><span class="mv-lbl">مشاهدة لصفحتي</span></div><div class="mv-cell"><b class="mv-num">${n(v.page_7d)}</b><span class="mv-lbl">آخر ٧ أيام</span></div><div class="mv-cell"><b class="mv-num">${n(v.product_total)}</b><span class="mv-lbl">مشاهدة لمنتجاتي</span></div></div>
+    ${top.length ? `<div class="orders-list">${top.map((row) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(row.name)}</strong><span class="status-pill">${n(row.views)} مشاهدة</span></div></article>`).join("")}</div>` : '<p class="tracking-empty">لسه مفيش مشاهدات لمنتجاتك.</p>'}
+    <p class="deposit-note">مشاهداتك انت مش بتتحسب، والزيارة المتكررة من نفس الجهاز في نفس الجلسة بتتحسب مرة واحدة.</p>
+  </section>`;
+}
+
 function merchantProductsSection() {
   if (!Array.isArray(state.merchantProducts) || state.profile?.role !== "merchant") return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
@@ -1072,6 +1228,7 @@ function merchantProductsSection() {
     <section class="page-panel health-panel" id="merchant-products">
       <div class="section-heading"><div><span class="eyebrow">التاجر</span><h2>منتجاتي</h2></div></div>
       <p class="deposit-note">أنت تحدد الاسم والسعر والمخزون. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
+      ${merchantViewsCard()}
       ${productImportCard(disabled)}
       <form data-form="product-add" novalidate>
         <label>اسم المنتج<input name="name" maxlength="120" required></label>
@@ -1312,14 +1469,19 @@ async function runStoreSearch(key, reset, over = {}) {
   const prev = state.storeSearch[key] || {};
   const q = over.q != null ? over.q : reset ? String(root.querySelector(`[data-store-q="${key}"]`)?.value || "") : prev.q || "";
   const aisle = over.aisle != null ? over.aisle : reset ? String(root.querySelector(`[data-store-aisle="${key}"]`)?.value || "") : prev.aisle || "";
+  // The seller filter belongs to the sector, so it survives searching and switching aisles until the visitor clears it.
+  const seller = over.seller != null ? over.seller : state.storeSeller?.[key] || "";
+  state.storeSeller = { ...(state.storeSeller || {}), [key]: seller };
+  const aisleInput = root.querySelector(`[data-store-aisle="${key}"]`);
+  if (aisleInput && aisleInput.value !== aisle) aisleInput.value = aisle;
   const offset = reset ? 0 : prev.offset || 0;
-  state.storeSearch[key] = { ...prev, q, aisle, loading: true, ids: reset ? prev.ids : prev.ids || [] };
+  state.storeSearch[key] = { ...prev, q, aisle, seller, loading: true, ids: reset ? prev.ids : prev.ids || [] };
   render();
   try {
-    const { rows, more } = await dataApi.searchProducts({ category, q, aisle, offset, limit: 24 });
+    const { rows, more } = await dataApi.searchProducts({ category, q, aisle, seller, offset, limit: 24 });
     mergeProducts(rows);
     const ids = (reset ? [] : prev.ids || []).concat(rows.map((p) => Number(p.id)));
-    state.storeSearch[key] = { q, aisle, ids, offset: offset + rows.length, more, loading: false };
+    state.storeSearch[key] = { q, aisle, seller, ids, offset: offset + rows.length, more, loading: false };
   } catch (error) {
     state.storeSearch[key] = { ...prev, q, aisle, loading: false, error: "تعذر البحث. جرّب تاني." };
   }
@@ -1405,11 +1567,44 @@ function storeHero(category, title, intro, sectorKey = category) {
   return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${kick}</span><h2>${head}</h2><p>${escapeHTML(intro)}</p></div>`;
 }
 
-function productCard(p, category) {
+function storeHeadCard(title) {
+  const initial = String(title || "و").trim().charAt(0);
+  return `<div class="store-head-card">
+    <span class="store-head-avatar" aria-hidden="true">${escapeHTML(initial)}</span>
+    <div class="store-head-body"><strong>${escapeHTML(title)}</strong><small>توصيل لبابك · الدفع عند الاستلام</small></div>
+    <span class="store-head-badge">شبين القناطر</span>
+  </div>`;
+}
+
+// Seller names already loaded for the shelves in view, so the filter never needs an extra request.
+// A seller only appears where that seller actually has something to show.
+// One key per browser session, so repeat views from the same phone in the same visit count once.
+function visitorKey() {
+  try {
+    let k = sessionStorage.getItem("wasla.visitor");
+    if (!k) { k = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem("wasla.visitor", k); }
+    return k;
+  } catch { return ""; }
+}
+
+function sellersForCategory(category, aisleScope = null) {
+  const allowed = Array.isArray(aisleScope) ? new Set(aisleScope.map((a) => a || "none")) : null;
+  const names = new Set();
+  for (const p of state.products || []) {
+    if ((p.category || "market") !== category) continue;
+    if (allowed && !allowed.has(p.aisle || "none")) continue;
+    const name = String(p.seller_name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
+    if (name) names.add(name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, "ar"));
+}
+
+function productCard(p, category, sectorKey = "") {
   const price = p.discount_price_egp ?? p.price_egp;
   const sheetProduct = needsSheet(p);
   const inCart = (state.carts?.[category] || []).filter((line) => String(line.id) === String(p.id)).reduce((n, line) => n + (sheetProduct ? 1 : Number(line.qty) || 0), 0);
   const store = state.merchantNames?.[p.merchant_id];
+  const sellerName = String(p.seller_name || store || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
   const aisle = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
   const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
   const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
@@ -1421,11 +1616,15 @@ function productCard(p, category) {
     : `<button type="button" class="add-btn" aria-label="أضف ${escapeHTML(cleanName)} للسلة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button>`;
   const wk = isWeightProduct(p);
   const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
-  return `<article class="product-card pcv2" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
-    <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}<div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div></div>
-    <h3>${escapeHTML(cleanName)}</h3>
-    <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
-    <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
+  return `<article class="product-card pcv2 pcrow" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
+    <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
+    <div class="pc-body">
+      <h3>${escapeHTML(cleanName)}</h3>
+      ${sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
+      <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
+      <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
+    </div>
+    <div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div>
   </article>`;
 }
 
@@ -1444,13 +1643,19 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
   const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
   const searching = Boolean(ss?.q);
-  const showTiles = Boolean(def) && !group && !searching;
+  // A seller filter turns the sector straight into a list of that seller's products.
+  const sellerActive = Boolean(state.storeSeller?.[sectorKey]);
+  const showTiles = Boolean(def) && !group && !searching && !sellerActive;
   const items = ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : def ? [] : all.slice(0, 24);
   const aisleNow = ss?.aisle || "";
   const groupAisles = group ? group.aisles.join(",") : def ? sectorAisles(sectorKey).join(",") : "";
   const placeholder = category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : group ? `دوّر في ${group.label}...` : sectorKey === "shop" ? "دوّر على منتج... مقلاة، تيشيرت" : "دوّر على منتج... زيت، رز، جبنة";
-  const groupChips = def && (group || searching) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
+  const groupChips = def && (group || searching || sellerActive) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
   const aisleChips = group && group.aisles.filter((a) => a !== "none").length > 1 ? `<div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(group.aisles.filter((a) => a !== "none").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div>` : "";
+  const sellerNow = state.storeSeller?.[sectorKey] || "";
+  const sellerScope = group ? group.aisles : def ? sectorAisles(sectorKey) : null;
+  const sellerNames = sellersForCategory(category, sellerScope);
+  const sellerBar = sellerNames.length > 1 ? `<div class="seller-bar" role="group" aria-label="فلتر البائع"><span class="seller-bar-label">البائع</span><button type="button" class="seller-chip ${!sellerNow ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="">الكل</button>${sellerNames.map((n) => `<button type="button" class="seller-chip ${sellerNow === n ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="${escapeHTML(n)}">${escapeHTML(n)}</button>`).join("")}</div>` : "";
   const searchBox = `<div class="store-search store-search-v2">
         <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${sectorKey}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${placeholder}"></label>
         <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${sectorKey}" ${ss?.loading ? "disabled" : ""}>بحث</button>
@@ -1466,15 +1671,17 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   {
     return `
     <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
-      ${group ? "" : storeHero(category, title, intro, sectorKey)}
+      ${group || category === "market" ? "" : storeHero(category, title, intro, sectorKey)}
+      ${category === "market" ? storeHeadCard(def?.title || "سوبر ماركت") : ""}
       ${group ? "" : '<p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>'}
       ${head2}
       ${searchBox}
       ${groupChips}
       ${aisleChips}
+      ${sellerBar}
       ${tiles}
       ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
-      <div class="product-grid">${items.map((p) => productCard(p, category)).join("")}</div>
+      <div class="product-grid">${items.map((p) => productCard(p, category, sectorKey)).join("")}</div>
       ${moreBtn}` : ""}
       ${cartBar(category)}
     </section>`;
@@ -1864,14 +2071,57 @@ function providerGuestView() {
   return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>انضم كمقدم خدمة على وصلة</h1><p>لو عندك دعوة من فريق وصلة، فعّل حسابك وابدأ تستقبل طلبات في منطقتك.</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul>${authed ? '<button class="btn btn-primary btn-cta" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
 }
 
+function merchantDayKey(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function merchantOrderCard(order) {
+  const pick = state.prepPick?.[order.id];
+  const total = Number(order.price_egp);
+  const qty = Number(order.quantity) || 1;
+  const name = order.product_name || "منتج";
+  const chips = [10, 20, 30].map((minutes) => `<button type="button" class="mo-prep-chip ${Number(pick) === minutes ? "is-active" : ""}" data-action="prep-pick" data-order-id="${escapeHTML(order.id)}" data-minutes="${minutes}">${minutes} د</button>`).join("");
+  return `<article class="mo-card" data-order-id="${escapeHTML(order.id)}">
+    <div class="mo-head"><strong dir="ltr">#${escapeHTML(String(order.ref || "").replace(/^[A-Za-z]+-/, ""))}</strong><span class="mo-when">${escapeHTML(shortWhen(order.created_at))}</span></div>
+    <div class="mo-items"><div class="mo-item"><span>${escapeHTML(name)} × ${escapeHTML(String(qty))}</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div></div>
+    ${order.address ? `<p class="mo-addr">${escapeHTML(String(order.address).slice(0, 120))}</p>` : ""}
+    <div class="mo-total"><span>الدفع عند الاستلام</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div>
+    <div class="mo-prep" role="group" aria-label="وقت التجهيز"><span>وقت التجهيز</span>${chips}</div>
+    <div class="mo-actions">
+      <button class="btn btn-primary" type="button" data-action="store-respond" data-accept="yes" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>اقبل الطلب</button>
+      <button class="btn btn-outline" type="button" data-action="store-respond" data-accept="no" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>معتذر</button>
+    </div>
+  </article>`;
+}
+
+function merchantOrderBoard() {
+  if (state.profile?.role !== "merchant") return "";
+  const all = (state.providerOrders || []).filter((order) => order.sector === "store");
+  const todayKey = merchantDayKey(new Date());
+  const fresh = all.filter((order) => order.status === "new").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const accepted = all.filter((order) => !["new", "cancelled"].includes(order.status) && merchantDayKey(order.created_at) === todayKey);
+  const sales = accepted.reduce((sum, order) => sum + (Number(order.price_egp) || 0), 0);
+  return `<section class="page-panel merchant-board" id="merchant-orders">
+    <div class="section-heading"><div><span class="eyebrow">متجري</span><h2>طلبات المتجر</h2></div></div>
+    <div class="mb-stats">
+      <div class="mb-stat"><span>مبيعات النهارده</span><strong>${escapeHTML(formatEGP(sales))}</strong><small>${accepted.length} طلب مقبول</small></div>
+      <div class="mb-stat is-fresh"><span>طلبات جديدة</span><strong>${fresh.length}</strong><small>مستنية ردك</small></div>
+    </div>
+    ${fresh.length ? `<div class="mo-list">${fresh.map((order) => merchantOrderCard(order)).join("")}</div>` : '<p class="tracking-empty">مفيش طلبات جديدة دلوقتي.</p>'}
+  </section>`;
+}
+
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
     orders: state.providerOrders,
+    products: state.merchantProducts,
     limit: (state.listLimits && state.listLimits.providerOrders) || ORDERS_PAGE_SIZE,
     preview: CONFIG.isPublicPreview,
     saving: state.providerSaving,
@@ -2127,7 +2377,40 @@ function supportView() {
     </section>`;
 }
 
+// Keeps one live channel open for the signed-in user, so a new notification beeps
+// without a reload. The periodic refresh stays as the fallback when the socket drops.
+let notificationWatch = null;
+let notificationWatchUser = "";
+
+function startNotificationWatch() {
+  const userId = state.user?.id;
+  if (!userId) {
+    if (notificationWatch) { try { notificationWatch(); } catch { /* already closed */ } }
+    notificationWatch = null;
+    notificationWatchUser = "";
+    return;
+  }
+  if (notificationWatch && notificationWatchUser === userId) return;
+  if (notificationWatch) { try { notificationWatch(); } catch { /* already closed */ } }
+  notificationWatchUser = userId;
+  notificationWatch = watchNotifications({
+    supabaseUrl: CONFIG.supabaseUrl,
+    publishableKey: CONFIG.supabasePublishableKey,
+    userId,
+    getAccessToken: () => authApi.getAccessToken(),
+    onInsert: (row) => {
+      const list = Array.isArray(state.notifications) ? state.notifications.slice() : [];
+      if (list.some((item) => String(item.id) === String(row.id))) return;
+      list.unshift({ id: row.id, kind: row.kind, ref_id: row.ref_id, created_at: row.created_at, read_at: row.read_at });
+      state.notifications = list.slice(0, 20);
+      noteNotifications(state.notifications);
+      render();
+    }
+  });
+}
+
 function render() {
+  startNotificationWatch();
   const view = state.view === "orders" ? ordersView()
     : state.view === "operations" ? operationsView()
     : state.view === "crm" ? crmView()
@@ -2292,6 +2575,7 @@ function openOrder(item) {
   state.pendingService = item;
   localStorage.setItem(PENDING_ORDER_SERVICE_KEY, String(item.id));
   if (!state.user) {
+    showToast("سجّل دخولك عشان تطلب الخدمة.", "info");
     openAuth("register");
     return;
   }
@@ -2301,6 +2585,31 @@ function openOrder(item) {
   state.modal = "order";
   render();
   root.querySelector('input[name="address"]')?.focus();
+}
+
+// One catalogue read fills the shelves. A visitor uses the publishable key alone; the row policy limits it.
+// What a visitor needs to browse a sector before signing in: the public catalogue rows for it, nothing personal.
+async function ensureGuestSectorData(code) {
+  const jobs = [];
+  const fill = (key, fn) => {
+    if (Array.isArray(state[key])) return;
+    jobs.push(fn().then((rows) => { state[key] = Array.isArray(rows) ? rows : []; }).catch(() => { state[key] = []; }));
+  };
+  if (code === "clinic") fill("doctors", () => dataApi.getPublicDoctors());
+  if (code === "nursing") fill("nursingItems", () => dataApi.getPublicNursingItems());
+  if (code === "education") fill("courses", () => dataApi.getPublicCourses());
+  if (code === "delivery") fill("deliveryAreas", () => dataApi.getDeliveryAreas());
+  if (!jobs.length) return;
+  state.sectorLoading = true;
+  render();
+  await Promise.all(jobs);
+  state.sectorLoading = false;
+}
+
+async function ensureProducts() {
+  if (Array.isArray(state.products)) return;
+  try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
+  finally { state.sectorLoading = false; }
 }
 
 function openSectorPage(code) {
@@ -2347,7 +2656,7 @@ async function fetchCustomerData() {
       if (missing.length && Array.isArray(state.products)) mergeProducts(await dataApi.getProductsByIds(missing));
     } catch { /* the cart simply drops products it cannot find */ }
     restoreCarts();
-    try { const ids = CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant).filter(Boolean); if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; } catch { /* names are cosmetic */ }
+    try { const ids = [...CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant), ...(state.myOrders || []).map((order) => order.provider_id)].filter(Boolean); if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; } catch { /* names are cosmetic */ }
   })();
   const rest = Promise.all([
     soft(() => dataApi.getMyDeliveries(), null).then((v) => { state.deliveries = v; }),
@@ -2356,16 +2665,18 @@ async function fetchCustomerData() {
     soft(() => dataApi.getDoctors(), null).then((v) => { state.doctors = v; }),
     soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
     soft(() => dataApi.getNursingItems(), null).then((v) => { state.nursingItems = v; }),
-    // Loyalty and receipt confirmation exist only on the test backend. Calling them on production
-    // returns 404 on every load, so the calls stay behind the flags that own them.
-    CONFIG.isTestBackend ? soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }) : Promise.resolve(),
+    soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }),
     CONFIG.returnsEnabled ? soft(() => dataApi.listReturns(), []).then((v) => { state.returns = v; }) : Promise.resolve(),
-    CONFIG.receiptConfirmEnabled ? soft(() => dataApi.getMyConfirmedOrderIds(), []).then((v) => { state.confirmedOrderIds = v; }) : Promise.resolve(),
+    soft(() => dataApi.getMyConfirmedOrderIds(), []).then((v) => { state.confirmedOrderIds = v; }),
     loadMedicalNotes(), loadCourses(), sessionsP, labP, productsP
   ]);
   const [orders, located, changes, notifications] = await hard;
   await rest;
-  state.myOrders = orders; state.locatedOrderIds = located; state.changeRequests = changes; state.notifications = notifications;
+  state.myOrders = orders; state.locatedOrderIds = located; state.changeRequests = changes; state.notifications = notifications; noteNotifications(state.notifications);
+  try {
+    const missing = [...new Set((orders || []).map((order) => order.provider_id).filter((id) => id && !state.merchantNames?.[id]))];
+    if (missing.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(missing)) };
+  } catch { /* names are cosmetic */ }
   if (!state.clinicDay) state.clinicDay = cairoDay(1);
   state.customerDataAt = Date.now();
 }
@@ -2486,7 +2797,7 @@ async function refreshProvider() {
     const result = await dataApi.getProviderWorkspace();
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
-    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
     state.mySchedule = null;
@@ -2895,6 +3206,12 @@ for (const type of ["pointerdown", "touchstart", "mouseover"]) {
 }
 
 root.addEventListener("click", async (event) => {
+  // Tapping a card body counts a product view; the add button does not.
+  const card = event.target.closest?.(".product-card");
+  if (card && !event.target.closest("[data-action]")) {
+    const pid = card.querySelector("[data-product]")?.dataset.product;
+    if (pid) dataApi.recordView("product", pid, visitorKey());
+  }
   const button = event.target.closest("[data-action]");
   if (!button) return;
 
@@ -3113,9 +3430,7 @@ root.addEventListener("click", async (event) => {
       let card = document.getElementById(`order-${orderId}`);
       if (!card && orderId) {
         // The notification names its order; fetch it by id instead of depending on the loaded list.
-        // A failed fetch must land on the readable message below, not an unhandled error.
-        let fetched = null;
-        try { fetched = await dataApi.getOrder(orderId); } catch { fetched = null; }
+        const fetched = await dataApi.getOrder(orderId);
         if (fetched && !(state.myOrders || []).some((o) => o.id === fetched.id)) {
           state.myOrders = [fetched, ...(state.myOrders || [])];
         }
@@ -3147,10 +3462,42 @@ root.addEventListener("click", async (event) => {
       const registration = await navigator.serviceWorker.ready;
       await disablePush({ registration, unsubscribeRpc: (e) => dataApi.pushUnsubscribe(e) });
       showToast("تم إيقاف التنبيهات على هذا الجهاز.");
+    } else if (action === "toggle-sound") {
+      const next = !soundEnabled();
+      setSoundEnabled(next);
+      showToast(next ? "صوت التنبيه شغال." : "صوت التنبيه مقفول.");
+      render();
+    } else if (action === "toggle-vibration") {
+      const next = !vibrationEnabled();
+      setVibrationEnabled(next);
+      if (next) buzz([40, 60, 40]);
+      showToast(next ? "الاهتزاز شغال." : "الاهتزاز مقفول.");
+      render();
     } else if (action === "mark-notifications-read") {
       await dataApi.markNotificationsRead();
       state.notifications = await dataApi.getMyNotifications();
       render();
+    } else if (action === "home-track") {
+      // From the home bar: open the order in طلباتي with its tracking expanded.
+      if (!state.user?.id) throw new Error("سجل الدخول لمتابعة الطلب.");
+      const orderId = button.dataset.orderId;
+      if (!orderId) throw new Error("الطلب غير محدد.");
+      state.view = "orders";
+      state.trackingOrderId = orderId;
+      state.trackingLoadingId = orderId;
+      state.orderTracking = null;
+      render();
+      try {
+        state.orderTracking = await dataApi.getMyOrderTracking(orderId);
+      } finally {
+        state.trackingLoadingId = "";
+        render();
+      }
+      const card = document.getElementById(`order-${orderId}`);
+      if (card) {
+        card.style.scrollMarginTop = "110px";
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } else if (action === "track-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لمتابعة الطلب.");
       const orderId = button.dataset.orderId;
@@ -3187,6 +3534,7 @@ root.addEventListener("click", async (event) => {
       });
       render();
     } else if (action === "enroll-session") {
+      if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الحصة.", "info"); openAuth("login"); return; }
       if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
       if (!window.confirm("تأكيد التسجيل في الحصة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية.")) return;
       await runWithBusyState(state, async () => {
@@ -3200,6 +3548,7 @@ root.addEventListener("click", async (event) => {
       });
       render();
     } else if (action === "enroll-course") {
+      if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الدورة.", "info"); openAuth("login"); return; }
       if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
       if (!window.confirm("تأكيد التسجيل في الدورة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية. الدفع للمدرس مباشرة.")) return;
       await runWithBusyState(state, async () => {
@@ -3242,12 +3591,27 @@ root.addEventListener("click", async (event) => {
       state.storeGroup = { ...(state.storeGroup || {}), [key]: code };
       const g = storeGroup(key, code);
       if (g) await runStoreSearch(key, true, { q: "", aisle: g.aisles.join(",") });
-      else { state.storeSearch[key] = undefined; render(); }
+      else { state.storeSearch[key] = undefined; state.storeSeller = { ...(state.storeSeller || {}), [key]: "" }; render(); }
       window.scrollTo({ top: 0 });
+    } else if (action === "store-seller") {
+      const key = button.dataset.category;
+      const seller = button.dataset.seller || "";
+      if (button.dataset.open === "1") {
+        if (button.dataset.sellerId) dataApi.recordView("seller", button.dataset.sellerId, visitorKey());
+        // Tapping the seller name on a card shows that seller's shelf: the whole sector, every aisle, no group.
+        state.storeGroup = { ...(state.storeGroup || {}), [key]: "" };
+        const def = STORE_SECTORS[key];
+        await runStoreSearch(key, true, { q: "", aisle: def ? sectorAisles(key).join(",") : "", seller });
+        const panel = root.querySelector(`.store-panel[data-theme="${key}"]`);
+        if (panel) panel.scrollIntoView({ block: "start" });
+      } else {
+        await runStoreSearch(key, true, { seller });
+      }
     } else if (action === "cart-step") {
       try {
         if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-        if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
+        if (!state.user?.id) { showToast("سجّل دخولك الأول عشان تطلب.", "info"); openAuth("login"); return; }
+        if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
         const category = button.dataset.category;
         if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
         const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
@@ -3278,6 +3642,26 @@ root.addEventListener("click", async (event) => {
         render();
         if (!existing && next > 0) showToast("اتضاف للسلة");
       } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
+    } else if (action === "reorder") {
+      const order = (state.myOrders || []).find((entry) => String(entry.id) === String(button.dataset.id));
+      const product = order ? (state.products || []).find((entry) => String(entry.id) === String(order.product_id)) : null;
+      if (!order || !product) throw new Error("الصنف ده مش متاح للطلب دلوقتي.");
+      if (isWeightProduct(product)) {
+        openSectorPage(product.category === "food" ? "food" : "market");
+        showToast("افتح المتجر واختار الوزن من جديد.", "info");
+      } else {
+        const category = CART_CATEGORIES.includes(product.category) ? product.category : "market";
+        const lines = state.carts[category] || [];
+        const key = lineKey({ id: product.id });
+        const existing = lines.find((line) => lineKey(line) === key);
+        const qty = Math.max(1, Number(order.quantity) || 1);
+        if (existing) existing.qty = Math.min(99, Number(existing.qty || 0) + qty);
+        else lines.push({ id: product.id, qty, merchant: product.merchant_id });
+        state.carts[category] = lines;
+        persistCart(category);
+        showToast("ضفناهم للسلة تاني.", "info");
+        openSectorPage(category);
+      }
     } else if (action === "store-search") {
       await runStoreSearch(button.dataset.category, true);
     } else if (action === "store-more") {
@@ -3452,7 +3836,6 @@ root.addEventListener("click", async (event) => {
       });
       render();
     } else if (action === "customer-confirm-delivery") {
-      if (!CONFIG.receiptConfirmEnabled) throw new Error("تأكيد الاستلام غير متاح في هذه النسخة.");
       if (!state.user?.id) throw new Error("سجل الدخول لتأكيد الاستلام.");
       await runWithBusyState(state, async () => {
         render();
@@ -3604,16 +3987,25 @@ root.addEventListener("click", async (event) => {
       if (state.profile?.role !== "merchant") throw new Error("غير مصرح بالرد على الطلب.");
       const accept = button.dataset.accept === "yes";
       if (!window.confirm(accept ? "هل تريد قبول الطلب؟" : "هل تريد رفض الطلب؟ سيعود المخزون تلقائيًا.")) return;
+      const picked = Number(state.prepPick?.[button.dataset.orderId]);
+      const note = accept && Number.isFinite(picked) && picked > 0 ? `وقت التجهيز: ${picked} دقيقة` : null;
       state.providerSaving = true;
       render();
       try {
-        await dataApi.merchantRespondStoreOrder(button.dataset.orderId, accept, null);
+        await dataApi.merchantRespondStoreOrder(button.dataset.orderId, accept, note);
+        if (state.prepPick) delete state.prepPick[button.dataset.orderId];
         showToast(accept ? "تم قبول الطلب." : "تم رفض الطلب.", "success");
         await refreshProvider();
       } finally {
         state.providerSaving = false;
         render();
       }
+    } else if (action === "prep-pick") {
+      const orderId = button.dataset.orderId;
+      const minutes = Number(button.dataset.minutes);
+      if (!orderId || ![10, 20, 30].includes(minutes)) return;
+      state.prepPick = { ...(state.prepPick || {}), [orderId]: minutes };
+      render();
     } else if (action === "provider-set-status") {
       if (CONFIG.isPublicPreview) throw new Error("تحديث الحالات متوقف في نسخة المعاينة.");
       if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) throw new Error("غير مصرح بتحديث الطلب.");
@@ -3756,6 +4148,13 @@ root.addEventListener("click", async (event) => {
       } else if (plan.kind === "login") {
         showToast("سجّل دخولك الأول عشان تشوف المتاح في القطاع ده.", "info");
         openAuth("login");
+      } else if (plan.kind === "browse") {
+        // Every shelf stays open to a visitor. A cart, a booking and an order still start with an account.
+        openSectorPage(code);
+        const needsProducts = ["market", "shop", "food", "clinic"].includes(code);
+        if (needsProducts && !Array.isArray(state.products)) { state.sectorLoading = true; render(); await ensureProducts(); }
+        await ensureGuestSectorData(code);
+        if (state.view === "sector" && state.activeSector === code) render();
       } else if (plan.kind === "customer-only") {
         showToast("أقسام الخدمات دي بتظهر لحسابات العملاء.", "info");
       } else {
@@ -3786,12 +4185,41 @@ root.addEventListener("submit", async (event) => {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
+  // A visitor browses every shelf freely; ordering, booking and requesting a service always start with an account.
+  if (["cart-checkout", "clinic-book", "delivery-request", "nursing-request"].includes(form.dataset.form) && !state.user?.id) {
+    showToast("سجّل دخولك عشان تكمل الطلب.", "info");
+    openAuth("login");
+    return;
+  }
   // Keep the typed values before anything can re-render, then stop on the wrong field only.
   captureDraft(form);
   if (validateForm(form).length) return;
   let submitted = false;
 
   try {
+    if (form.dataset.form === "home-search") {
+      const term = String(new FormData(form).get("q") || "").trim();
+      if (!term) return;
+      const sector = SECTORS.find((entry) => entry.title.includes(term) || term.includes(entry.title));
+      if (sector) {
+        openSectorPage(sector.code);
+        if (sector.code === "market" || sector.code === "shop") { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector") render(); }
+        return;
+      }
+      // One search box over both product sectors: the market first, then تسوق when
+      // the market has nothing, so a household item is never hidden behind a sector.
+      state.storeSearch.market = { q: term };
+      openSectorPage("market");
+      state.sectorLoading = true; render(); await ensureProducts();
+      await runStoreSearch("market", true, { q: term });
+      if (!((state.storeSearch.market && state.storeSearch.market.ids) || []).length) {
+        state.storeSearch.shop = { q: term };
+        openSectorPage("shop");
+        state.sectorLoading = true; render(); await ensureProducts();
+        await runStoreSearch("shop", true, { q: term });
+      }
+      return;
+    }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
     if (form.dataset.form === "delivery-request") {
       if (CONFIG.isPublicPreview) throw new Error("طلبات التوصيل متوقفة في نسخة المعاينة.");
@@ -4722,7 +5150,7 @@ async function init() {
       state.operationsServices = Array.isArray(services) ? services : [];
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
-      try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+      try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
       if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     } catch (error) {
       showToast(error.message, "error");
@@ -4740,7 +5168,7 @@ async function init() {
     });
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
-    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; }
+    try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
     if (state.profile?.role === "doctor") {
@@ -4768,7 +5196,7 @@ async function init() {
       try {
         const list = await dataApi.getMyNotifications();
         state.notifications = Array.isArray(list) ? list : state.notifications;
-       
+        noteNotifications(state.notifications);
         render();
       } catch { /* offline: keep what is on screen */ } finally { window.__notifBusy = false; }
     }, 60000);

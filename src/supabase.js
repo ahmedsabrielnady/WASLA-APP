@@ -614,7 +614,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض طلباتك.");
 
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes,provider_id";
     const PAGE = 30;
     const MAX = 300;
     const build = (select, offset) => new URLSearchParams({
@@ -1758,6 +1758,51 @@ export const dataApi = {
     return request("/rest/v1/rpc/teacher_cancel_session", { method: "POST", token: session.access_token, body: { p_session: sessionId } });
   },
 
+  // View counting is fire-and-forget: a failed count must never block browsing.
+  async recordView(kind, id, visitorKey) {
+    try {
+      await request("/rest/v1/rpc/record_view", { method: "POST", body: { p_kind: String(kind), p_target: String(id), p_visitor_key: String(visitorKey || "") } });
+    } catch { /* counting is best effort */ }
+  },
+
+  async getMerchantViewStats() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try {
+      const rows = await request("/rest/v1/rpc/merchant_view_stats", { method: "POST", token: session.access_token, body: {} });
+      return Array.isArray(rows) ? rows[0] || null : rows || null;
+    } catch { return null; }
+  },
+
+  async getMerchantTopProducts(limit = 5) {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    try {
+      const rows = await request("/rest/v1/rpc/merchant_top_products", { method: "POST", token: session.access_token, body: { p_limit: Number(limit) || 5 } });
+      return Array.isArray(rows) ? rows : [];
+    } catch { return []; }
+  },
+
+  // Visitor-facing catalogue reads. Each one goes through a view that exposes only public columns to the publishable key.
+  async getPublicDoctors() {
+    try {
+      return await request(`/rest/v1/public_doctors?${new URLSearchParams({ select: "id,display_name,specialty,area,clinic_fee_egp", order: "display_name.asc", limit: "20" })}`, { token: null });
+    } catch { return []; }
+  },
+
+  async getPublicNursingItems() {
+    try {
+      return await request(`/rest/v1/public_nursing_items?${new URLSearchParams({ select: "id,name,price_egp", order: "id.asc", limit: "30" })}`, { token: null });
+    } catch { return []; }
+  },
+
+  async getPublicCourses() {
+    try {
+      const rows = await request(`/rest/v1/public_courses?${new URLSearchParams({ select: "id,title,subject,description,lessons,mode,price_egp,seats,teacher_name", order: "created_at.desc", limit: "50" })}`, { token: null });
+      return (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, teacher: row.teacher_name ? { display_name: row.teacher_name } : null }));
+    } catch { return []; }
+  },
+
   async getDoctors() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
@@ -1917,26 +1962,49 @@ export const dataApi = {
     });
   },
 
+  // Guest-safe seller names: the product_seller view exposes only the product id and the display name.
+  async getProductSellers(ids, token) {
+    const list = [...new Set((ids || []).map((id) => Number(id)).filter((id) => Number.isFinite(id)))];
+    if (!list.length) return {};
+    try {
+      const rows = await request(`/rest/v1/product_seller?${new URLSearchParams({ select: "product_id,seller_name", product_id: `in.(${list.join(",")})` })}`, { token: token || null });
+      return Object.fromEntries((Array.isArray(rows) ? rows : []).map((row) => [String(row.product_id), row.seller_name]));
+    } catch { return {}; }
+  },
+
   async getProducts() {
     const session = await getValidSession();
-    if (!session?.access_token) return null;
+    // A visitor browses the shelves with the publishable key alone; row access is limited by the anon policy.
+    const token = session?.access_token || null;
     const build = (select, category) => { const p = new URLSearchParams({ select, active: "eq.true", stock: "gt.0", order: "id.asc", limit: "50" }); if (category) p.set("category", `eq.${category}`); return p; };
     try {
       // One small page per category, so a big market catalogue cannot crowd out restaurants or supplies.
-      const pages = await Promise.all(["market", "food", "supplies"].map((c) => request(`/rest/v1/products?${build(PRODUCT_SELECT, c)}`, { token: session.access_token })));
-      return pages.flat();
+      const pages = await Promise.all(["market", "food", "supplies"].map((c) => request(`/rest/v1/products?${build(PRODUCT_SELECT, c)}`, { token })));
+      const rows = pages.flat();
+      const sellers = await this.getProductSellers(rows.map((row) => row.id), token);
+      return rows.map((row) => (sellers[String(row.id)] ? { ...row, seller_name: sellers[String(row.id)] } : row));
     } catch (error) {
       // Before the category/aisle drafts are applied the extra columns do not exist.
       if (!/category|aisle|unit|image_url|barcode|sold_by|weight_step_g|options/.test(String(error?.message))) throw error;
-      const rows = await request(`/rest/v1/products?${build("id,name,price_egp,discount_price_egp,stock")}`, { token: session.access_token });
+      const rows = await request(`/rest/v1/products?${build("id,name,price_egp,discount_price_egp,stock")}`, { token });
       return Array.isArray(rows) ? rows.map((row) => ({ ...row, category: "market" })) : rows;
     }
   },
 
   // Server-side search and paging for big catalogues. Asks for one extra row to know whether more exist.
-  async searchProducts({ category, q, aisle, offset = 0, limit = 24 }) {
+  // Product ids for one seller, read from the guest-safe product_seller view.
+  async getSellerProductIds(sellerName, token = null) {
+    const name = String(sellerName || "").trim().slice(0, 80);
+    if (!name) return [];
+    try {
+      const rows = await request(`/rest/v1/product_seller?${new URLSearchParams({ select: "product_id", seller_name: `eq.${name}`, limit: "200" })}`, { token });
+      return (Array.isArray(rows) ? rows : []).map((row) => Number(row.product_id)).filter((n) => Number.isInteger(n));
+    } catch { return []; }
+  },
+
+  async searchProducts({ category, q, aisle, seller, offset = 0, limit = 24 }) {
     const session = await getValidSession();
-    if (!session?.access_token) return { rows: [], more: false };
+    const token = session?.access_token || null;
     if (!["market", "food", "supplies"].includes(category)) return { rows: [], more: false };
     const p = new URLSearchParams({ select: PRODUCT_SELECT, active: "eq.true", stock: "gt.0", category: `eq.${category}`, order: "id.asc", limit: String(limit + 1), offset: String(Math.max(0, Number(offset) || 0)) });
     const term = String(q || "").replace(/[%*,()\\]/g, " ").trim().slice(0, 60);
@@ -1948,7 +2016,13 @@ export const dataApi = {
     else if (named.length === 1) p.set("aisle", `eq.${named[0]}`);
     else if (named.length > 1) p.set("aisle", `in.(${named.join(",")})`);
     else if (wantNone) p.set("aisle", "is.null");
-    const rows = await request(`/rest/v1/products?${p}`, { token: session.access_token });
+    const sellerName = String(seller || "").trim().slice(0, 80);
+    if (sellerName) {
+      const ids = await this.getSellerProductIds(sellerName, token);
+      if (!ids.length) return { rows: [], more: false };
+      p.set("id", `in.(${ids.join(",")})`);
+    }
+    const rows = await request(`/rest/v1/products?${p}`, { token });
     const list = Array.isArray(rows) ? rows : [];
     return { rows: list.slice(0, limit), more: list.length > limit };
   },
@@ -2166,8 +2240,6 @@ export const dataApi = {
 
   async confirmDeliveryReceipt(requestId) {
     assertLiveWritesAllowed("تأكيد استلام التوصيل");
-    // The delivery-receipt RPC exists only on the test backend; fail with a readable message instead of a raw 404.
-    if (!CONFIG.receiptConfirmEnabled) throw new Error("تأكيد الاستلام غير متاح في هذه النسخة.");
     if (!requestId) throw new Error("اختر الطلب.");
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");

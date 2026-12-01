@@ -62,7 +62,7 @@ function salesSection(orders) {
     '<div class="stat-card"><span>تحتاج ردك</span><strong>' + m.replyCount + '</strong></div>' +
     '<div class="stat-card"><span>مبيعات مكتملة (' + m.doneCount + ')</span><strong>' + e(formatEGP(m.doneTotal)) + '</strong></div>' +
     '<div class="stat-card"><span>قيد التنفيذ (' + m.openCount + ')</span><strong>' + e(formatEGP(m.openTotal)) + '</strong></div></div>' +
-    '<p class="ops-muted">الأرقام من طلباتك الظاهرة هنا. عمولة وصلة بتتحسب على النظام عند اكتمال الطلب، ومش مخصومة من الأرقام دي. مفيش كشف حساب في التطبيق لسه.</p></section>';
+    '<p class="ops-muted">الأرقام من طلباتك الظاهرة هنا. عمولة وصلة بتتحسب عند اكتمال الطلب وبتظهر في كشف الحساب، مش مخصومة من الأرقام دي.</p></section>';
 }
 
 function providerFilterBar(active, orders) {
@@ -138,6 +138,11 @@ export function renderProviderView(options = {}) {
       '</article>';
   }).join("") + (ordersPage.remaining ? '<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="providerOrders">عرض ' + ordersPage.remaining + ' أخرى</button>' : "");
 
+  const products = Array.isArray(options.products) ? options.products : null;
+  const offeredCount = products ? products.filter((product) => product.active !== false).length : null;
+  const offeredStat = provider.kind === "merchant"
+    ? '<div class="stat-card"><span>إجمالي المعروض</span><strong>' + (offeredCount == null ? "—" : offeredCount) + '</strong></div>'
+    : "";
   const theme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[provider.kind] || "maintenance";
   const chips = [KIND_LABELS[provider.kind] || "مقدم خدمة", [provider.specialty, provider.area].find((x) => x && /[\u0600-\u06FF]/.test(x)) || "شبين القناطر", "الطلبات المسندة لك فقط"];
   return '<section class="page-panel provider-page" data-theme="' + theme + '">' +
@@ -150,7 +155,7 @@ export function renderProviderView(options = {}) {
     '<div class="stats-grid">' +
     '<div class="stat-card"><span>الطلبات المسندة النشطة</span><strong>' + assigned + '</strong></div>' +
     '<div class="stat-card"><span>الطلبات المكتملة</span><strong>' + completed + '</strong></div>' +
-    '<div class="stat-card"><span>إجمالي المعروض</span><strong>' + orders.length + '</strong></div>' +
+    offeredStat +
     '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) : "") + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
     providerFilterBar(filterKey, orders) + (shownOrders.length ? '<div class="provider-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>' + (orders.length ? 'مفيش طلبات بالتصفية دي' : 'لا توجد طلبات مسندة إليك حاليًا') + '</strong><p>ستظهر الطلبات هنا بعد إسنادها من فريق وصلة.</p></div>') +
     '</section></section>';

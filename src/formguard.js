@@ -6,8 +6,7 @@
 
 const drafts = new Map();
 
-// Password fields are never captured: a draft is for what the person was typing, not for credentials.
-const SKIP_TYPES = new Set(["submit", "button", "reset", "file", "image", "hidden", "password"]);
+const SKIP_TYPES = new Set(["submit", "button", "reset", "file", "image", "hidden"]);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^(?:\+?\d{9,15}|01\d{9})$/;

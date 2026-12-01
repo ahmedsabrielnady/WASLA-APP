@@ -15,12 +15,18 @@ test("every sector has an inline SVG icon and no emoji is left in the UI source"
   assert.doesNotMatch(main, emoji);
 });
 
-test("a visitor tapping a non-orderable sector is sent to login, never to unrelated services", () => {
-  for (const code of ["clinic", "nursing", "food", "market", "education", "delivery"]) {
+test("a visitor tapping a service sector is sent to login, never to unrelated services", () => {
+  for (const code of ["clinic", "nursing", "food", "education", "delivery"]) {
     assert.equal(sectorEntryPlan({ code, signedIn: false, isCustomer: false }).kind, "login", code);
   }
   assert.equal(sectorEntryPlan({ code: "car", signedIn: false, isCustomer: false }).kind, "services");
   assert.equal(sectorEntryPlan({ code: "maintenance", signedIn: false, isCustomer: false }).kind, "services");
+});
+
+test("a visitor browses the store shelves before signing in", () => {
+  for (const code of ["market", "shop"]) {
+    assert.equal(sectorEntryPlan({ code, signedIn: false, isCustomer: false }).kind, "browse", code);
+  }
 });
 
 test("a signed-in customer is routed to the matching rendered section, else an honest unavailable state", () => {
