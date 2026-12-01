@@ -1947,7 +1947,17 @@ export const dataApi = {
   },
 
   // Server-side search and paging for big catalogues. Asks for one extra row to know whether more exist.
-  async searchProducts({ category, q, aisle, offset = 0, limit = 24 }) {
+  // Product ids for one seller, read from the guest-safe product_seller view.
+  async getSellerProductIds(sellerName, token = null) {
+    const name = String(sellerName || "").trim().slice(0, 80);
+    if (!name) return [];
+    try {
+      const rows = await request(`/rest/v1/product_seller?${new URLSearchParams({ select: "product_id", seller_name: `eq.${name}`, limit: "200" })}`, { token });
+      return (Array.isArray(rows) ? rows : []).map((row) => Number(row.product_id)).filter((n) => Number.isInteger(n));
+    } catch { return []; }
+  },
+
+  async searchProducts({ category, q, aisle, seller, offset = 0, limit = 24 }) {
     const session = await getValidSession();
     const token = session?.access_token || null;
     if (!["market", "food", "supplies"].includes(category)) return { rows: [], more: false };
@@ -1961,6 +1971,12 @@ export const dataApi = {
     else if (named.length === 1) p.set("aisle", `eq.${named[0]}`);
     else if (named.length > 1) p.set("aisle", `in.(${named.join(",")})`);
     else if (wantNone) p.set("aisle", "is.null");
+    const sellerName = String(seller || "").trim().slice(0, 80);
+    if (sellerName) {
+      const ids = await this.getSellerProductIds(sellerName, token);
+      if (!ids.length) return { rows: [], more: false };
+      p.set("id", `in.(${ids.join(",")})`);
+    }
     const rows = await request(`/rest/v1/products?${p}`, { token });
     const list = Array.isArray(rows) ? rows : [];
     return { rows: list.slice(0, limit), more: list.length > limit };

@@ -53,6 +53,7 @@ const state = {
   staffImportMerchant: "",
   storeSearch: {},
   storeGroup: {},
+  storeSeller: {},
   merchantGroup: "",
   deliveryRoutes: {},
   clinicDraft: null,
@@ -1448,14 +1449,19 @@ async function runStoreSearch(key, reset, over = {}) {
   const prev = state.storeSearch[key] || {};
   const q = over.q != null ? over.q : reset ? String(root.querySelector(`[data-store-q="${key}"]`)?.value || "") : prev.q || "";
   const aisle = over.aisle != null ? over.aisle : reset ? String(root.querySelector(`[data-store-aisle="${key}"]`)?.value || "") : prev.aisle || "";
+  // The seller filter belongs to the sector, so it survives searching and switching aisles until the visitor clears it.
+  const seller = over.seller != null ? over.seller : state.storeSeller?.[key] || "";
+  state.storeSeller = { ...(state.storeSeller || {}), [key]: seller };
+  const aisleInput = root.querySelector(`[data-store-aisle="${key}"]`);
+  if (aisleInput && aisleInput.value !== aisle) aisleInput.value = aisle;
   const offset = reset ? 0 : prev.offset || 0;
-  state.storeSearch[key] = { ...prev, q, aisle, loading: true, ids: reset ? prev.ids : prev.ids || [] };
+  state.storeSearch[key] = { ...prev, q, aisle, seller, loading: true, ids: reset ? prev.ids : prev.ids || [] };
   render();
   try {
-    const { rows, more } = await dataApi.searchProducts({ category, q, aisle, offset, limit: 24 });
+    const { rows, more } = await dataApi.searchProducts({ category, q, aisle, seller, offset, limit: 24 });
     mergeProducts(rows);
     const ids = (reset ? [] : prev.ids || []).concat(rows.map((p) => Number(p.id)));
-    state.storeSearch[key] = { q, aisle, ids, offset: offset + rows.length, more, loading: false };
+    state.storeSearch[key] = { q, aisle, seller, ids, offset: offset + rows.length, more, loading: false };
   } catch (error) {
     state.storeSearch[key] = { ...prev, q, aisle, loading: false, error: "تعذر البحث. جرّب تاني." };
   }
@@ -1550,7 +1556,18 @@ function storeHeadCard(title) {
   </div>`;
 }
 
-function productCard(p, category) {
+// Seller names already loaded for a category, so the filter never needs an extra request.
+function sellersForCategory(category) {
+  const names = new Set();
+  for (const p of state.products || []) {
+    if ((p.category || "market") !== category) continue;
+    const name = String(p.seller_name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
+    if (name) names.add(name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, "ar"));
+}
+
+function productCard(p, category, sectorKey = "") {
   const price = p.discount_price_egp ?? p.price_egp;
   const sheetProduct = needsSheet(p);
   const inCart = (state.carts?.[category] || []).filter((line) => String(line.id) === String(p.id)).reduce((n, line) => n + (sheetProduct ? 1 : Number(line.qty) || 0), 0);
@@ -1571,7 +1588,7 @@ function productCard(p, category) {
     <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
-      ${sellerName ? `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>` : ""}
+      ${sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
       <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
       <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
     </div>
@@ -1594,13 +1611,18 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
   const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
   const searching = Boolean(ss?.q);
-  const showTiles = Boolean(def) && !group && !searching;
+  // A seller filter turns the sector straight into a list of that seller's products.
+  const sellerActive = Boolean(state.storeSeller?.[sectorKey]);
+  const showTiles = Boolean(def) && !group && !searching && !sellerActive;
   const items = ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : def ? [] : all.slice(0, 24);
   const aisleNow = ss?.aisle || "";
   const groupAisles = group ? group.aisles.join(",") : def ? sectorAisles(sectorKey).join(",") : "";
   const placeholder = category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : group ? `دوّر في ${group.label}...` : sectorKey === "shop" ? "دوّر على منتج... مقلاة، تيشيرت" : "دوّر على منتج... زيت، رز، جبنة";
-  const groupChips = def && (group || searching) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
+  const groupChips = def && (group || searching || sellerActive) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
   const aisleChips = group && group.aisles.filter((a) => a !== "none").length > 1 ? `<div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(group.aisles.filter((a) => a !== "none").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div>` : "";
+  const sellerNow = state.storeSeller?.[sectorKey] || "";
+  const sellerNames = sellersForCategory(category);
+  const sellerBar = sellerNames.length > 1 ? `<div class="seller-bar" role="group" aria-label="فلتر البائع"><span class="seller-bar-label">البائع</span><button type="button" class="seller-chip ${!sellerNow ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="">الكل</button>${sellerNames.map((n) => `<button type="button" class="seller-chip ${sellerNow === n ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="${escapeHTML(n)}">${escapeHTML(n)}</button>`).join("")}</div>` : "";
   const searchBox = `<div class="store-search store-search-v2">
         <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${sectorKey}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${placeholder}"></label>
         <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${sectorKey}" ${ss?.loading ? "disabled" : ""}>بحث</button>
@@ -1623,9 +1645,10 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
       ${searchBox}
       ${groupChips}
       ${aisleChips}
+      ${sellerBar}
       ${tiles}
       ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
-      <div class="product-grid">${items.map((p) => productCard(p, category)).join("")}</div>
+      <div class="product-grid">${items.map((p) => productCard(p, category, sectorKey)).join("")}</div>
       ${moreBtn}` : ""}
       ${cartBar(category)}
     </section>`;
@@ -3508,8 +3531,21 @@ root.addEventListener("click", async (event) => {
       state.storeGroup = { ...(state.storeGroup || {}), [key]: code };
       const g = storeGroup(key, code);
       if (g) await runStoreSearch(key, true, { q: "", aisle: g.aisles.join(",") });
-      else { state.storeSearch[key] = undefined; render(); }
+      else { state.storeSearch[key] = undefined; state.storeSeller = { ...(state.storeSeller || {}), [key]: "" }; render(); }
       window.scrollTo({ top: 0 });
+    } else if (action === "store-seller") {
+      const key = button.dataset.category;
+      const seller = button.dataset.seller || "";
+      if (button.dataset.open === "1") {
+        // Tapping the seller name on a card shows that seller's shelf: the whole sector, every aisle, no group.
+        state.storeGroup = { ...(state.storeGroup || {}), [key]: "" };
+        const def = STORE_SECTORS[key];
+        await runStoreSearch(key, true, { q: "", aisle: def ? sectorAisles(key).join(",") : "", seller });
+        const panel = root.querySelector(`.store-panel[data-theme="${key}"]`);
+        if (panel) panel.scrollIntoView({ block: "start" });
+      } else {
+        await runStoreSearch(key, true, { seller });
+      }
     } else if (action === "cart-step") {
       try {
         if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
