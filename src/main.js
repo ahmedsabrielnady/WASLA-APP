@@ -3911,6 +3911,14 @@ root.addEventListener("click", async (event) => {
       } else if (plan.kind === "browse") {
         // Shelves stay open to a visitor. A cart, checkout and order history still need an account.
         openSectorPage(code);
+        // The shelves themselves come from the same catalogue read, with the publishable key alone.
+        if (!Array.isArray(state.products) && !state.sectorLoading) {
+          state.sectorLoading = true;
+          render();
+          try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
+          finally { state.sectorLoading = false; }
+          if (state.view === "sector" && state.activeSector === code) render();
+        }
       } else if (plan.kind === "customer-only") {
         showToast("أقسام الخدمات دي بتظهر لحسابات العملاء.", "info");
       } else {
