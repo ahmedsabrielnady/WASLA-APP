@@ -2511,3 +2511,66 @@ html[data-theme=dark] .mb-stat strong, html[data-theme=dark] .mo-head strong, ht
 .tc-call { min-height: 40px; display: inline-flex; align-items: center; }
 .track-head .status-pill { min-width: max-content; flex: 0 0 auto; }
 html[data-theme=dark] .tc-call { background: #0f9b70; color: #fff; }
+
+/* Home (identity v2): greeting, one search, real sector grid, reorder card, one offer banner */
+.hdr-v2 { gap: 8px; }
+.hm-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.hm-mark { width: 38px; height: 38px; border-radius: 12px; background: var(--green); color: #fff; display: grid; place-items: center; font-size: 20px; font-weight: 800; }
+.hm-word { display: flex; flex-direction: column; line-height: 1.05; color: var(--navy); font-size: 21px; font-weight: 800; }
+.hm-word small { font-size: 9px; letter-spacing: .18em; color: var(--muted); font-weight: 700; margin-top: 2px; }
+.hm-loc { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border-radius: 999px; background: var(--ds-soft, #eef4f1); color: var(--ds-ink, #101c15); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.hm-loc-ico svg { width: 14px; height: 14px; color: var(--green); }
+.hdr-dot { position: absolute; top: 8px; inset-inline-end: 9px; width: 7px; height: 7px; border-radius: 50%; background: #e8590c; }
+.hdr-bell { position: relative; }
+.hm-hello { margin: 6px 2px 12px; font-size: 25px; font-weight: 800; color: var(--navy); line-height: 1.25; }
+.hm-search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--ds-line); border-radius: 999px; padding: 4px 6px 4px 14px; box-shadow: var(--ds-shadow-s); margin-bottom: 18px; }
+.hm-search input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; padding: 12px 4px; font-size: 14.5px; color: var(--ds-ink); }
+.hm-search input::placeholder { color: var(--ds-muted, #5d6b64); }
+.hm-search button { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; border: 0; background: transparent; color: var(--ds-muted, #5d6b64); display: grid; place-items: center; }
+.hm-search button svg { width: 20px; height: 20px; }
+.hm-sec { margin: 0 0 18px; }
+.hm-h { margin: 0 2px 10px; font-size: 17px; font-weight: 800; color: var(--navy); }
+.hm-h span { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.hm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hm-tile { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 6px 12px; border-radius: var(--r-lg, 18px); border: 1px solid var(--ds-line); background: #fff; box-shadow: var(--ds-shadow-s); }
+.hm-tile strong { font-size: 12.5px; font-weight: 800; color: var(--ds-ink, #101c15); text-align: center; line-height: 1.25; }
+.hm-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--th) 14%, #fff); color: var(--th); }
+.hm-ico svg { width: 30px; height: 30px; }
+.hm-reorder { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-lg, 18px); border: 1px solid var(--ds-line); background: #fff; box-shadow: var(--ds-shadow-s); }
+.hm-re-body { flex: 1 1 auto; min-width: 0; }
+.hm-re-body strong { display: block; font-size: 15px; font-weight: 800; color: var(--navy); overflow-wrap: anywhere; }
+.hm-re-body small { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.hm-re-btn { flex: 0 0 auto; border: 0; border-radius: 14px; padding: 12px 16px; background: var(--green); color: #fff; font-size: 13.5px; font-weight: 800; }
+.hm-offer { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; padding: 14px; border-radius: var(--r-lg, 18px); border: 1px solid #e8d9b0; background: #fdf6e3; margin-bottom: 16px; }
+.hm-off-ico { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 14px; background: #fff; color: #b8860b; display: grid; place-items: center; }
+.hm-off-ico svg { width: 24px; height: 24px; }
+.hm-off-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hm-off-txt strong { font-size: 14.5px; font-weight: 800; color: #8a5a00; }
+.hm-off-txt small { font-size: 12px; font-weight: 600; color: #9a7b3a; }
+.hm-live { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 16px; background: var(--green); color: #fff; margin: 0 0 12px; box-shadow: 0 10px 24px rgba(14, 122, 74, .22); }
+.hm-live-txt { flex: 1 1 auto; min-width: 0; }
+.hm-live-txt strong { display: block; font-size: 14px; font-weight: 800; }
+.hm-live-txt small { display: block; margin-top: 2px; font-size: 11.5px; opacity: .82; }
+.hm-live-btn { flex: 0 0 auto; border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.14); color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 800; }
+html[data-theme=dark] .hm-word { color: #eaf3ee; }
+html[data-theme=dark] .hm-loc { background: #162329; color: #eaf3ee; }
+html[data-theme=dark] .hm-hello, html[data-theme=dark] .hm-h, html[data-theme=dark] .hm-re-body strong { color: #eaf3ee; }
+html[data-theme=dark] .hm-search, html[data-theme=dark] .hm-tile, html[data-theme=dark] .hm-reorder { background: #162329; border-color: #242a2e; box-shadow: none; }
+html[data-theme=dark] .hm-search input { color: #eaf3ee; }
+html[data-theme=dark] .hm-tile strong { color: #eaf3ee; }
+html[data-theme=dark] .hm-ico { background: color-mix(in srgb, var(--th) 26%, #162329); color: color-mix(in srgb, var(--th) 62%, #ffffff); }
+html[data-theme=dark] .hm-offer { background: #221c0e; border-color: #4a3a19; }
+html[data-theme=dark] .hm-off-ico { background: #162329; color: #e0c67c; }
+html[data-theme=dark] .hm-off-txt strong { color: #f2d79b; }
+html[data-theme=dark] .hm-off-txt small { color: #b99a63; }
+
+/* Header at 390: the city chip and the three icon buttons share one row with the wordmark. */
+@media (max-width: 430px) {
+  .hdr-v2 { padding: 8px 10px; gap: 6px; }
+  .hdr-v2 .hdr-end { gap: 6px; min-width: 0; }
+  .hdr-v2 .hm-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 18px; }
+  .hdr-v2 .hm-word { font-size: 19px; }
+  .hdr-v2 .hdr-icon, .hdr-v2 .hdr-avatar { width: 42px; height: 42px; }
+  .hdr-v2 .hm-loc { max-width: 140px; min-width: 0; }
+  .hdr-v2 .hm-loc > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

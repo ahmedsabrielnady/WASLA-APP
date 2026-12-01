@@ -187,15 +187,20 @@ function header() {
       <div class="menu-who"><span class="avatar">${initial}</span><div><strong>${escapeHTML(displayName)}</strong><small>${escapeHTML(roleLabel(role))}</small></div></div>
       ${items.map(([act, label]) => `<button role="menuitem" class="${act === "provider-invite" ? "menu-divide" : ""}" data-action="${act}">${label}</button>`).join("")}
       <button role="menuitem" class="menu-out" data-action="logout">تسجيل الخروج</button></div>` : "";
+  const unread = unreadNotifCount();
   return `
-    <header class="hdr">
-      <a class="hdr-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">${BRAND_SVG}</a>
+    <header class="hdr hdr-v2">
+      <a class="hdr-brand hm-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">
+        <span class="hm-mark" aria-hidden="true">W</span>
+        <span class="hm-word">وصلة<small>WASLA</small></span>
+      </a>
       <div class="hdr-end">
-        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unreadNotifCount() ? ` (${unreadNotifCount()} جديد)` : ""}">${BELL_SVG}${unreadNotifCount() ? `<b class="hdr-badge is-bell" dir="ltr">${Math.min(unreadNotifCount(), 99)}</b>` : ""}</button>` : ""}
+        <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(CONFIG.appCity)}</span></span>
+        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? '<b class="hdr-dot" aria-hidden="true"></b>' : ""}</button>` : ""}
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
-          : `<button class="btn btn-primary btn-small" data-action="auth">${CONFIG.isPublicPreview || CONFIG.isTestBackend ? "تسجيل الدخول" : "دخول / حساب جديد"}</button>`}
+          : ""}
       </div>
       ${sheet}
     </header>
@@ -321,34 +326,117 @@ function sectorCardsB() {
   }).join("");
 }
 
-function homeViewB() {
-  const quick = [["food", "أكل"], ["market", "سوبر ماركت"], ["shop", "تسوق"], ["clinic", "حجز دكتور"], ["nursing", "تمريض"], ["maintenance", "صيانة"], ["car", "سيارتك"]];
-  return `
-    <section class="hb-hero">
-      <svg class="hb-skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 90V62h24V44h26v18h18V30h28v32h20V50h24v12h22V36h30v26h20V52h26v10h22V40h28v22h22V56h30v34z" fill="#fff" fill-opacity=".10"/><path d="M0 90V74h40V60h30v14h26V66h34v8h30V58h28v16h32V64h36v10h38V62h26v28z" fill="#fff" fill-opacity=".14"/></svg>
-      <p class="home-kicker">شبين القناطر</p>
-      <h1>كل خدمات مدينتك<br>في مكان واحد</h1>
-      <p class="home-sub">دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك وادفع عند الاستلام.</p>
-      <div class="home-actions">
-        <a class="btn btn-light" href="#sectors">استكشف الأقسام</a>
-        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
+const HOME_TILE_SECTORS = Object.freeze(["market", "food", "clinic", "delivery", "maintenance", "shop", "nursing", "education", "car"]);
+const ACTIVE_ORDER_STATUSES = Object.freeze(["new", "quoted", "confirmed", "in_progress", "pending", "accepted", "preparing", "assigned", "picked_up"]);
+const ACTIVE_ORDER_PHRASE = Object.freeze({
+  new: "وصل، مستني التأكيد",
+  quoted: "وصلك عرض سعر، راجعه",
+  accepted: "اتأكد وجارٍ التجهيز",
+  confirmed: "اتأكد وجارٍ التجهيز",
+  pending: "قيد المراجعة",
+  in_progress: "جارٍ التنفيذ",
+  preparing: "بيتجهز",
+  assigned: "المندوب في الطريق",
+  picked_up: "مع المندوب"
+});
+const GRID_SVG = SVGH('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>');
+const GIFT_SVG = SVGH('<rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M2.5 9h19M12 9v11"/><path d="M12 9c-4 0-5.5-1.5-5.5-3.2C6.5 4.4 8 3.5 9.4 4.2 11 5 12 9 12 9zM12 9c4 0 5.5-1.5 5.5-3.2 0-1.4-1.5-2.3-2.9-1.6C13 5 12 9 12 9z"/>');
+const PIN_SVG = SVGH('<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/>');
+const SEARCH_SVG = SVGH('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>');
+
+function cairoHour() {
+  try { return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Cairo" }).format(new Date())); }
+  catch { return new Date().getHours(); }
+}
+function homeGreeting() {
+  return cairoHour() < 12 ? "صباح الخير" : "مساء الخير";
+}
+function homeFirstName() {
+  const raw = String(state.profile?.full_name || "").trim();
+  if (!raw) return "";
+  const first = raw.split(/\s+/)[0].replace(/[.,،]/g, "");
+  return /^(أ|م|د|eng|mr|mrs|dr)$/i.test(first) ? (raw.split(/\s+/)[1] || "") : first;
+}
+function homeShortDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  try { return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(date); } catch { return ""; }
+}
+function homeActiveOrder() {
+  if (!state.user?.id || state.profile?.role !== "customer") return null;
+  return (state.myOrders || []).filter((order) => order && ACTIVE_ORDER_STATUSES.includes(order.status))[0] || null;
+}
+function homeActiveBar() {
+  const order = homeActiveOrder();
+  if (!order) return "";
+  const prep = String(order.notes || "").match(/وقت التجهيز:\s*(\d+)\s*دقيقة/);
+  const eta = prep ? ` · متوقع ${prep[1]} دقيقة` : "";
+  const noun = order.sector === "clinic" ? "حجزك" : "طلبك";
+  const phrase = ACTIVE_ORDER_PHRASE[order.status] || "جارٍ التنفيذ";
+  const line = `${noun} ${phrase}`;
+  return `<section class="hm-live" aria-label="طلب جاري">
+      <div class="hm-live-txt"><strong>${escapeHTML(line)}${escapeHTML(eta)}</strong><small>${escapeHTML(order.ref || "")} · ${escapeHTML(statusLabel(order.status))}</small></div>
+      <button type="button" class="hm-live-btn" data-action="home-track" data-order-id="${escapeHTML(String(order.id))}">تتبع</button>
+    </section>`;
+}
+function homeSectorGrid() {
+  const codes = HOME_TILE_SECTORS.filter((code) => sectorHasLiveData(code) !== false);
+  if (!codes.length) return "";
+  return `<div class="hm-grid">${codes.map((code) => {
+    const sector = SECTORS.find((entry) => entry.code === code);
+    if (!sector) return "";
+    return `<button type="button" class="hm-tile" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hm-ico">${icon(sectorIconSvg(code))}</span><strong>${escapeHTML(sector.title)}</strong></button>`;
+  }).join("")}</div>`;
+}
+function homeLastOrder() {
+  if (!state.user?.id || state.profile?.role !== "customer") return "";
+  const orders = (state.myOrders || [])
+    .filter((order) => order && order.product_id != null && order.status !== "cancelled")
+    .slice()
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  const order = orders[0];
+  if (!order) return "";
+  const product = (state.products || []).find((entry) => String(entry.id) === String(order.product_id));
+  const weight = String(order.notes || "").match(/الوزن: ([^·|]+?)(?: ·| \||$)/);
+  const name = product?.name || "منتج";
+  const qty = weight ? weight[1].trim() : `${Number(order.quantity) || 1}×`;
+  const store = state.merchantNames?.[order.provider_id] || sectorLabel(order.sector);
+  return `<section class="hm-sec">
+      <h2 class="hm-h">اطلب تاني بسرعة <span>· آخر طلباتك</span></h2>
+      <div class="hm-reorder">
+        <div class="hm-re-body"><strong>${escapeHTML(name)} ${escapeHTML(qty)}</strong><small>${escapeHTML(store)}</small><small>${escapeHTML(homeShortDate(order.created_at))} · ${escapeHTML(formatEGP(order.price_egp))}</small></div>
+        <button type="button" class="hm-re-btn" data-action="reorder" data-id="${escapeHTML(String(order.id))}">اطلبهم تاني</button>
       </div>
+    </section>`;
+}
+function homeOfferBanner() {
+  const offers = (state.offers || []).map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((offer) => offer.text);
+  const pick = offers.find((offer) => /توصيل|شحن|مجان/.test(offer.text)) || offers[0] || null;
+  const text = pick ? pick.text : "توصيل مجاني طول فترة التجربة";
+  const sub = pick ? "عرض من وصلة" : "التوصيل مجاني للعميل طول فترة التجربة، والدفع عند الاستلام.";
+  const inner = `<span class="hm-off-ico" aria-hidden="true">${GIFT_SVG}</span><span class="hm-off-txt"><strong>${escapeHTML(text)}</strong><small>${escapeHTML(sub)}</small></span>`;
+  return pick
+    ? `<button type="button" class="hm-offer" data-action="offer" data-offer-id="${escapeHTML(String(pick.id))}" data-sector="${escapeHTML(pick.sector || "")}">${inner}</button>`
+    : `<div class="hm-offer">${inner}</div>`;
+}
+
+function homeViewB() {
+  const name = homeFirstName();
+  const hello = name ? `${homeGreeting()} يا ${name}` : homeGreeting();
+  return `
+    ${homeActiveBar()}
+    <p class="hm-hello">${escapeHTML(hello)}</p>
+    <form class="hm-search" data-form="home-search" role="search">
+      <input type="search" name="q" placeholder="اطلب إيه النهارده؟" aria-label="ابحث عن منتج أو قسم" maxlength="60" autocomplete="off">
+      <button type="submit" aria-label="بحث">${SEARCH_SVG}</button>
+    </form>
+    <section class="hm-sec">
+      <h2 class="hm-h">الأقسام</h2>
+      ${homeSectorGrid()}
     </section>
-    ${offerTicker()}
-    <section class="hb-quick" aria-label="الأكثر طلبًا">
-      <h2 class="hb-h">الأكثر طلبًا</h2>
-      <div class="hb-chips">${quick.map(([code, label]) => `<button class="hb-chip" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hb-dot"></span>${label}</button>`).join("")}</div>
-    </section>
+    ${homeLastOrder()}
+    ${homeOfferBanner()}
     ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
-    <section class="section-block" id="sectors">
-      <h2 class="hb-h">كل الأقسام</h2>
-      <div class="secb-grid">${sectorCardsB()}</div>
-    </section>
-    <section class="hb-promises">
-      <div><b>1</b><strong>الدفع عند الاستلام</strong><span>مفيش دفع أونلاين دلوقتي.</span></div>
-      <div><b>2</b><strong>تابع طلبك</strong><span>الحالة بتظهر خطوة بخطوة.</span></div>
-      <div><b>3</b><strong>خصوصيتك محفوظة</strong><span>موقعك ورقمك لمقدم الخدمة المسند بس.</span></div>
-    </section>
   `;
 }
 
@@ -2439,6 +2527,13 @@ function openOrder(item) {
   root.querySelector('input[name="address"]')?.focus();
 }
 
+// One catalogue read fills the shelves. A visitor uses the publishable key alone; the row policy limits it.
+async function ensureProducts() {
+  if (Array.isArray(state.products)) return;
+  try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
+  finally { state.sectorLoading = false; }
+}
+
 function openSectorPage(code) {
   state.activeSector = code;
   state.search = "";
@@ -2483,7 +2578,7 @@ async function fetchCustomerData() {
       if (missing.length && Array.isArray(state.products)) mergeProducts(await dataApi.getProductsByIds(missing));
     } catch { /* the cart simply drops products it cannot find */ }
     restoreCarts();
-    try { const ids = CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant).filter(Boolean); if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; } catch { /* names are cosmetic */ }
+    try { const ids = [...CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant), ...(state.myOrders || []).map((order) => order.provider_id)].filter(Boolean); if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; } catch { /* names are cosmetic */ }
   })();
   const rest = Promise.all([
     soft(() => dataApi.getMyDeliveries(), null).then((v) => { state.deliveries = v; }),
@@ -2500,6 +2595,10 @@ async function fetchCustomerData() {
   const [orders, located, changes, notifications] = await hard;
   await rest;
   state.myOrders = orders; state.locatedOrderIds = located; state.changeRequests = changes; state.notifications = notifications; noteNotifications(state.notifications);
+  try {
+    const missing = [...new Set((orders || []).map((order) => order.provider_id).filter((id) => id && !state.merchantNames?.[id]))];
+    if (missing.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(missing)) };
+  } catch { /* names are cosmetic */ }
   if (!state.clinicDay) state.clinicDay = cairoDay(1);
   state.customerDataAt = Date.now();
 }
@@ -3294,6 +3393,27 @@ root.addEventListener("click", async (event) => {
       await dataApi.markNotificationsRead();
       state.notifications = await dataApi.getMyNotifications();
       render();
+    } else if (action === "home-track") {
+      // From the home bar: open the order in طلباتي with its tracking expanded.
+      if (!state.user?.id) throw new Error("سجل الدخول لمتابعة الطلب.");
+      const orderId = button.dataset.orderId;
+      if (!orderId) throw new Error("الطلب غير محدد.");
+      state.view = "orders";
+      state.trackingOrderId = orderId;
+      state.trackingLoadingId = orderId;
+      state.orderTracking = null;
+      render();
+      try {
+        state.orderTracking = await dataApi.getMyOrderTracking(orderId);
+      } finally {
+        state.trackingLoadingId = "";
+        render();
+      }
+      const card = document.getElementById(`order-${orderId}`);
+      if (card) {
+        card.style.scrollMarginTop = "110px";
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } else if (action === "track-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لمتابعة الطلب.");
       const orderId = button.dataset.orderId;
@@ -3422,6 +3542,26 @@ root.addEventListener("click", async (event) => {
         render();
         if (!existing && next > 0) showToast("اتضاف للسلة");
       } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
+    } else if (action === "reorder") {
+      const order = (state.myOrders || []).find((entry) => String(entry.id) === String(button.dataset.id));
+      const product = order ? (state.products || []).find((entry) => String(entry.id) === String(order.product_id)) : null;
+      if (!order || !product) throw new Error("الصنف ده مش متاح للطلب دلوقتي.");
+      if (isWeightProduct(product)) {
+        openSectorPage(product.category === "food" ? "food" : "market");
+        showToast("افتح المتجر واختار الوزن من جديد.", "info");
+      } else {
+        const category = CART_CATEGORIES.includes(product.category) ? product.category : "market";
+        const lines = state.carts[category] || [];
+        const key = lineKey({ id: product.id });
+        const existing = lines.find((line) => lineKey(line) === key);
+        const qty = Math.max(1, Number(order.quantity) || 1);
+        if (existing) existing.qty = Math.min(99, Number(existing.qty || 0) + qty);
+        else lines.push({ id: product.id, qty, merchant: product.merchant_id });
+        state.carts[category] = lines;
+        persistCart(category);
+        showToast("ضفناهم للسلة تاني.", "info");
+        openSectorPage(category);
+      }
     } else if (action === "store-search") {
       await runStoreSearch(button.dataset.category, true);
     } else if (action === "store-more") {
@@ -3911,14 +4051,7 @@ root.addEventListener("click", async (event) => {
       } else if (plan.kind === "browse") {
         // Shelves stay open to a visitor. A cart, checkout and order history still need an account.
         openSectorPage(code);
-        // The shelves themselves come from the same catalogue read, with the publishable key alone.
-        if (!Array.isArray(state.products) && !state.sectorLoading) {
-          state.sectorLoading = true;
-          render();
-          try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
-          finally { state.sectorLoading = false; }
-          if (state.view === "sector" && state.activeSector === code) render();
-        }
+        if (!Array.isArray(state.products)) { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector" && state.activeSector === code) render(); }
       } else if (plan.kind === "customer-only") {
         showToast("أقسام الخدمات دي بتظهر لحسابات العملاء.", "info");
       } else {
@@ -3955,6 +4088,21 @@ root.addEventListener("submit", async (event) => {
   let submitted = false;
 
   try {
+    if (form.dataset.form === "home-search") {
+      const term = String(new FormData(form).get("q") || "").trim();
+      if (!term) return;
+      const sector = SECTORS.find((entry) => entry.title.includes(term) || term.includes(entry.title));
+      if (sector) {
+        openSectorPage(sector.code);
+        if (sector.code === "market" || sector.code === "shop") { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector") render(); }
+        return;
+      }
+      state.storeSearch.market = { q: term };
+      openSectorPage("market");
+      state.sectorLoading = true; render(); await ensureProducts();
+      await runStoreSearch("market", true);
+      return;
+    }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
     if (form.dataset.form === "delivery-request") {
       if (CONFIG.isPublicPreview) throw new Error("طلبات التوصيل متوقفة في نسخة المعاينة.");
