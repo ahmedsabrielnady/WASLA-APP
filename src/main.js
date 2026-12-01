@@ -1186,7 +1186,8 @@ function merchantViewsCard() {
   if (!v) return "";
   const n = (x) => {
     const v = Number(x) || 0;
-    return v > 999 ? new Intl.NumberFormat("ar-EG", { notation: "compact", maximumFractionDigits: 1 }).format(v) : new Intl.NumberFormat("ar-EG").format(v);
+    // Latin digits on purpose: the Arabic-Indic zero (٠) renders as a dot at this size and reads like a loading dash.
+    return v > 999 ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v) : new Intl.NumberFormat("en-US").format(v);
   };
   const top = Array.isArray(state.merchantTop) ? state.merchantTop.slice(0, 5) : [];
   return `<section class="page-panel health-panel" id="merchant-views">
