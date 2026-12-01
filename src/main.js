@@ -192,7 +192,7 @@ function header() {
   return `
     <header class="hdr hdr-v2">
       <a class="hdr-brand hm-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">
-        <span class="wl" aria-hidden="true"><span class="wl-ar">وصلة</span></span>
+        <span class="wl" aria-hidden="true"><span class="wl-ar">وصلة</span><span class="wl-en">WASLA</span></span>
       </a>
       <div class="hdr-end">
         <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(CONFIG.appCity)}</span></span>
