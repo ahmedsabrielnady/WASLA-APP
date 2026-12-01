@@ -2603,6 +2603,7 @@ html[data-theme=dark] .mv-lbl { color: #9fb0a8; }
 .hm-brand { gap: 0; }
 .hm-brand .wl-ar { font-size: 26px; }
 .hm-brand .wl-en { font-size: 8.5px; margin-top: 2px; }
+.hdr-lang { font-size: 11px; font-weight: 700; letter-spacing: .01em; padding: 0; }
 /* Filled buttons: #F0560F is as light as a white label allows. White on it is 3.48:1, so the label is 19px/700, which clears AA at large-text size without going back to brown. */
 .btn-primary, .btn-primary:hover { background: var(--wl-btn); color: #fff; border-color: var(--wl-btn); box-shadow: none; }
 .btn-primary:not(.btn-small) { font-size: 19px; font-weight: 700; }
