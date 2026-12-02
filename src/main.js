@@ -2467,6 +2467,7 @@ function render() {
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
   mountGeoWidgets();
+  mountTurnstile();
   if (getLang() === "en" && ["home", "sector", "support"].includes(state.view)) translateDOM(root);
 }
 
@@ -3018,6 +3019,19 @@ function clinicLocationInfo(doctorId) {
   return `<div class="geo-card clinic-info" data-clinic-info><strong>موقع العيادة</strong><p>${escapeHTML(loc.address)}</p>
     <div class="geo-map" data-geo-view data-lat="${escapeHTML(String(loc.lat))}" data-lng="${escapeHTML(String(loc.lng))}" aria-label="خريطة العيادة"></div>
     <div class="geo-actions"><a class="btn btn-outline btn-small" href="${escapeHTML(links.google)}" target="_blank" rel="noopener">الاتجاهات في Google Maps</a><a class="btn btn-outline btn-small" href="${escapeHTML(links.osm)}" target="_blank" rel="noopener">OpenStreetMap</a></div></div>`;
+}
+
+// Turnstile renders explicitly: the widget div is mounted by the register modal, after the API script has already scanned the page.
+function mountTurnstile(attempt = 0) {
+  const el = document.querySelector(".cf-turnstile");
+  if (!el || !CONFIG.turnstileSiteKey || el.dataset.rendered === "1") return;
+  const api = globalThis.turnstile;
+  if (!api?.render) {
+    if (attempt < 20) setTimeout(() => mountTurnstile(attempt + 1), 300);
+    return;
+  }
+  el.dataset.rendered = "1";
+  api.render(el, { sitekey: CONFIG.turnstileSiteKey, theme: "auto" });
 }
 
 function mountGeoWidgets() {
