@@ -1764,7 +1764,7 @@ function deliveryPromoBanner() {
   const fee = p && Number.isFinite(Number(p.out_list_fee)) ? Number(p.out_list_fee) : null;
   if (p && p.out_open) {
     const until = p.out_ends_at ? ` حتى ${escapeHTML(formatDate(p.out_ends_at))}` : "";
-    return `<p class="delivery-promo" data-delivery-promo="open"><strong>توصيل مجاني لفترة محدودة${until}.</strong> السعر المعتاد ${escapeHTML(formatEGP(fee ?? 20))}. العرض لعدد محدود من الطلبات.</p><p>لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>`;
+    return `<p class="delivery-promo" data-delivery-promo="open"><strong>خصم على التوصيل لفترة محدودة${until}.</strong> السعر المعتاد ${escapeHTML(formatEGP(fee ?? 20))}. العرض لعدد محدود من الطلبات.</p><p>لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>`;
   }
   if (fee !== null) return `<p class="delivery-promo" data-delivery-promo="closed">رسوم التوصيل ${escapeHTML(formatEGP(fee))}. لا يتم تحصيل أي مبلغ داخل وصلة، وطريقة الدفع يحددها فريق وصلة قبل التنفيذ.</p>`;
   return "<p>رسوم التوصيل تُدفع نقدًا للمندوب. لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب الاتفاق مع المتجر.</p>";
