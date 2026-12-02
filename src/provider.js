@@ -104,13 +104,16 @@ export function renderProviderView(options = {}) {
   const ordersPage = pageSlice(shownOrders, limit);
   const cards = ordersPage.items.map((order) => {
     const isClinic = order.sector === "clinic";
+    const isStore = order.sector === "store" && order.product_id != null;
     const action = isClinic
       ? ({ new: ["confirmed", "تأكيد الموعد"], confirmed: ["in_progress", "بدء الكشف"], in_progress: ["done", "إنهاء الكشف"] })[order.status] || null
       : order.status === "confirmed"
       ? ["in_progress", "بدء التنفيذ"]
       : order.status === "in_progress"
-        ? ["done", "تأكيد إتمام الخدمة"]
-        : null;
+        ? isStore ? ["out_for_delivery", "خرج للتوصيل"] : ["done", "تأكيد إتمام الخدمة"]
+        : order.status === "out_for_delivery"
+          ? ["done", "تم التسليم"]
+          : null;
     const isNewStore = order.sector === "store" && order.product_id != null && order.status === "new";
     const storeMarkup = isNewStore
       ? '<button class="btn btn-primary btn-small" data-action="store-respond" data-accept="yes" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>قبول الطلب</button> ' +

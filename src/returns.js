@@ -224,7 +224,7 @@ export function customerReturnPanel(order, returns, busy = false) {
     html += `<details class="ret-request"><summary>طلب مرتجع</summary>
       <form class="ret-form" data-form="return-request" data-order-id="${escapeHTML(order.id)}">
         <p class="muted">مسودة سياسة تحت المراجعة القانونية. المرتجع للسلع بس. الفلوس بترجع كاش من التاجر وانت بتأكد استلامها.</p>
-        <p class="muted ret-note">في النسخة التجريبية: لو المرتجع عيب أو عدم مطابقة، وصلة بترد رسوم التوصيل الأصلية من حسابها. غير كده رسوم التوصيل مش داخلة في حساب الرد وبتتراجع مع دعم وصلة. ده مش بيلغي أي حق ليك قانونًا.</p>
+        <p class="muted ret-note">تكلفة إرجاع المنتج تتقسم بالنص: نص على العميل ونص على وصلة. حصة وصلة مش بتتحمل على التاجر. المنتج وحالته هما اللي يحددوا لو المرتجع مقبول. ده مش بيلغي أي حق ليك قانونًا.</p>
         ${qtyField}
         <fieldset><legend>السبب</legend>
           <label class="check-row"><input type="radio" name="kind" value="defect" required><span>${escapeHTML(RETURN_KIND_LABEL.defect)} (المدة أطول، من غير تكلفة عليك)</span></label>
