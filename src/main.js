@@ -416,8 +416,8 @@ function homeLastOrder() {
 function homeOfferBanner() {
   const offers = (state.offers || []).map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((offer) => offer.text);
   const pick = offers.find((offer) => /توصيل|شحن|مجان/.test(offer.text)) || offers[0] || null;
-  const text = pick ? pick.text : "توصيل مجاني طول فترة التجربة";
-  const sub = pick ? "عرض من وصلة" : "الدفع عند الاستلام، ورسوم التوصيل نقدًا للمندوب.";
+  const text = pick ? pick.text : "الدفع عند الاستلام، ورسوم التوصيل نقدًا للمندوب.";
+  const sub = pick ? "عرض من وصلة" : "كل خدمات يومك، من مكان واحد.";
   const inner = `<span class="hm-off-ico" aria-hidden="true">${GIFT_SVG}</span><span class="hm-off-txt"><strong>${escapeHTML(text)}</strong><small>${escapeHTML(sub)}</small></span>`;
   return pick
     ? `<button type="button" class="hm-offer" data-action="offer" data-offer-id="${escapeHTML(String(pick.id))}" data-sector="${escapeHTML(pick.sector || "")}">${inner}</button>`
