@@ -907,7 +907,7 @@ export const dataApi = {
     if (!user?.id) throw new Error("تعذر التحقق من حساب مقدم الخدمة.");
 
     const providerQuery = new URLSearchParams({
-      select: "id,kind,display_name,specialty,area,approved,active,is_test",
+      select: "id,kind,display_name,specialty,area,approved,active,is_test,delivery_fee_egp",
       user_id: `eq.${user.id}`,
       limit: "1"
     });
@@ -920,7 +920,7 @@ export const dataApi = {
     }
 
     const orderQuery = new URLSearchParams({
-      select: "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category",
+      select: "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp",
       provider_id: `eq.${provider.id}`,
       order: "created_at.desc",
       limit: "100"
@@ -943,7 +943,7 @@ export const dataApi = {
 
   async providerSetOrderStatus(orderId, status, note = null) {
     assertLiveWritesAllowed("تحديث حالة طلب مقدم الخدمة");
-    if (!orderId || !["in_progress", "done"].includes(status)) {
+    if (!orderId || !["in_progress", "out_for_delivery", "done"].includes(status)) {
       throw new Error("تحديث الحالة المطلوبة غير صالح.");
     }
     const session = await getValidSession();
@@ -2040,6 +2040,24 @@ export const dataApi = {
     const p = new URLSearchParams({ select: PRODUCT_SELECT, active: "eq.true", stock: "gt.0", id: `in.(${list.join(",")})` });
     const rows = await request(`/rest/v1/products?${p}`, { token: session.access_token });
     return Array.isArray(rows) ? rows : [];
+  },
+
+  async getMerchantFees(ids) {
+    const list = [...new Set((ids || []).map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
+    if (!list.length) return {};
+    const session = await getValidSession();
+    if (!session?.access_token) return {};
+    try {
+      const rows = await request(`/rest/v1/providers?${new URLSearchParams({ select: "id,delivery_fee_egp", id: `in.(${list.join(",")})` })}`, { token: session.access_token });
+      return Object.fromEntries((Array.isArray(rows) ? rows : []).map((row) => [String(row.id), Number(row.delivery_fee_egp) || 0]));
+    } catch { return {}; }
+  },
+
+  async setMerchantDeliveryFee(fee) {
+    assertLiveWritesAllowed("رسوم التوصيل");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/merchant_set_delivery_fee", { method: "POST", token: session.access_token, body: { p_fee: Number(fee) } });
   },
 
   async getMerchantNames(ids) {

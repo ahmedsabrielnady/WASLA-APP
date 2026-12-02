@@ -17,6 +17,7 @@ export const STATUS_LABELS = Object.freeze({
   quoted: "بانتظار موافقتك على السعر",
   confirmed: "تم التأكيد",
   in_progress: "جارٍ التنفيذ",
+  out_for_delivery: "في الطريق إليك",
   done: "مكتمل",
   cancelled: "ملغي",
   pending: "قيد المراجعة",

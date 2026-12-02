@@ -49,6 +49,7 @@ const state = {
   deliveryPins: { pickup: null, dropoff: null, share: false },
   carts: { market: [], food: [], supplies: [] },
   merchantNames: {},
+  merchantFees: {},
   productImport: null,
   staffImport: null,
   staffImportMerchant: "",
@@ -416,7 +417,7 @@ function homeOfferBanner() {
   const offers = (state.offers || []).map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((offer) => offer.text);
   const pick = offers.find((offer) => /توصيل|شحن|مجان/.test(offer.text)) || offers[0] || null;
   const text = pick ? pick.text : "توصيل مجاني طول فترة التجربة";
-  const sub = pick ? "عرض من وصلة" : "التوصيل مجاني للعميل طول فترة التجربة، والدفع عند الاستلام.";
+  const sub = pick ? "عرض من وصلة" : "الدفع عند الاستلام، ورسوم التوصيل نقدًا للمندوب.";
   const inner = `<span class="hm-off-ico" aria-hidden="true">${GIFT_SVG}</span><span class="hm-off-txt"><strong>${escapeHTML(text)}</strong><small>${escapeHTML(sub)}</small></span>`;
   return pick
     ? `<button type="button" class="hm-offer" data-action="offer" data-offer-id="${escapeHTML(String(pick.id))}" data-sector="${escapeHTML(pick.sector || "")}">${inner}</button>`
@@ -623,6 +624,7 @@ function orderCard(order) {
       <div class="oc-head" data-theme="${escapeHTML(orderIconKey(order))}"><span class="oc-ico">${icon(sectorIconSvg(orderIconKey(order)))}</span>
         <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">#${escapeHTML(String(order.ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}</span></div>
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
+      ${order.sector === "store" && Number(order.delivery_fee_egp) > 0 ? `<p class="order-detail"><b>التوصيل:</b> ${escapeHTML(formatEGP(order.delivery_fee_egp))} نقدًا للمندوب عند الاستلام</p>` : ""}
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
       ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
       ${order.vehicle_make ? `<p class="order-detail"><b>السيارة:</b> ${escapeHTML(order.vehicle_make)} ${escapeHTML(order.vehicle_model || "")}${order.vehicle_year ? ` · موديل ${escapeHTML(String(order.vehicle_year))}` : ""}${order.vehicle_plate ? ` · ${escapeHTML(order.vehicle_plate)}` : ""}</p>` : ""}
@@ -1238,6 +1240,11 @@ function merchantProductsSection() {
       <div class="section-heading"><div><span class="eyebrow">التاجر</span><h2>منتجاتي</h2></div></div>
       <p class="deposit-note">أنت تحدد الاسم والسعر والمخزون. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
       ${merchantViewsCard()}
+      <form class="delivery-fee-form" data-form="merchant-delivery-fee" novalidate>
+        <p class="muted">رسوم التوصيل النقدي: الرقم ده يظهر للعميل في السلة ويُدفع نقدًا للمندوب عند الاستلام. مش بيدخل حساب وصلة ولا عمولة وصلة.</p>
+        <label>رسوم التوصيل بالجنيه<input name="fee" type="number" min="0" max="500" step="1" value="${Number(state.providerRecord?.delivery_fee_egp) || 0}" required></label>
+        <button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ رسوم التوصيل</button>
+      </form>
       ${productImportCard(disabled)}
       <form data-form="product-add" novalidate>
         <label>اسم المنتج<input name="name" maxlength="120" required></label>
@@ -1537,6 +1544,11 @@ function cartLines(category) {
   }).filter(Boolean);
 }
 
+function merchantFee(merchantId) {
+  const value = Number(state.merchantFees?.[String(merchantId)]);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 function cartPanel(category) {
   const lines = cartLines(category);
   if (!lines.length) return "";
@@ -1548,15 +1560,18 @@ function cartPanel(category) {
     index += 1;
     const name = state.merchantNames?.[merchant] || `متجر ${index}`;
     const subtotal = rows.reduce((sum, row) => sum + row.total, 0);
+    const fee = merchantFee(merchant);
     const trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
     return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong class="cart-store">${escapeHTML(String(name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</strong>
       ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); return `<div class="cart-line"><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span>
         <div class="cl-step"><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="-1">−</button><b>${w ? escapeHTML(formatWeight(row.weightG)) : escapeHTML(String(row.qty))}</b><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="1">+</button></div>
         <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
         <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}
-      <div class="cart-subtotal"><span>إجمالي المتجر</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div></div>`;
+      <div class="cart-subtotal"><span>إجمالي المنتجات</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div>
+      <div class="cart-subtotal"><span>التوصيل (نقدًا للمندوب عند الاستلام)</span><strong>${fee ? escapeHTML(formatEGP(fee)) : "بدون رسوم"}</strong></div>
+      <div class="cart-subtotal"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(subtotal + fee))}</strong></div></div>`;
   }).join("");
-  const grand = lines.reduce((sum, row) => sum + row.total, 0);
+  const grand = lines.reduce((sum, row) => sum + row.total, 0) + [...groups.keys()].reduce((sum, id) => sum + merchantFee(id), 0);
   return `<div class="cart-panel" id="cart-${category}" data-cart-category="${category}"><h3>سلتك</h3>${blocks}
     <p class="cart-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
     <div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div>
@@ -1641,8 +1656,8 @@ function cartBar(category) {
   const lines = cartLines(category);
   if (!lines.length) return "";
   const count = lines.reduce((n, l) => n + l.qty, 0);
-  const total = lines.reduce((n, l) => n + l.total, 0);
-  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>التوصيل مجاني</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
+  const total = lines.reduce((n, l) => n + l.total, 0) + [...new Set(lines.map((l) => l.merchant))].reduce((n, id) => n + merchantFee(id), 0);
+  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>شامل التوصيل النقدي</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
 }
 
 function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
@@ -1682,7 +1697,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
     <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
       ${group || category === "market" ? "" : storeHero(category, title, intro, sectorKey)}
       ${category === "market" ? storeHeadCard(def?.title || "سوبر ماركت") : ""}
-      ${group ? "" : '<p class="store-note">التوصيل مجاني للعميل. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. السعر النهائي يحسبه النظام.</p>'}
+      ${group ? "" : '<p class="store-note">الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. رسوم التوصيل تُدفع نقدًا للمندوب، والسعر النهائي يحسبه النظام.</p>'}
       ${head2}
       ${searchBox}
       ${groupChips}
@@ -1751,7 +1766,7 @@ function deliveryPromoBanner() {
     return `<p class="delivery-promo" data-delivery-promo="open"><strong>توصيل مجاني لفترة محدودة${until}.</strong> السعر المعتاد ${escapeHTML(formatEGP(fee ?? 20))}. العرض لعدد محدود من الطلبات.</p><p>لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>`;
   }
   if (fee !== null) return `<p class="delivery-promo" data-delivery-promo="closed">رسوم التوصيل ${escapeHTML(formatEGP(fee))}. لا يتم تحصيل أي مبلغ داخل وصلة، وطريقة الدفع يحددها فريق وصلة قبل التنفيذ.</p>`;
-  return "<p>التوصيل مجاني للعميل. لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>";
+  return "<p>رسوم التوصيل تُدفع نقدًا للمندوب. لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب الاتفاق مع المتجر.</p>";
 }
 
 const WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -2368,7 +2383,7 @@ function supportContactCard() {
 function supportView() {
   const faq = [
     ["إزاي أطلب؟", "اختار القسم، ضيف اللي محتاجه للسلة، واكتب عنوانك وأكد الطلب. الدفع عند الاستلام ومفيش تحصيل داخل وصلة."],
-    ["التوصيل بكام؟", "التوصيل مجاني للعميل. السعر النهائي بيحسبه النظام قبل التأكيد."],
+    ["التوصيل بكام؟", "رسوم التوصيل بتظهر في السلة وبتتدفع نقدًا للمندوب عند الاستلام."],
     ["أقدر ألغي الطلب؟", "تقدر تلغي قبل ما المتجر يقبله. التفاصيل في صفحة الإلغاء والاسترداد."],
     ["مين المسؤول عن الطلب؟", "كل متجر بيستلم طلب منفصل، ووصلة هي اللي بتتابع التوصيل."]
   ];
@@ -2667,7 +2682,7 @@ async function fetchCustomerData() {
       if (missing.length && Array.isArray(state.products)) mergeProducts(await dataApi.getProductsByIds(missing));
     } catch { /* the cart simply drops products it cannot find */ }
     restoreCarts();
-    try { const ids = [...CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant), ...(state.myOrders || []).map((order) => order.provider_id)].filter(Boolean); if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; } catch { /* names are cosmetic */ }
+    try { const ids = [...CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant), ...(state.myOrders || []).map((order) => order.provider_id)].filter(Boolean); if (ids.length) { state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) }; state.merchantFees = { ...(state.merchantFees || {}), ...(await dataApi.getMerchantFees(ids)) }; } } catch { /* names are cosmetic */ }
   })();
   const rest = Promise.all([
     soft(() => dataApi.getMyDeliveries(), null).then((v) => { state.deliveries = v; }),
@@ -4325,6 +4340,17 @@ root.addEventListener("submit", async (event) => {
         await dataApi.pharmacyQuote({ requestId: form.dataset.requestId, price: data.get("price"), note: data.get("note"), delivery: data.get("delivery") === "yes", eta: data.get("eta") });
         await loadHealthWork();
         showToast("تم إرسال ردك للعميل.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "merchant-delivery-fee") {
+      if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
+      const data = new FormData(form);
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.setMerchantDeliveryFee(data.get("fee"));
+        await loadHealthWork();
+        showToast("تم حفظ رسوم التوصيل.", "success");
       });
       render();
     }
