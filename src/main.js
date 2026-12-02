@@ -1894,14 +1894,14 @@ function staffDeliveryTools() {
   const num = (v) => (v == null ? "" : escapeHTML(v));
   const promoPanel = !isAdmin ? "" : `
     <section class="page-panel delivery-panel" id="delivery-promo-admin">
-      <div class="section-heading"><div><span class="eyebrow">عرض التوصيل</span><h2>التوصيل المجاني (بحد أقصى)</h2></div></div>
+      <div class="section-heading"><div><span class="eyebrow">عرض التوصيل</span><h2>خصم التوصيل (بحد أقصى)</h2></div></div>
       ${st ? `<p data-promo-status><strong>${st.out_open ? "العرض يعمل" : "العرض متوقف"}</strong> · المستخدم ${escapeHTML(st.out_free_used)} من ${escapeHTML(st.out_free_max)} توصيلة · الملتزم به ${escapeHTML(formatEGP(st.out_committed_egp))} من ${escapeHTML(formatEGP(st.out_budget_egp))} · المتبقي ${escapeHTML(formatEGP(st.out_remaining_egp))} · تم تسليم ${escapeHTML(st.out_delivered_free)} · داخل شبين ${escapeHTML(st.out_free_inside)} / خارجها ${escapeHTML(st.out_free_outside)} · أقصى تكلفة محتملة ${escapeHTML(formatEGP(st.out_worst_case_egp))}</p>` : ""}
       <form data-form="delivery-promo">
         <label class="check-row"><input type="checkbox" name="enabled" ${st && st.out_enabled ? "checked" : ""}><span>تشغيل العرض</span></label>
         <label>السعر المعتاد (جنيه)<input name="listFee" type="number" min="0" max="500" value="${num(st ? st.out_list_fee : 20)}"></label>
         <label>أجر المندوب داخل شبين (جنيه، اتجاه واحد)<input name="payInside" type="number" min="0" max="500" value="${num(st ? st.out_pay_inside : 20)}" required></label>
         <label>أجر المندوب خارج شبين (جنيه، اتجاه واحد)<input name="payOutside" type="number" min="0" max="500" value="${num(st ? st.out_pay_outside : 35)}" required></label>
-        <label>أقصى عدد توصيلات مجانية<input name="maxFree" type="number" min="1" max="100000" value="${num(st ? st.out_free_max : "")}" required></label>
+        <label>أقصى عدد توصيلات بالعرض<input name="maxFree" type="number" min="1" max="100000" value="${num(st ? st.out_free_max : "")}" required></label>
         <label>الحد لكل عميل<input name="perCustomer" type="number" min="1" max="20" value="${num(st ? st.out_per_customer : 1)}" required></label>
         <label>الميزانية القصوى (جنيه، حتى 5000)<input name="budget" type="number" min="1" max="5000" value="${num(st ? st.out_budget_egp : "")}" required></label>
         <label>ينتهي في (اختياري)<input name="ends" type="datetime-local"></label>
