@@ -2192,8 +2192,8 @@ function authModal() {
           ${register ? `
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
             <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
-            ${CONFIG.turnstileSiteKey ? `<div class="cf-turnstile" data-sitekey="${escapeHTML(CONFIG.turnstileSiteKey)}" data-theme="auto"></div>` : ""}
           ` : ""}
+          ${CONFIG.turnstileSiteKey ? `<div class="cf-turnstile" data-sitekey="${escapeHTML(CONFIG.turnstileSiteKey)}" data-theme="auto"></div>` : ""}
           <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ التنفيذ..." : (register ? "إنشاء الحساب" : "تسجيل الدخول")}</button>
         </form>
         ${!register && !signupClosed ? '<button class="switch-auth" data-action="forgot-password">استعادة حساب البريد الإلكتروني</button>' : ""}
@@ -2217,6 +2217,7 @@ function passwordResetModal() {
         <p class="modal-subtitle">سنرسل رابطًا آمنًا لإعادة تعيين كلمة المرور إلى بريدك الإلكتروني.</p>
         <form data-form="password-reset" novalidate>
           <label>البريد الإلكتروني<input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
+          ${CONFIG.turnstileSiteKey ? `<div class="cf-turnstile" data-sitekey="${escapeHTML(CONFIG.turnstileSiteKey)}" data-theme="auto"></div>` : ""}
           <button class="btn btn-primary btn-block" type="submit">إرسال رابط الاستعادة</button>
         </form>
       </section>
@@ -2957,20 +2958,21 @@ async function submitAuth(form) {
     }
   }
 
+  const captchaToken = String(form.querySelector('[name="cf-turnstile-response"]')?.value ?? "").trim();
+  if (CONFIG.turnstileSiteKey && !captchaToken) {
+    throw new Error("أكمل التحقق الأمني أولًا.");
+  }
+
   await runWithBusyState(state, async () => {
     render();
 
     if (!register) {
-      await authApi.signIn(identifier, password);
+      await authApi.signIn(identifier, password, captchaToken);
       await afterLogin();
       showToast("تم تسجيل الدخول.", "success");
       return;
     }
 
-    const captchaToken = String(form.querySelector('[name="cf-turnstile-response"]')?.value ?? "").trim();
-    if (CONFIG.turnstileSiteKey && !captchaToken) {
-      throw new Error("أكمل التحقق الأمني أولًا.");
-    }
     dataApi.markConsentPending();
     const result = await authApi.signUp({ identifier, password, fullName, captchaToken });
 
@@ -4622,7 +4624,9 @@ root.addEventListener("submit", async (event) => {
     if (form.dataset.form === "password-reset") {
       const email = String(new FormData(form).get("email") || "").trim();
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("أدخل بريدًا إلكترونيًا صحيحًا.");
-      await authApi.requestPasswordReset(email);
+      const resetCaptcha = String(form.querySelector('[name="cf-turnstile-response"]')?.value ?? "").trim();
+      if (CONFIG.turnstileSiteKey && !resetCaptcha) throw new Error("أكمل التحقق الأمني أولًا.");
+      await authApi.requestPasswordReset(email, resetCaptcha);
       state.modal = null;
       render();
       showToast("إذا كان البريد مسجلًا، ستصلك رسالة تحتوي على رابط الاستعادة.", "success");

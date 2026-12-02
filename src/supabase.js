@@ -194,14 +194,15 @@ export const authApi = {
     }
   },
 
-  async signIn(identifier, password) {
+  async signIn(identifier, password, captchaToken) {
     const resolved = resolveAuthIdentifier(identifier);
     if (!resolved) throw new Error("أدخل رقم موبايل مصري صحيحًا أو بريدًا إلكترونيًا صحيحًا.");
     const email = toWaslaAuthEmail(identifier);
     if (!email) throw new Error("بيانات الدخول غير صحيحة.");
     const result = await authRequest("/auth/v1/token?grant_type=password", {
       email,
-      password
+      password,
+      ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {})
     });
     saveSession(result);
     return result;
@@ -356,12 +357,15 @@ export const authApi = {
     return true;
   },
 
-  async requestPasswordReset(email) {
+  async requestPasswordReset(email, captchaToken) {
     assertLiveWritesAllowed("استعادة الحسابات");
     const redirectTo = window.location.origin + window.location.pathname;
     return request(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
       method: "POST",
-      body: { email: String(email).trim() }
+      body: {
+        email: String(email).trim(),
+        ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {})
+      }
     });
   },
 
