@@ -754,6 +754,12 @@ export const dataApi = {
     return request("/rest/v1/rpc/push_unsubscribe", { method: "POST", token: session.access_token, body: { p_endpoint: endpoint } });
   },
 
+  async staffCommissionErrors() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try { return await request("/rest/v1/rpc/staff_commission_error_summary", { method: "POST", token: session.access_token, body: {} }); } catch { return null; }
+  },
+
   async markNotificationsRead() {
     const session = await getValidSession();
     if (!session?.access_token) return 0;
