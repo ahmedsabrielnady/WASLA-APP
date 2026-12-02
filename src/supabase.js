@@ -207,7 +207,7 @@ export const authApi = {
     return result;
   },
 
-  async signUp({ identifier, email, password, fullName, phone }) {
+  async signUp({ identifier, email, password, fullName, phone, captchaToken }) {
     assertLiveWritesAllowed("إنشاء الحسابات");
     // Keep the previous email + phone signup contract working for callers and existing tests.
     const signupIdentifier = identifier ?? email;
@@ -229,7 +229,8 @@ export const authApi = {
     const result = await authRequest("/auth/v1/signup", {
       email: authEmail,
       password,
-      data
+      data,
+      ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {})
     });
 
     if (result?.access_token && result?.refresh_token) {

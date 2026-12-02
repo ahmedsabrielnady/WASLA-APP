@@ -73,7 +73,7 @@ test("ticker text drops pictographs and keeps the words", () => {
 
 test("auth modal hides signup and email-registration copy when signup is closed", () => {
   const m = main.slice(main.indexOf("function authModal()"), main.indexOf("function passwordResetModal()"));
-  assert.match(m, /const signupClosed = CONFIG\.isPublicPreview \|\| CONFIG\.isTestBackend/);
+  assert.match(m, /const signupClosed = \(CONFIG\.isPublicPreview \|\| CONFIG\.isTestBackend\) && !CONFIG\.turnstileSiteKey/);
   assert.match(m, /state\.authMode === "register" && !signupClosed/);
   assert.match(m, /signupClosed\s*\? `<p class="form-footnote preview-auth-note">/);
   assert.match(m, /\$\{signupClosed \? "" : `<p class="form-footnote">/);

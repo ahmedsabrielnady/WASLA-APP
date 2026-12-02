@@ -21,6 +21,8 @@ export const CONFIG = Object.freeze({
   appCity: "شبين القناطر",
   appRegion: "القليوبية",
   isTestBackend: ON_TEST_ALIAS,
+  // Cloudflare Turnstile site key. TEST uses Cloudflare's published always-pass dummy key; production stays empty until real keys are issued.
+  turnstileSiteKey: ON_TEST_ALIAS ? "1x00000000000000000000AA" : "",
   // Clinic booking needs book_clinic_slot, which is revoked on production on purpose. Closed there until a reviewed replacement is applied.
   clinicBookingEnabled: ON_TEST_ALIAS,
   // Receipt confirmation and loyalty exist only on the test backend. Production lacks confirm_order_receipt, so the button stays hidden there.

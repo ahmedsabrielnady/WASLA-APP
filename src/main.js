@@ -2171,7 +2171,7 @@ function roadmapView() {
 
 function authModal() {
   // Signup is closed on the isolated test backend and on preview hosts: no registration copy or switch to it.
-  const signupClosed = CONFIG.isPublicPreview || CONFIG.isTestBackend;
+  const signupClosed = (CONFIG.isPublicPreview || CONFIG.isTestBackend) && !CONFIG.turnstileSiteKey;
   const register = state.authMode === "register" && !signupClosed;
   return `
     <div class="modal-backdrop" data-action="backdrop">
@@ -2192,6 +2192,7 @@ function authModal() {
           ${register ? `
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
             <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
+            ${CONFIG.turnstileSiteKey ? `<div class="cf-turnstile" data-sitekey="${escapeHTML(CONFIG.turnstileSiteKey)}" data-theme="auto"></div>` : ""}
           ` : ""}
           <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ التنفيذ..." : (register ? "إنشاء الحساب" : "تسجيل الدخول")}</button>
         </form>
@@ -2965,8 +2966,12 @@ async function submitAuth(form) {
       return;
     }
 
+    const captchaToken = String(form.querySelector('[name="cf-turnstile-response"]')?.value ?? "").trim();
+    if (CONFIG.turnstileSiteKey && !captchaToken) {
+      throw new Error("أكمل التحقق الأمني أولًا.");
+    }
     dataApi.markConsentPending();
-    const result = await authApi.signUp({ identifier, password, fullName });
+    const result = await authApi.signUp({ identifier, password, fullName, captchaToken });
 
     if (result?.access_token) {
       await afterLogin();
