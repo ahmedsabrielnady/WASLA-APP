@@ -1030,7 +1030,7 @@ function courseCard(item, extra = "") {
         <span class="course-mode">${escapeHTML(sessionModeLabel(item.mode))}</span>
       </div>
       <h3 class="course-title">${escapeHTML(item.title)}</h3>
-      ${item.teacher?.display_name ? `<div class="course-teacher"><span class="course-avatar" aria-hidden="true" title="صورة توضيحية تجريبية">${demoAvatar(item.teacher.display_name)}</span>${escapeHTML(item.teacher.display_name)}</div>` : ""}
+      ${item.teacher?.display_name ? `<div class="course-teacher"><span class="course-avatar" aria-hidden="true" title="صورة توضيحية">${demoAvatar(item.teacher.display_name)}</span>${escapeHTML(item.teacher.display_name)}</div>` : ""}
       ${item.description ? `<p class="course-desc">${escapeHTML(item.description)}</p>` : ""}
       <div class="course-facts"><span>${escapeHTML(item.lessons)} حصة</span><span>${escapeHTML(item.seats)} مقعد</span></div>
       <div class="course-foot"><strong class="course-price">${escapeHTML(price)}</strong>${extra}</div>
@@ -1322,7 +1322,7 @@ function healthTimelineSection() {
   return `
     <section class="page-panel health-panel" id="health-timeline">
       <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>ملفي الصحي</h2></div></div>
-      <p class="deposit-note">آخر ${escapeHTML(rows.length)} أحداث. بيانات تجريبية في نسخة الاختبار. النتائج والملاحظات كتبها مقدم الخدمة، ووصلة لا تفسّرها.</p>
+      <p class="deposit-note">آخر ${escapeHTML(rows.length)} أحداث. النتائج والملاحظات كتبها مقدم الخدمة، ووصلة لا تفسّرها.</p>
       <div class="orders-list">${rows.map((i) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(i.label)}</strong><span class="status-pill">${escapeHTML(formatDate(i.at))}</span></div><div class="order-meta"><span>${escapeHTML(i.detail)}</span></div></article>`).join("")}</div>
     </section>`;
 }
@@ -1355,8 +1355,8 @@ function labIncomingSection() {
       <div class="order-meta"><span>${escapeHTML(formatDate(r.created_at))}</span><strong>${escapeHTML(formatEGP(r.price_egp))}</strong></div>
       ${r.status === "requested" ? `<div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="lab-sample-done" data-request-id="${escapeHTML(r.id)}" ${disabled}>تم أخذ العينة</button></div>` : ""}
       ${r.status === "sample_done" ? `<form data-form="lab-result" data-request-id="${escapeHTML(r.id)}" novalidate>
-        <label>نتيجة المعمل (نص قصير، بيانات تجريبية فقط)<textarea name="result" rows="3" maxlength="2000"></textarea></label>
-        <label>أو ملف النتيجة (PDF أو JPG أو PNG حتى 5 ميجا، بيانات تجريبية فقط)<input type="file" name="file" accept="application/pdf,image/jpeg,image/png"></label>
+        <label>نتيجة المعمل (نص قصير)<textarea name="result" rows="3" maxlength="2000"></textarea></label>
+        <label>أو ملف النتيجة (PDF أو JPG أو PNG حتى 5 ميجا)<input type="file" name="file" accept="application/pdf,image/jpeg,image/png"></label>
         <button class="btn btn-primary" type="submit" ${disabled}>انشر النتيجة للعميل</button>
       </form>` : ""}
       ${r.status === "result_ready" ? '<p class="deposit-note">تم نشر النتيجة للعميل.</p>' : ""}
@@ -2395,7 +2395,7 @@ function supportView() {
       <form class="support-form" data-form="support-draft" novalidate>
         <label>اكتب مشكلتك أو سؤالك<textarea name="msg" rows="4" maxlength="500" placeholder="مثال: عايز أسأل عن طلب..." disabled></textarea></label>
         <button class="btn btn-primary" type="button" disabled>الإرسال قريبًا</button>
-        <small class="muted">نموذج تجريبي: لا يتم إرسال أي رسالة حاليًا.</small>
+        <small class="muted">الإرسال من هنا غير متاح حاليًا.</small>
       </form>
       <h2 class="support-h">أسئلة شائعة</h2>
       <div class="support-faq">${faq.map((f) => `<details><summary>${escapeHTML(f[0])}</summary><p>${escapeHTML(f[1])}</p></details>`).join("")}</div>
