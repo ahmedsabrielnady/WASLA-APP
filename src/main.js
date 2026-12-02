@@ -1243,6 +1243,7 @@ function merchantProductsSection() {
       <form class="delivery-fee-form" data-form="merchant-delivery-fee" novalidate>
         <p class="muted">رسوم التوصيل النقدي: الرقم ده يظهر للعميل في السلة ويُدفع نقدًا للمندوب عند الاستلام. مش بيدخل حساب وصلة ولا عمولة وصلة.</p>
         <label>رسوم التوصيل بالجنيه<input name="fee" type="number" min="0" max="500" step="1" value="${Number(state.providerRecord?.delivery_fee_egp) || 0}" required></label>
+        ${Number(state.providerRecord?.delivery_fee_egp) > 0 ? "" : '<p class="muted ret-note">رسوم التوصيل دلوقتي صفر، يعني العميل هيشوف «بدون رسوم» ومش هيدفع حاجة للمندوب.</p>'}
         <button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ رسوم التوصيل</button>
       </form>
       ${productImportCard(disabled)}
