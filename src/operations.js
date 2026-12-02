@@ -385,6 +385,15 @@ function renderOrderFilter(f, total, shown) {
   </div>`;
 }
 
+function commissionErrorsLine(summary) {
+  if (!summary || typeof summary !== "object") return "";
+  const count = Number(summary.errors || 0);
+  if (!count) return '<p class="muted commission-errors-line">أخطاء ترحيل العمولة: لا يوجد.</p>';
+  const when = summary.newest_at ? formatDate(summary.newest_at) : "—";
+  const order = String(summary.newest_order_id || "").trim();
+  return `<p class="muted commission-errors-line">أخطاء ترحيل العمولة: <strong>${count}</strong> — آخر خطأ ${escapeHTML(when)}${order ? ` — طلب <bdi dir="ltr">${escapeHTML(order)}</bdi>` : ""}</p>`;
+}
+
 export function renderOperationsView(options = {}) {
   const profile = options.profile || null;
   const orders = Array.isArray(options.orders) ? options.orders : [];
@@ -419,6 +428,7 @@ export function renderOperationsView(options = {}) {
         <button class="btn btn-outline btn-small" data-action="reload-operations">تحديث</button>
       </div>
       <p class="notice">تُنفذ تغييرات الطلبات والاعتماد عبر دوال قاعدة البيانات، وتُسجل الأحداث. صلاحيات الموظف والمؤسس تُفرض في PostgreSQL.</p>
+      ${commissionErrorsLine(options.commissionErrors)}
       <div class="stats-grid">
         <div class="stat-card"><span>الطلبات المعروضة</span><strong>${orders.length}</strong></div>
         <div class="stat-card"><span>قيد التنفيذ</span><strong>${activeCount}</strong></div>

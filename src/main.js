@@ -95,6 +95,7 @@ const state = {
   operationsServices: [],
   operationsCoverage: [],
   operationsOffers: [],
+  commissionErrors: null,
   activeOffer: null,
   operationsSaving: false,
   latestInviteCode: "",
@@ -2044,6 +2045,7 @@ function operationsView() {
     saving: state.operationsSaving,
     approvalDrafts: state.approvalDrafts,
     offers: state.operationsOffers,
+    commissionErrors: state.commissionErrors,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
   }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview, (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test)) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
@@ -2750,6 +2752,7 @@ async function refreshOperations() {
     state.operationsProviders = Array.isArray(providers) ? providers : [];
     state.operationsServices = Array.isArray(services) ? services : [];
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
+    try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
     try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
     try { state.deliveryQueue = await dataApi.getDeliveryQueue(); } catch { state.deliveryQueue = null; }
     await loadCash();
@@ -5163,6 +5166,7 @@ async function init() {
       state.operationsProviders = Array.isArray(providers) ? providers : [];
       state.operationsServices = Array.isArray(services) ? services : [];
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
+      try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
       if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
