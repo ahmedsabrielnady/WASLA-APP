@@ -8,6 +8,7 @@ const ADMIN_VIEWS = new Set(["operations", "roadmap", "crm", "provider", "verify
 
 export function routeForState(state) {
   if (ADMIN_VIEWS.has(state.view)) return "/?view=" + encodeURIComponent(state.view);
+  if (state.view === "store" && state.store && state.store.slug) return "/?store=" + encodeURIComponent(state.store.slug);
   if (state.view === "sector" && state.activeSector) {
     const base = "/sector/" + encodeURIComponent(state.activeSector);
     const term = String(state.search || "").trim();
@@ -23,6 +24,8 @@ export function parseRoute(pathname, search) {
   const params = new URLSearchParams(search || "");
   const admin = params.get("view");
   if (admin && ADMIN_VIEWS.has(admin)) return { view: admin };
+  const store = String(params.get("store") || "").trim().toLowerCase();
+  if (/^[a-z0-9-]{2,60}$/.test(store)) return { view: "store", store };
   const sector = path.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
   if (sector) {
     return {

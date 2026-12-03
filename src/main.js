@@ -33,7 +33,7 @@ const state = {
   user: null,
   profile: null,
   session: null,
-  view: new URLSearchParams(location.search).get("store") ? "store" : initialRoute.view,
+  view: initialRoute.view,
   store: null,
   ratingStats: null,
   myRatings: {},
@@ -2807,7 +2807,10 @@ function syncUrl() {
 }
 
 function applyRoute(route) {
-  if (route.view === "sector") {
+  if (route.view === "store") {
+    if (route.store) { loadStore(route.store); return; }
+    state.view = "home";
+  } else if (route.view === "sector") {
     state.view = "sector";
     state.activeSector = route.sector || "";
     state.search = route.search || "";
@@ -5847,7 +5850,7 @@ async function init() {
 
   render();
   prefetchCustomerData();
-  const storeSlug = (() => { try { return String(new URLSearchParams(location.search).get("store") || "").trim(); } catch { return ""; } })();
+  const storeSlug = initialRoute.store || (() => { try { return String(new URLSearchParams(location.search).get("store") || "").trim(); } catch { return ""; } })();
   if (storeSlug) await loadStore(storeSlug);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
