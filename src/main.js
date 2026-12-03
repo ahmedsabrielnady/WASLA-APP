@@ -183,6 +183,7 @@ function header() {
   const initial = escapeHTML(String(displayName).trim().charAt(0) || "؟");
   const items = [];
   if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-invite', "عندي دعوة مقدم خدمة"]);
+  if (authenticated && CONFIG.whatsappVerifyEnabled && CONFIG.whatsappNumber) items.push(['verify-phone', "تأكيد رقم الموبايل"]);
   if (isProvider) items.push(['provider', `طلبات مقدم الخدمة${providerAlertCount() ? ` (${providerAlertCount()})` : ""}`]);
   if (isStaff) items.push(['operations', "التشغيل"], ['crm', "العملاء CRM"]);
   if (canSeeRoadmap()) items.push(['roadmap', "خطة الإنجاز"]);
@@ -2158,6 +2159,85 @@ function providerView() {
   }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + doctorProceduresSection() + doctorProcedureRecordSection() + medicalNotesSection() + "</div>";
 }
 
+// A customer's number in international form, which is what the verification code and the webhook use.
+function toWaPhone(value) {
+  const d = String(value || "").replace(/\D/g, "");
+  if (/^01\d{9}$/.test(d)) return "20" + d.slice(1);
+  if (/^20\d{10}$/.test(d)) return d;
+  if (/^1\d{9}$/.test(d)) return "20" + d;
+  return d;
+}
+
+function defaultWaPhone() {
+  const raw = String(state.profile?.phone || state.user?.phone || "");
+  const d = String(raw).replace(/\D/g, "");
+  if (/^01\d{9}$/.test(d)) return d;
+  if (/^20\d{10}$/.test(d)) return "0" + d.slice(2);
+  return d;
+}
+
+function verifyPhoneView() {
+  const wa = state.waVerify || {};
+  const busy = Boolean(wa.busy);
+  return `<section class="page-panel">
+    <div class="section-heading"><div><span class="eyebrow">تأكيد الرقم</span><h1>أكد رقم الموبايل</h1></div></div>
+    <p class="muted">هنعرض لك كود، وتبعته لرقم وصلة على واتساب من موبايلك إنت. الرسالة بتيجي منك، فمفيش أي رسوم على الطرفين.</p>
+    <form data-form="wa-verify" novalidate>
+      <label>رقم الموبايل<input name="phone" type="tel" inputmode="tel" required value="${escapeHTML(wa.phone || defaultWaPhone())}" placeholder="01xxxxxxxxx"></label>
+      <button class="btn btn-primary btn-block" type="submit" ${busy ? "disabled" : ""}>${busy ? "جارٍ التحضير..." : "اعرض كود التحقق"}</button>
+    </form>
+    ${wa.code ? `<div class="wa-code-card">
+        <p class="muted">ابعت الرسالة دي من واتساب على رقمك: <b>${escapeHTML(wa.code)}</b></p>
+        <a class="btn btn-outline btn-block" href="${escapeHTML(wa.link)}" target="_blank" rel="noopener">افتح واتساب وابعت الكود</a>
+        <button class="btn btn-outline btn-block" data-action="wa-check" ${busy ? "disabled" : ""}>${busy ? "جارٍ التحقق..." : "تحققت من الإرسال"}</button>
+      </div>` : ""}
+    <p class="muted" id="wa-status" role="status">${escapeHTML(wa.status || "")}</p>
+  </section>`;
+}
+
+async function issueWhatsappCode(phone) {
+  state.waVerify = { ...(state.waVerify || {}), phone, busy: true, status: "" };
+  render();
+  try {
+    const res = await dataApi.whatsappIssueCode(phone);
+    const code = String(res?.code || "");
+    if (!code) throw new Error("تعذر إنشاء كود. جرب تاني.");
+    const text = encodeURIComponent("وصلة " + code);
+    state.waVerify = {
+      phone,
+      code,
+      link: `https://wa.me/${CONFIG.whatsappNumber}?text=${text}`,
+      busy: false,
+      status: "لو بعت الكود، اضغط تحققت من الإرسال."
+    };
+  } catch (error) {
+    state.waVerify = { phone, busy: false, status: String(error?.message || "تعذر إنشاء كود. جرب تاني.") };
+  }
+  render();
+  checkWhatsappVerified(false);
+}
+
+async function checkWhatsappVerified(manual) {
+  const wa = state.waVerify || {};
+  if (!wa.phone) return;
+  if (manual) { state.waVerify = { ...wa, busy: true, status: "" }; render(); }
+  try {
+    const ok = await dataApi.whatsappIsVerified(wa.phone);
+    if (ok === true) {
+      state.waVerify = { ...(state.waVerify || {}), busy: false, code: "", link: "", status: "تم تأكيد رقمك." };
+      render();
+      showToast("تم تأكيد رقم الموبايل.", "success");
+      return;
+    }
+    if (manual) {
+      state.waVerify = { ...(state.waVerify || {}), busy: false, status: "لسه موصلناش الكود. ابعت الرسالة من واتساب وجرب تاني." };
+      render();
+    }
+  } catch {
+    if (manual) { state.waVerify = { ...(state.waVerify || {}), busy: false, status: "تعذر التحقق الآن. جرب تاني." }; render(); }
+  }
+}
+
 function roadmapView() {
   return renderRoadmapPage({
     items: state.roadmapItems,
@@ -2446,6 +2526,7 @@ function render() {
     : state.view === "sector" ? sectorView()
     : state.view === "support" ? supportView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
+    : state.view === "verify-phone" && CONFIG.whatsappVerifyEnabled && CONFIG.whatsappNumber ? verifyPhoneView()
     : homeView();
 
   root.innerHTML = `
@@ -4184,6 +4265,14 @@ root.addEventListener("click", async (event) => {
       window.scrollTo({ top: 0 });
     } else if (action === "nav-account") {
       if (state.user?.id) { state.menuOpen = true; render(); } else openAuth("login");
+    } else if (action === "verify-phone") {
+      state.menuOpen = false;
+      state.waVerify = { ...(state.waVerify || {}), status: "" };
+      state.view = "verify-phone";
+      render();
+      window.scrollTo({ top: 0 });
+    } else if (action === "wa-check") {
+      await checkWhatsappVerified(true);
     } else if (action === "request-service") {
       const item = state.services.find((service) => Number(service.id) === Number(button.dataset.itemId));
       if (item && canRequestService(item)) openOrder(item);
@@ -4620,6 +4709,12 @@ root.addEventListener("submit", async (event) => {
         showToast("تم استلام طلب المنتج.", "success");
       });
       render();
+    }
+    if (form.dataset.form === "wa-verify") {
+      const raw = String(new FormData(form).get("phone") || "").trim();
+      const phone = toWaPhone(raw);
+      if (!/^20\d{10}$/.test(phone)) throw new Error("اكتب رقم موبايل مصري صحيح يبدأ بـ 01.");
+      await issueWhatsappCode(phone);
     }
     if (form.dataset.form === "password-reset") {
       const email = String(new FormData(form).get("email") || "").trim();

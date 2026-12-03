@@ -29,5 +29,9 @@ export const CONFIG = Object.freeze({
   receiptConfirmEnabled: ON_TEST_ALIAS,
   // Returns (draft policy) exist only on the test backend. Production has no returns tables or functions.
   returnsEnabled: ON_TEST_ALIAS,
+  // WhatsApp reverse verification (TEST only): the customer messages our number first, so no paid message is sent.
+  // The business number is set here once it exists; nothing in the code hardcodes a number, and the panel stays hidden while it is empty.
+  whatsappNumber: "",
+  whatsappVerifyEnabled: ON_TEST_ALIAS,
   isPublicPreview: isPreviewHost(window.location.hostname, SUPABASE_URL)
 });

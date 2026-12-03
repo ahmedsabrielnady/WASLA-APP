@@ -705,6 +705,14 @@ export const dataApi = {
   },
 
   // Requests to change or cancel a confirmed nursing order. A request is not a change: only 'applied' means staff did it.
+  // WhatsApp reverse verification. Issuing and checking are open to the browser by design; the database
+  // rate-limits issuing per number and only the webhook can mark a number verified.
+  async whatsappIssueCode(phone) {
+    return request("/rest/v1/rpc/whatsapp_issue_code", { method: "POST", body: { p_phone: String(phone || "") } });
+  },
+  async whatsappIsVerified(phone) {
+    return request("/rest/v1/rpc/whatsapp_is_verified", { method: "POST", body: { p_phone: String(phone || "") } });
+  },
   async getSupportContact() {
     try { const r = await request("/rest/v1/rpc/support_contact", { method: "POST", body: {} }); return String(r?.phone || ""); } catch { return ""; }
   },
