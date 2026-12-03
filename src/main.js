@@ -1298,6 +1298,11 @@ function merchantProductsSection() {
         <label>${isWeightProduct(p) ? "السعر للكيلو بالجنيه" : "السعر بالجنيه"}<input type="number" name="price" min="1" max="100000" value="${escapeHTML(p.price_egp)}" required></label>
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ الاسم والسعر والتصنيف</button></div>
       </form>
+      <form data-form="product-keywords" data-product-id="${escapeHTML(p.id)}" novalidate>
+        <label>كلمات البحث (افصل بينها بفاصلة)<input name="keywords" maxlength="200" value="${escapeHTML((p.keywords || []).join("، "))}" placeholder="زيوت، سمن، أجبان"></label>
+        <p class="muted">الكلمات دي بتوصّل العميل لمنتجك لو دوّر بيها، حتى لو مش مكتوبة في الاسم.</p>
+        <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ كلمات البحث</button></div>
+      </form>
       <form data-form="product-stock" data-product-id="${escapeHTML(p.id)}" ${isWeightProduct(p) ? 'data-weight="1"' : ""} novalidate>
         ${isWeightProduct(p) ? `<label>المخزون بالكيلو<input type="number" name="stock" min="0" max="1000" step="0.25" value="${escapeHTML(String(Number(p.stock) / 1000))}" required></label>` : hasVariantStock(p) ? `<p class="muted">المخزون (${escapeHTML(String(p.stock))}) محسوب من مخزون كل خيار. عدّله من خيارات العميل تحت.</p>` : `<label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>`}
         <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ المخزون</button><button class="btn btn-outline btn-small" type="button" data-action="toggle-product" data-product-id="${escapeHTML(p.id)}" data-active="${p.active ? "no" : "yes"}" ${disabled}>${p.active ? "إخفاء" : "إظهار"}</button></div>
@@ -4531,6 +4536,23 @@ root.addEventListener("submit", async (event) => {
         await dataApi.updateProduct(form.dataset.productId, { name: data.get("name"), price: data.get("price"), category: data.get("category") });
         await loadHealthWork();
         showToast("تم حفظ بيانات المنتج.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "product-keywords") {
+      if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
+      const data = new FormData(form);
+      // Commas in either script separate the words; empty pieces are dropped.
+      const words = String(data.get("keywords") || "")
+        .split(/[،,\n]/)
+        .map((word) => word.trim())
+        .filter(Boolean)
+        .slice(0, 12);
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.updateProduct(form.dataset.productId, { keywords: words });
+        await loadHealthWork();
+        showToast("تم حفظ كلمات البحث.", "success");
       });
       render();
     }

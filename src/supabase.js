@@ -1622,6 +1622,13 @@ export const dataApi = {
       if (!["market", "food", "supplies"].includes(changes.category)) throw new Error("اختر تصنيف المنتج.");
       body.category = changes.category;
     }
+    if (changes && "keywords" in changes) {
+      const words = (Array.isArray(changes.keywords) ? changes.keywords : [])
+        .map((word) => String(word || "").trim().slice(0, 30))
+        .filter(Boolean)
+        .slice(0, 12);
+      body.keywords = words;
+    }
     if (changes && "stock" in changes) {
       const stock = Number(changes.stock);
       if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) throw new Error("المخزون من 0 إلى 1000000.");
