@@ -2760,3 +2760,16 @@ html[data-theme=dark] .hm-cta-secondary { background: #2b1d15; border-color: #45
 .assist-form input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #dcd9ee; border-radius: 12px; font: inherit; }
 .assist-support { display: block; padding: 10px 14px 14px; font-size: 13px; color: #6b4dff; text-align: center; }
 .sug-ask .sug-txt small { color: #6b4dff; }
+
+/* Store link: the merchant's own page and the share row they put in a Facebook post or a WhatsApp status. */
+.store-meta-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.store-meta-row span { font-size: 12px; color: var(--muted); background: #f4f8f6; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+.store-share { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.store-share .btn { flex: 1 1 auto; min-width: 96px; text-align: center; }
+.store-group { margin-bottom: 18px; }
+.store-link-card { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 14px 15px; margin: 0 0 14px; }
+.store-link-card h3 { margin: 2px 0 8px; font-size: 16px; }
+.store-link-url { display: block; direction: ltr; text-align: left; font-size: 12.5px; padding: 9px 11px; margin: 0 0 10px; background: #f4f8f6; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+html[data-theme=dark] .store-link-card { background: #162329; border-color: #242a2e; }
+html[data-theme=dark] .store-link-url { background: #101b20; border-color: #242a2e; color: #e7efec; }
+html[data-theme=dark] .store-meta-row span { background: #162329; border-color: #242a2e; }
