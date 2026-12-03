@@ -200,7 +200,6 @@ function header() {
       <div class="hdr-end">
         <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(getLang() === "en" ? "Shibin" : CONFIG.appCity)}</span></span>
         ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? '<b class="hdr-dot" aria-hidden="true"></b>' : ""}</button>` : ""}
-        <button class="hdr-icon hdr-lang" data-action="toggle-lang" aria-label="${getLang() === "en" ? "العربية" : "English"}" title="${getLang() === "en" ? "العربية" : "English"}">${getLang() === "en" ? "ع" : "EN"}</button>
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
@@ -276,7 +275,14 @@ function serviceCards(onlySector = null) {
   }
 
   if (!filtered.length) {
-    return '<div class="empty-state"><strong>لا توجد خدمات مطابقة</strong><p>غيّر كلمة البحث أو ارجع لاحقًا لمشاهدة الخدمات الجديدة.</p></div>';
+    const sectionName = onlySector ? sectorLabel(onlySector) : "";
+    if (search) {
+      return '<div class="empty-state"><strong>لا توجد نتائج لـ «' + escapeHTML(state.search.trim()) + '»</strong><p>' +
+        (sectionName ? 'مفيش خدمة مطابقة في ' + escapeHTML(sectionName) + '.' : 'مفيش خدمة مطابقة.') +
+        ' جرّب كلمة تانية.</p><button class="btn btn-outline" data-action="clear-search">امسح البحث</button></div>';
+    }
+    return '<div class="empty-state"><strong>' + (sectionName ? escapeHTML(sectionName) + ': مفيش خدمات متاحة دلوقتي' : 'مفيش خدمات متاحة دلوقتي') +
+      '</strong><p>لسه مفيش مقدم خدمة معتمد في القسم ده. هنضيف الخدمات أول ما تتعتمد.</p></div>';
   }
 
   return filtered.map((item) => {
@@ -419,9 +425,7 @@ function homeOfferBanner() {
   const text = pick ? pick.text : "الدفع عند الاستلام، ورسوم التوصيل نقدًا للمندوب.";
   const sub = pick ? "عرض من وصلة" : "كل خدمات يومك، من مكان واحد.";
   const inner = `<span class="hm-off-ico" aria-hidden="true">${GIFT_SVG}</span><span class="hm-off-txt"><strong>${escapeHTML(text)}</strong><small>${escapeHTML(sub)}</small></span>`;
-  return pick
-    ? `<button type="button" class="hm-offer" data-action="offer" data-offer-id="${escapeHTML(String(pick.id))}" data-sector="${escapeHTML(pick.sector || "")}">${inner}</button>`
-    : `<div class="hm-offer">${inner}</div>`;
+  return `<div class="hm-offer">${inner}</div>`;
 }
 
 function homeViewB() {
@@ -464,7 +468,6 @@ function homeView() {
       </div>
     </section>
 
-    ${offerTicker()}
     ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
 
     <section class="section-block" id="sectors">
@@ -503,7 +506,17 @@ function sectorView() {
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
-  const trust = { maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"], car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"], nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"], delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"] }[sector.code];
+  const trust = {
+    maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"],
+    car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"],
+    nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"],
+    delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"],
+    market: ["بقالة وخضار", "الدفع عند الاستلام", "توصيل لبابك"],
+    shop: ["أدوات ومنوعات", "الدفع عند الاستلام", "توصيل لبابك"],
+    food: ["أكل ومطاعم", "الدفع عند الاستلام", "توصيل لبابك"],
+    clinic: ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
+    education: ["مدرسين قريبين", "حصص أونلاين وحضوري", "الدفع للمدرس"]
+  }[sector.code];
   const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${SEC_ART[sector.code] || ""}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
   return `
     <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
@@ -2392,11 +2405,6 @@ function supportView() {
     <section class="support-page">
       <div class="support-head"><span class="eyebrow">خدمة العملاء</span><h1>محتاج مساعدة؟</h1><p>هنا هتلاقي إجابات الأسئلة الشائعة وطريقة التواصل معانا.</p></div>
       ${supportContactCard()}
-      <form class="support-form" data-form="support-draft" novalidate>
-        <label>اكتب مشكلتك أو سؤالك<textarea name="msg" rows="4" maxlength="500" placeholder="مثال: عايز أسأل عن طلب..." disabled></textarea></label>
-        <button class="btn btn-primary" type="button" disabled>الإرسال قريبًا</button>
-        <small class="muted">الإرسال من هنا غير متاح حاليًا.</small>
-      </form>
       <h2 class="support-h">أسئلة شائعة</h2>
       <div class="support-faq">${faq.map((f) => `<details><summary>${escapeHTML(f[0])}</summary><p>${escapeHTML(f[1])}</p></details>`).join("")}</div>
       <div class="support-links"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></div>
@@ -2645,6 +2653,37 @@ function openSectorPage(code) {
   state.view = "sector";
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+// One search box over every shelf. The market is asked first, then تسوق when the
+// market has nothing, so a household item is never hidden behind a sector. The term
+// stays in the address bar, so a refresh or a shared link repeats the same search.
+async function runHomeSearch(term) {
+  const clean = String(term || "").trim().slice(0, 60);
+  if (!clean) return;
+  const sector = SECTORS.find((entry) => entry.title.includes(clean) || clean.includes(entry.title));
+  if (sector) {
+    openSectorPage(sector.code);
+    if (sector.code === "market" || sector.code === "shop") { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector") render(); }
+    return;
+  }
+  state.storeSearch.market = { q: clean };
+  openSectorPage("market");
+  state.sectorLoading = true; render(); await ensureProducts();
+  await runStoreSearch("market", true, { q: clean });
+  let empty = !(((state.storeSearch.market && state.storeSearch.market.ids) || []).length);
+  if (empty) {
+    state.storeSearch.shop = { q: clean };
+    openSectorPage("shop");
+    state.sectorLoading = true; render(); await ensureProducts();
+    await runStoreSearch("shop", true, { q: clean });
+    empty = !(((state.storeSearch.shop && state.storeSearch.shop.ids) || []).length);
+  }
+  // The search is over: the spinner must stop, and an empty result has to say so.
+  state.sectorLoading = false;
+  if (state.view === "sector") render();
+  try { history.replaceState(null, "", "/?q=" + encodeURIComponent(clean)); } catch { /* the search still ran */ }
+  return empty;
 }
 
 // Customer data is loaded once, in parallel, and cached. Opening a section renders at once from the cache;
@@ -2904,6 +2943,12 @@ async function afterLogin() {
     showToast("تم تسجيل الدخول، لكن تعذر مزامنة موافقات السياسات. ستُعاد المحاولة لاحقًا.", "error");
   }
   if (state.profile?.role === "admin") await loadRoadmapAudit();
+
+  // A shared search link opens the same search after a refresh.
+  const sharedQuery = new URLSearchParams(location.search).get("q");
+  if (sharedQuery && sharedQuery.trim()) {
+    try { await runHomeSearch(sharedQuery); } catch { /* the search page still renders */ }
+  }
 
   state.modal = null;
   if (state.pendingService && state.profile?.role === "customer") {
@@ -4202,6 +4247,9 @@ root.addEventListener("click", async (event) => {
           if (state.view === "sector" && state.activeSector === code) { if (cached) renderIfIdle(); else render(); }
         }
       }
+    } else if (action === "clear-search") {
+      state.search = "";
+      render();
     } else if (action === "reload") {
       await loadCatalog();
       render();
@@ -4233,24 +4281,7 @@ root.addEventListener("submit", async (event) => {
     if (form.dataset.form === "home-search") {
       const term = String(new FormData(form).get("q") || "").trim();
       if (!term) return;
-      const sector = SECTORS.find((entry) => entry.title.includes(term) || term.includes(entry.title));
-      if (sector) {
-        openSectorPage(sector.code);
-        if (sector.code === "market" || sector.code === "shop") { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector") render(); }
-        return;
-      }
-      // One search box over both product sectors: the market first, then تسوق when
-      // the market has nothing, so a household item is never hidden behind a sector.
-      state.storeSearch.market = { q: term };
-      openSectorPage("market");
-      state.sectorLoading = true; render(); await ensureProducts();
-      await runStoreSearch("market", true, { q: term });
-      if (!((state.storeSearch.market && state.storeSearch.market.ids) || []).length) {
-        state.storeSearch.shop = { q: term };
-        openSectorPage("shop");
-        state.sectorLoading = true; render(); await ensureProducts();
-        await runStoreSearch("shop", true, { q: term });
-      }
+      await runHomeSearch(term);
       return;
     }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
