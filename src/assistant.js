@@ -49,6 +49,13 @@ function categoryOf(text) {
   return null;
 }
 
+function countLabel(n) {
+  if (n === 1) return "صنف واحد";
+  if (n === 2) return "صنفين";
+  if (n >= 3 && n <= 10) return `${n} أصناف`;
+  return `${n} صنف`;
+}
+
 function money(n) {
   return `${new Intl.NumberFormat("ar-EG").format(Math.round(Number(n) || 0))} ج.م`;
 }
@@ -58,11 +65,13 @@ export function budgetPlan(budget, products) {
   const pool = (products || [])
     .filter((p) => p && p.name && Number(p.price_egp) > 0 && Number(p.stock) > 0)
     .map((p) => ({ ...p, effective: Number(p.discount_price_egp) || Number(p.price_egp) }))
-    .sort((a, b) => b.effective - a.effective);
+    // A budget answer should look like a shopping list, not one expensive thing: cheapest
+    // first fills more of the list, and the market comes before the rest.
+    .sort((a, b) => (a.category === "market" ? 0 : 1) - (b.category === "market" ? 0 : 1) || a.effective - b.effective);
   const picked = [];
   let left = budget;
   for (const item of pool) {
-    if (item.effective <= left && picked.length < 6) {
+    if (item.effective <= left && picked.length < 8) {
       picked.push(item);
       left -= item.effective;
     }
@@ -105,7 +114,7 @@ export function answer(text, data) {
       return { reply: `مفيش حاجة في الكتالوج بسعر ${money(budget)} أو أقل دلوقتي. الأرخص المتاح أعلى من كده، ومش هألف لك سعر.`, cards: [] };
     }
     return {
-      reply: `بـ${money(budget)} تقدر تجيب ${picked.length} صنف من اللي متاح فعلاً، وتفضل معاك ${money(left)}. دي الأصناف بسعرها المسجل:`,
+      reply: `بـ${money(budget)} تقدر تجيب ${countLabel(picked.length)} من اللي متاح فعلاً، وتفضل معاك ${money(left)}. دي الأصناف بسعرها المسجل:`,
       cards: picked.map((p) => ({ name: p.name, price: p.effective, meta: p.category === "food" ? "مطاعم" : p.category === "supplies" ? "مستلزمات" : "سوبر ماركت" }))
     };
   }
