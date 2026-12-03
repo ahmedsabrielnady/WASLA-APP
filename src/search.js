@@ -66,6 +66,8 @@ export function scoreItem(query, fields) {
     for (const w of hayWords) {
       if (w === token) { best = Math.max(best, 100); continue; }
       if (w.startsWith(token)) { best = Math.max(best, 70); continue; }
+      // The typed word can also be longer than the shelf word: "زيتو" should reach "زيت".
+      if (w.length >= 3 && token.startsWith(w)) { best = Math.max(best, 60); continue; }
       if (token.length >= 3 && w.includes(token)) { best = Math.max(best, 50); }
     }
     if (best === 0 && hay.includes(token)) best = 50;

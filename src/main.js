@@ -289,6 +289,11 @@ function updateSuggestions(target) {
   if (!box) return;
   clearTimeout(suggestTimer);
   const value = target.value;
+  // Products arrive lazily; a suggestion list is worth one load, not a dead box.
+  if (!state.products && value.trim().length >= 2 && !state.productsLoading) {
+    state.productsLoading = true;
+    ensureProducts().catch(() => {}).finally(() => { state.productsLoading = false; });
+  }
   suggestTimer = setTimeout(() => {
     const html = searchSuggestionsHtml(value);
     box.innerHTML = html;
