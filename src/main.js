@@ -273,7 +273,10 @@ function searchSuggestionsHtml(term) {
   const cats = rankItems(q, SECTORS, (sec) => [sec.title, SECTOR_BLURB[sec.code] || "", synonymsFor(sec.code)], { limit: 3, fuzzy: false });
   const svc = rankItems(q, filterOrderableServices(state.services), (item) => [item.name, sectorLabel(item.sector), item.keywords || []], { limit: 4, fuzzy: false });
   const prods = rankItems(q, state.products || [], (prod) => [prod.name, prod.keywords || []], { limit: 4, fuzzy: false });
-  if (!cats.length && !svc.length && !prods.length) return "";
+  // The assistant row is the escape hatch, so it appears even when nothing matched yet.
+  if (!cats.length && !svc.length && !prods.length) {
+    return `<div class="sug-group" role="group" aria-label="مساعد وصلة"><button type="button" class="sug-row sug-ask" role="option" data-action="assist-ask" data-term="${escapeHTML(q)}"><span class="sug-txt"><strong>اسأل مساعد وصلة: ${escapeHTML(q)}</strong><small>ميزانية، عرض، أو سعر</small></span></button></div>`;
+  }
   const catHtml = cats.map(({ item }) => `<button type="button" class="sug-row sug-cat" role="option" data-action="sector" data-sector="${escapeHTML(item.code)}"><span class="sug-ico" aria-hidden="true">${sectorIconSvg(item.code)}</span><span class="sug-txt"><strong>${escapeHTML(item.title)}</strong><small>قسم</small></span></button>`).join("");
   const svcHtml = svc.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-service" data-item-id="${Number(item.id)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(sectorLabel(item.sector))}</small></span></button>`).join("");
   const prodHtml = prods.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-term" data-term="${escapeHTML(item.name)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(formatEGP(item.price_egp))}</small></span></button>`).join("");
