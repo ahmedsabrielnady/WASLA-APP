@@ -449,7 +449,6 @@ function homeViewB() {
       ${homeSectorGrid()}
     </section>
     ${homeLastOrder()}
-    ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
   `;
 }
 
@@ -467,7 +466,6 @@ function homeView() {
       </div>
     </section>
 
-    ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
 
     <section class="section-block" id="sectors">
       <h2 class="sec-title">الأقسام</h2>
