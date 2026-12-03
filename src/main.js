@@ -296,9 +296,14 @@ function updateSuggestions(target) {
   clearTimeout(suggestTimer);
   const value = target.value;
   // Products arrive lazily; a suggestion list is worth one load, not a dead box.
+  const draw = () => {
+    const html = searchSuggestionsHtml(target.value);
+    box.innerHTML = html;
+    box.hidden = !html;
+  };
   if (!state.products && value.trim().length >= 2 && !state.productsLoading) {
     state.productsLoading = true;
-    ensureProducts().catch(() => {}).finally(() => { state.productsLoading = false; });
+    ensureProducts().then(draw).catch(() => {}).finally(() => { state.productsLoading = false; });
   }
   suggestTimer = setTimeout(() => {
     const html = searchSuggestionsHtml(value);
