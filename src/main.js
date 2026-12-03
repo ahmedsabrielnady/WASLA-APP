@@ -288,7 +288,9 @@ function updateSuggestions(target) {
   const isStore = target.matches?.("[data-store-q]");
   const isSector = target.matches?.("[data-search]");
   if (!isHome && !isStore && !isSector) return;
-  const scope = isHome ? target.closest("form") : isStore ? target.closest(".store-search") : target.closest("section");
+  const scope = isHome
+    ? target.closest(".hm-hero") || target.closest("section") || document
+    : isStore ? target.closest(".store-search") : target.closest("section");
   const box = scope && scope.querySelector("[data-suggest]");
   if (!box) return;
   clearTimeout(suggestTimer);
