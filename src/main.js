@@ -4525,6 +4525,9 @@ root.addEventListener("submit", async (event) => {
         state.sectorLoading = true; render(); await ensureProducts();
         await runStoreSearch("shop", true, { q: term });
       }
+      // The search owns the screen now; a stuck loading flag would leave skeletons behind it.
+      state.sectorLoading = false;
+      render();
       return;
     }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }

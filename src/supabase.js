@@ -2075,8 +2075,14 @@ export const dataApi = {
     const list = Array.isArray(scored) ? scored : [];
     const ids = list.map((row) => Number(row.id)).filter((n) => Number.isInteger(n));
     if (!ids.length) return { rows: [], fuzzy: false };
-    const rows = await this.getProductsByIds(ids);
-    const byId = new Map(rows.map((row) => [Number(row.id), row]));
+    // Hydrate through the public read path: a visitor has no session token, and search must not
+    // go empty just because of that.
+    let rows = [];
+    try {
+      rows = await request(`/rest/v1/products?${new URLSearchParams({ select: PRODUCT_SELECT, id: `in.(${ids.join(",")})` })}`, { token: null });
+    } catch { rows = []; }
+    if (!Array.isArray(rows) || !rows.length) rows = await this.getProductsByIds(ids);
+    const byId = new Map((Array.isArray(rows) ? rows : []).map((row) => [Number(row.id), row]));
     const best = Number(list[0]?.score) || 0;
     return { rows: ids.map((id) => byId.get(id)).filter(Boolean), fuzzy: best < 0.8 };
   },
