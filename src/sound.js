@@ -52,11 +52,12 @@ export async function playNotificationSound() {
   return true;
 }
 
-function newestId(list) {
+// Notification ids are UUIDs, so "newest" is the newest created_at, not the biggest number.
+function newestStamp(list) {
   let max = 0;
   for (const item of list || []) {
-    const id = Number(item && item.id);
-    if (Number.isFinite(id) && id > max) max = id;
+    const t = Date.parse(item && item.created_at) || 0;
+    if (t > max) max = t;
   }
   return max;
 }
@@ -65,7 +66,7 @@ function newestId(list) {
 // The first load only records the baseline, so a reload never beeps for old notifications.
 export function noteNotifications(list, options = {}) {
   const play = options.play || playNotificationSound;
-  const max = newestId(list);
+  const max = newestStamp(list);
   if (!max) return false;
   let last = 0;
   try { last = Number(localStorage.getItem(SEEN_KEY) || 0) || 0; } catch { last = 0; }
