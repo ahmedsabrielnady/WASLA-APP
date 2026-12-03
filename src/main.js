@@ -34,6 +34,7 @@ const state = {
     ? new URLSearchParams(location.search).get("view")
     : new URLSearchParams(location.search).get("store") ? "store" : "home",
   store: null,
+  storeAll: {},
   ratingStats: null,
   myRatings: {},
   modal: null,
@@ -1663,6 +1664,7 @@ async function runStoreSearch(key, reset, over = {}) {
   const aisleInput = root.querySelector(`[data-store-aisle="${key}"]`);
   if (aisleInput && aisleInput.value !== aisle) aisleInput.value = aisle;
   const offset = reset ? 0 : prev.offset || 0;
+  state.storeAll = { ...(state.storeAll || {}), [key]: false };
   state.storeSearch[key] = { ...prev, q, aisle, seller, loading: true, ids: reset ? prev.ids : prev.ids || [] };
   render();
   try {
@@ -1858,15 +1860,18 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
   const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
   const searching = Boolean(ss?.q);
+  const allMode = Boolean(state.storeAll?.[sectorKey]);
   // A seller filter turns the sector straight into a list of that seller's products.
   const sellerActive = Boolean(state.storeSeller?.[sectorKey]);
-  const showTiles = Boolean(def) && !group && !searching && !sellerActive;
-  const items = ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : def ? [] : all.slice(0, 24);
+  const showTiles = Boolean(def) && !group && !searching && !sellerActive && !allMode;
+  const items = allMode ? all : ss?.ids ? ss.ids.map((id) => all.find((p) => Number(p.id) === id)).filter(Boolean) : def ? [] : all.slice(0, 24);
   const aisleNow = ss?.aisle || "";
   const groupAisles = group ? group.aisles.join(",") : def ? sectorAisles(sectorKey).join(",") : "";
   const placeholder = category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : group ? `دوّر في ${group.label}...` : sectorKey === "shop" ? "دوّر على منتج... مقلاة، تيشيرت" : "دوّر على منتج... زيت، رز، جبنة";
   const groupChips = def && (group || searching || sellerActive) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
-  const aisleChips = group && group.aisles.filter((a) => a !== "none").length > 1 ? `<div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(group.aisles.filter((a) => a !== "none").map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div>` : "";
+  // The shelf row is only useful when its labels say something the group name does not.
+  const extraAisles = group ? group.aisles.filter((a) => a !== "none" && aisleLabel(a) !== group.label) : [];
+  const aisleChips = group && extraAisles.length > 1 ? `<div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(extraAisles.map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div>` : "";
   const sellerNow = state.storeSeller?.[sectorKey] || "";
   const sellerScope = group ? group.aisles : def ? sectorAisles(sectorKey) : null;
   const sellerNames = sellersForCategory(category, sellerScope);
@@ -1878,7 +1883,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
         ${def ? `<input type="hidden" data-store-aisle="${sectorKey}" value="${escapeHTML(aisleNow || groupAisles)}">` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
-        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? "لسه مفيش منتجات هنا" : "مفيش حاجة بالاسم ده"}</strong><p>${group && !searching ? "التجار بيضيفوا منتجاتهم تدريجيًا. جرّب قسم تاني." : "جرّب كلمة تانية، أو اختار قسم من الأقسام اللي فوق."}</p>${searching ? `<div class="grp-bar grp-bar-flat">${SECTORS.filter((sec) => ["market", "shop", "food"].includes(sec.code)).map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div>` : ""}</div>` : ""}
+        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? `لسه مفيش منتجات في ${escapeHTML(group.label)}` : `مفيش حاجة بالاسم ده في ${escapeHTML(def ? def.title : title)}`}</strong><p>${group && !searching ? `الأصناف اللي مش متسجلة في القسم ده بتظهر في ${escapeHTML(def ? def.title : title)} كله.` : "جرّب كلمة تانية، أو اختار قسم من الأقسام اللي فوق."}</p>${group && !searching ? `<button type="button" class="btn btn-outline btn-small" data-action="store-all" data-category="${escapeHTML(sectorKey)}">اعرض كل ${escapeHTML(def ? def.title : title)}</button>` : ""}${searching ? `<div class="grp-bar grp-bar-flat">${SECTORS.filter((sec) => ["market", "shop", "food"].includes(sec.code)).map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div>` : ""}</div>` : ""}
         ${searching && ss?.fuzzy && items.length ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : ""}
       </div>`;
   const tiles = showTiles ? `<div class="grp-grid">${def.groups.map((g) => `<button type="button" class="grp-tile" data-aisle-ico="${escapeHTML(g.aisles[0] === "none" ? "other" : g.aisles[0])}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}"><span class="grp-art product-art">${aisleArt(g.aisles[0] === "none" ? "other" : g.aisles[0])}</span><strong>${escapeHTML(g.label)}</strong>${g.sub ? `<small>${escapeHTML(g.sub)}</small>` : ""}</button>`).join("")}</div>` : "";
@@ -4057,11 +4062,20 @@ root.addEventListener("click", async (event) => {
     } else if (action === "store-group") {
       const key = button.dataset.category;
       const code = button.dataset.group || "";
+      state.storeAll = { ...(state.storeAll || {}), [key]: false };
       state.storeGroup = { ...(state.storeGroup || {}), [key]: code };
       const g = storeGroup(key, code);
       if (g) await runStoreSearch(key, true, { q: "", aisle: g.aisles.join(",") });
       else { state.storeSearch[key] = undefined; state.storeSeller = { ...(state.storeSeller || {}), [key]: "" }; render(); }
       window.scrollTo({ top: 0 });
+    } else if (action === "store-all") {
+      const key = button.dataset.category;
+      state.storeAll = { ...(state.storeAll || {}), [key]: true };
+      state.storeGroup = { ...(state.storeGroup || {}), [key]: "" };
+      state.storeSearch = { ...(state.storeSearch || {}), [key]: undefined };
+      state.storeSeller = { ...(state.storeSeller || {}), [key]: "" };
+      render();
+      root.querySelector(`.store-panel[data-theme="${key}"]`)?.scrollIntoView({ block: "start" });
     } else if (action === "store-seller") {
       const key = button.dataset.category;
       const seller = button.dataset.seller || "";
