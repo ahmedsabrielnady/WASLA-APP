@@ -5,6 +5,7 @@ import { authApi, dataApi } from "./supabase.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { rankItems, normalizeArabic } from "./search.js";
+import { answer as assistantAnswer } from "./assistant.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
@@ -83,6 +84,7 @@ const state = {
   clinicDay: "",
   clinicSlots: [],
   products: null,
+  assistant: { open: false, messages: [] },
   deliveryQueue: null,
   cash: { summary: null, rows: {}, ledger: null },
   deliveryPromo: null,
@@ -275,7 +277,8 @@ function searchSuggestionsHtml(term) {
   const catHtml = cats.map(({ item }) => `<button type="button" class="sug-row sug-cat" role="option" data-action="sector" data-sector="${escapeHTML(item.code)}"><span class="sug-ico" aria-hidden="true">${sectorIconSvg(item.code)}</span><span class="sug-txt"><strong>${escapeHTML(item.title)}</strong><small>قسم</small></span></button>`).join("");
   const svcHtml = svc.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-service" data-item-id="${Number(item.id)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(sectorLabel(item.sector))}</small></span></button>`).join("");
   const prodHtml = prods.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-term" data-term="${escapeHTML(item.name)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(formatEGP(item.price_egp))}</small></span></button>`).join("");
-  return `<div class="sug-group" role="group" aria-label="أقسام">${catHtml}</div>${svcHtml || prodHtml ? `<div class="sug-group" role="group" aria-label="خدمات ومنتجات">${svcHtml}${prodHtml}</div>` : ""}`;
+  const askRow = `<div class="sug-group" role="group" aria-label="مساعد وصلة"><button type="button" class="sug-row sug-ask" role="option" data-action="assist-ask" data-term="${escapeHTML(q)}"><span class="sug-txt"><strong>اسأل مساعد وصلة: ${escapeHTML(q)}</strong><small>ميزانية، عرض، أو سعر</small></span></button></div>`;
+  return `<div class="sug-group" role="group" aria-label="أقسام">${catHtml}</div>${svcHtml || prodHtml ? `<div class="sug-group" role="group" aria-label="خدمات ومنتجات">${svcHtml}${prodHtml}</div>` : ""}${askRow}`;
 }
 
 let suggestTimer = null;
@@ -2552,6 +2555,7 @@ function render() {
       <small>وصلة · شبين القناطر</small>
     </footer>
     ${bottomNav()}
+    ${assistantView()}
     ${modalView()}
     ${productSheetView()}
   `;
@@ -3831,6 +3835,16 @@ root.addEventListener("click", async (event) => {
         showToast("ضفناهم للسلة تاني.", "info");
         openSectorPage(category);
       }
+    } else if (action === "assist-open") {
+      state.assistant = { open: true, messages: (state.assistant && state.assistant.messages) || [] };
+      render();
+      setTimeout(() => root.querySelector("#assist-input")?.focus(), 30);
+    } else if (action === "assist-close") {
+      state.assistant = { ...(state.assistant || {}), open: false };
+      render();
+    } else if (action === "assist-ask") {
+      const term = button.dataset.term || "";
+      await runAssistant(term);
     } else if (action === "suggest-service") {
       const id = button.dataset.itemId;
       const item = filterOrderableServices(state.services).find((entry) => String(entry.id) === String(id));
@@ -4413,6 +4427,12 @@ root.addEventListener("submit", async (event) => {
       // The search owns the screen now; a stuck loading flag would leave skeletons behind it.
       state.sectorLoading = false;
       render();
+      return;
+    }
+    if (form.dataset.form === "assistant") {
+      const text = String(new FormData(form).get("q") || "").trim();
+      if (!text) return;
+      await runAssistant(text);
       return;
     }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
