@@ -1946,6 +1946,11 @@ async function loadStore(slug) {
   state.store = { slug: clean, loading: true, error: "", merchant: null, products: [] };
   render();
   try {
+    // A provider who opens his own store link lands here, not on the account page, so his provider row is not
+    // loaded yet and the shelf would talk about him instead of to him. Read it before the first paint.
+    if (state.session && !state.providerRecord && ["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) {
+      try { state.providerRecord = (await dataApi.getProviderWorkspace()).provider || null; } catch { /* the visitor line is still correct for anyone else */ }
+    }
     const merchant = await dataApi.getStorePublic(clean);
     if (!merchant) {
       state.store = { slug: clean, loading: false, error: "notfound", merchant: null, products: [] };
@@ -1978,7 +1983,7 @@ function storePageView() {
   }
   const m = s.merchant;
   // The owner reads his own store page too, so an empty shelf must speak to him, not about him.
-  const mine = Boolean(state.providerRecord?.id && String(state.providerRecord.id) === String(m.id));
+  const mine = Boolean(state.providerRecord && (String(state.providerRecord.id || "") === String(m.id || "") || (state.providerRecord.store_slug && String(state.providerRecord.store_slug) === String(m.store_slug || ""))));
   const list = Array.isArray(s.products) ? s.products : [];
   const cats = [...new Set(list.map((p) => p.category || "market"))];
   const groups = cats.map((cat) => {
