@@ -182,15 +182,22 @@ function unreadNotifCount() {
 }
 
 // A notification that lands while the page is open must say so on screen, not only change a dot.
-let lastAlertedNotifId = 0;
+const notifStamp = (n) => Date.parse(n && n.created_at) || 0;
+let lastAlertedStamp = 0;
 let notifBaselineSet = false;
 function alertNewNotifications() {
   const list = Array.isArray(state.notifications) ? state.notifications : [];
-  const max = list.reduce((m, n) => Math.max(m, Number(n.id) || 0), 0);
-  if (!notifBaselineSet) { notifBaselineSet = true; lastAlertedNotifId = max; return; }
-  if (max <= lastAlertedNotifId) return;
-  const fresh = list.filter((n) => (Number(n.id) || 0) > lastAlertedNotifId);
-  lastAlertedNotifId = max;
+  const max = list.reduce((m, n) => Math.max(m, notifStamp(n)), 0);
+  if (!max) return;
+  if (!notifBaselineSet) {
+    notifBaselineSet = true;
+    // Opening the page must not replay old alerts; only something from the last couple of minutes is news.
+    if (Date.now() - max > 120000) { lastAlertedStamp = max; return; }
+    lastAlertedStamp = 0;
+  }
+  if (max <= lastAlertedStamp) return;
+  const fresh = list.filter((n) => notifStamp(n) > lastAlertedStamp).sort((a, b) => notifStamp(b) - notifStamp(a));
+  lastAlertedStamp = max;
   const top = fresh[0] || {};
   const label = NOTIFICATION_TEXT[top.kind] || "عندك تنبيه جديد";
   showToast(top.info ? `${label} ${top.info}` : label, "info");
