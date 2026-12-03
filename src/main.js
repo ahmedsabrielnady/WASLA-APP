@@ -5,6 +5,7 @@ import { authApi, dataApi } from "./supabase.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { rankItems, normalizeArabic } from "./search.js";
+import { answer as assistantAnswer } from "./assistant.js";
 import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
@@ -84,6 +85,7 @@ const state = {
   clinicDay: "",
   clinicSlots: [],
   products: null,
+  assistant: { open: false, messages: [] },
   deliveryQueue: null,
   cash: { summary: null, rows: {}, ledger: null },
   deliveryPromo: null,
@@ -279,7 +281,8 @@ function searchSuggestionsHtml(term) {
   const catHtml = cats.map(({ item }) => `<button type="button" class="sug-row sug-cat" role="option" data-action="sector" data-sector="${escapeHTML(item.code)}"><span class="sug-ico" aria-hidden="true">${sectorIconSvg(item.code)}</span><span class="sug-txt"><strong>${escapeHTML(item.title)}</strong><small>قسم</small></span></button>`).join("");
   const svcHtml = svc.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-service" data-item-id="${Number(item.id)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(sectorLabel(item.sector))}</small></span></button>`).join("");
   const prodHtml = prods.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-term" data-term="${escapeHTML(item.name)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(formatEGP(item.price_egp))}</small></span></button>`).join("");
-  return `<div class="sug-group" role="group" aria-label="أقسام">${catHtml}</div>${svcHtml || prodHtml ? `<div class="sug-group" role="group" aria-label="خدمات ومنتجات">${svcHtml}${prodHtml}</div>` : ""}`;
+  const askRow = `<div class="sug-group" role="group" aria-label="مساعد وصلة"><button type="button" class="sug-row sug-ask" role="option" data-action="assist-ask" data-term="${escapeHTML(q)}"><span class="sug-txt"><strong>اسأل مساعد وصلة: ${escapeHTML(q)}</strong><small>ميزانية، عرض، أو سعر</small></span></button></div>`;
+  return `<div class="sug-group" role="group" aria-label="أقسام">${catHtml}</div>${svcHtml || prodHtml ? `<div class="sug-group" role="group" aria-label="خدمات ومنتجات">${svcHtml}${prodHtml}</div>` : ""}${askRow}`;
 }
 
 let suggestTimer = null;
@@ -2657,6 +2660,55 @@ window.addEventListener("popstate", () => {
   applyRoute(parseRoute(location.pathname, location.search));
 });
 
+// مساعد وصلة: سطح محادثة صغير، بيجاوب من نفس بيانات الصفحة (منتجات، خدمات، عروض).
+function assistantView() {
+  const a = state.assistant || {};
+  const messages = a.messages || [];
+  const panel = a.open ? `
+    <section class="assist-panel" role="dialog" aria-label="مساعد وصلة" aria-modal="false">
+      <header class="assist-head">
+        <strong>مساعد وصلة</strong>
+        <button type="button" class="assist-close" data-action="assist-close" aria-label="إغلاق المساعد">×</button>
+      </header>
+      <div class="assist-log" role="log" aria-live="polite">
+        ${messages.length ? messages.map((m) => `
+          <div class="assist-msg assist-${m.role}">
+            <p>${escapeHTML(m.text)}</p>
+            ${(m.cards || []).length ? `<div class="assist-cards">${m.cards.map((c) => `
+              <div class="assist-card"><strong>${escapeHTML(c.name)}</strong><span>${c.price ? escapeHTML(formatEGP(c.price)) : escapeHTML(c.meta || "")}</span>${c.price ? `<small>${escapeHTML(c.meta || "")}</small>` : ""}</div>`).join("")}</div>` : ""}
+          </div>`).join("") : '<div class="assist-msg assist-bot"><p>اسألني عن أي حاجة في وصلة: منتج بسعره، ميزانية معاك، أو العروض المنشورة. اللي مش في البيانات مش هألفه.</p></div>'}
+      </div>
+      <form class="assist-form" data-form="assistant" novalidate>
+        <label class="sr-only" for="assist-input">اكتب سؤالك</label>
+        <input id="assist-input" name="q" maxlength="120" placeholder="مثال: معايا ٣٠٠ جنيه أطلب إيه؟" autocomplete="off">
+        <button class="btn btn-primary btn-small" type="submit">اسأل</button>
+      </form>
+      <a class="assist-support" href="./support.html">كلم حد من الدعم</a>
+    </section>` : "";
+  return `
+    <button type="button" class="assist-fab" data-action="assist-open" aria-label="افتح مساعد وصلة" ${a.open ? "hidden" : ""}>مساعد وصلة</button>
+    ${panel}`;
+}
+
+async function runAssistant(text) {
+  const question = String(text || "").trim();
+  if (!question) return;
+  state.assistant = { open: true, messages: [...((state.assistant && state.assistant.messages) || []), { role: "user", text: question }] };
+  render();
+  if (!Array.isArray(state.products)) {
+    try { await ensureProducts(); } catch { /* the answer says what is missing instead of guessing */ }
+  }
+  const result = assistantAnswer(question, {
+    products: Array.isArray(state.products) ? state.products : [],
+    services: filterOrderableServices(state.services),
+    offers: Array.isArray(state.offers) ? state.offers : []
+  });
+  state.assistant = { open: true, messages: [...(state.assistant.messages || []), { role: "bot", text: result.reply, cards: result.cards }] };
+  render();
+  const log = root.querySelector(".assist-log");
+  if (log) log.scrollTop = log.scrollHeight;
+}
+
 function render() {
   startNotificationWatch();
   const view = state.view === "orders" ? ordersView()
@@ -2679,6 +2731,7 @@ function render() {
       <small>وصلة · شبين القناطر</small>
     </footer>
     ${bottomNav()}
+    ${assistantView()}
     ${modalView()}
     ${productSheetView()}
   `;
@@ -3936,6 +3989,16 @@ root.addEventListener("click", async (event) => {
         showToast("ضفناهم للسلة تاني.", "info");
         openSectorPage(category);
       }
+    } else if (action === "assist-open") {
+      state.assistant = { open: true, messages: (state.assistant && state.assistant.messages) || [] };
+      render();
+      setTimeout(() => root.querySelector("#assist-input")?.focus(), 30);
+    } else if (action === "assist-close") {
+      state.assistant = { ...(state.assistant || {}), open: false };
+      render();
+    } else if (action === "assist-ask") {
+      const term = button.dataset.term || "";
+      await runAssistant(term);
     } else if (action === "suggest-service") {
       const id = button.dataset.itemId;
       const item = filterOrderableServices(state.services).find((entry) => String(entry.id) === String(id));
@@ -4533,6 +4596,12 @@ root.addEventListener("submit", async (event) => {
       // The search owns the screen now; a stuck loading flag would leave skeletons behind it.
       state.sectorLoading = false;
       render();
+      return;
+    }
+    if (form.dataset.form === "assistant") {
+      const text = String(new FormData(form).get("q") || "").trim();
+      if (!text) return;
+      await runAssistant(text);
       return;
     }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }

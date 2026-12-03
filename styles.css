@@ -2713,3 +2713,50 @@ html[data-theme=dark] .hm-cta-secondary { background: #2b1d15; border-color: #45
   color: #3d3560;
   font-size: 14px;
 }
+
+/* مساعد وصلة: زر صغير ثابت ولوحة محادثة. */
+.assist-fab {
+  position: fixed;
+  inset-inline-start: 16px;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #6b4dff, #9b5cff);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 10px 22px rgba(107, 77, 255, .28);
+  cursor: pointer;
+}
+.assist-fab[hidden] { display: none; }
+.assist-panel {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  z-index: 61;
+  max-height: min(70vh, 560px);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 18px 48px rgba(20, 16, 60, .22);
+  overflow: hidden;
+}
+.assist-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #f6f5ff; border-bottom: 1px solid #eceafb; }
+.assist-close { border: 0; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; color: #4b4468; }
+.assist-log { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.assist-msg p { margin: 0; font-size: 15px; line-height: 1.7; }
+.assist-msg.assist-user { align-self: flex-start; background: #efeaff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; max-width: 88%; }
+.assist-msg.assist-bot { background: #f7f7fb; border-radius: 14px 14px 14px 4px; padding: 10px 12px; }
+.assist-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.assist-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid #eceaf6; border-radius: 12px; background: #fff; }
+.assist-card strong { font-size: 15px; }
+.assist-card span { font-size: 14px; font-weight: 700; color: #1f7a52; }
+.assist-card small { font-size: 12px; color: #6b6b80; }
+.assist-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #eceafb; }
+.assist-form input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #dcd9ee; border-radius: 12px; font: inherit; }
+.assist-support { display: block; padding: 10px 14px 14px; font-size: 13px; color: #6b4dff; text-align: center; }
+.sug-ask .sug-txt small { color: #6b4dff; }
