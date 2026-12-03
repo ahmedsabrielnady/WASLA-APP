@@ -5553,7 +5553,9 @@ function syncFooterPill() {
   const pr = pill.getBoundingClientRect();
   // Test the footer's text lines, not its padded box: the footer keeps a tall empty band at
   // the bottom for the pill and the bottom nav, so the box alone says nothing.
-  const lines = footer.querySelectorAll(".footer-brand, p, small, a, .footer-policy-links");
+  // Only text-bearing leaves: the brand and link rows are full-width flex boxes whose
+  // centred content is what actually matters.
+  const lines = footer.querySelectorAll("p, small, a");
   let collide = false;
   for (const line of lines) {
     const r = line.getBoundingClientRect();
