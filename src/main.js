@@ -1971,6 +1971,8 @@ function storePageView() {
     return `<section class="page-panel store-panel" id="store-page"><div class="empty-state"><strong>${missing ? "الرابط ده مش موجود" : "تعذر فتح المتجر"}</strong><p>${missing ? "اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه." : "الاتصال ضعيف أو مقطوع. جرّب تحديث الصفحة."}</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
   }
   const m = s.merchant;
+  // The owner reads his own store page too, so an empty shelf must speak to him, not about him.
+  const mine = Boolean(state.providerRecord?.id && String(state.providerRecord.id) === String(m.id));
   const list = Array.isArray(s.products) ? s.products : [];
   const cats = [...new Set(list.map((p) => p.category || "market"))];
   const groups = cats.map((cat) => {
@@ -1981,9 +1983,11 @@ function storePageView() {
   return `<section class="page-panel store-panel" id="store-page" data-store-slug="${escapeHTML(m.store_slug)}">
     <div class="sector-back"><button class="back-link" type="button" data-action="home">› الرئيسية</button></div>
     ${storeHeadCard(m.display_name)}
-    <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span><span>${(() => { const rs = state.ratingStats?.byMerchant?.[String(m.id)]; return rs && rs.n ? `★ ${escapeHTML(String(rs.avg))} من ٥ · ${escapeHTML(String(rs.n))} تقييم` : "لسه مفيش تقييمات"; })()}</span></div>
+    <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span><span>${(() => { const rs = state.ratingStats?.byMerchant?.[String(m.id)]; return rs && rs.n ? `★ ${escapeHTML(String(rs.avg))} من ٥ · ${escapeHTML(String(rs.n))} تقييم` : (mine ? "لسه محدش قيّم متجرك" : "لسه مفيش تقييمات"); })()}</span></div>
     ${storeShareRow(m.store_slug, m.display_name)}
-    ${list.length ? groups : '<div class="empty-state"><strong>التاجر لسه مضيفش منتجات</strong><p>منتجات المتجر هتظهر هنا أول ما يضيفها.</p></div>'}
+    ${list.length ? groups : (mine
+      ? '<div class="empty-state"><strong>لسه مضفتش منتجات</strong><p>ضيف أول منتج وهيبان هنا على لينك متجرك على طول.</p><button class="btn btn-primary" type="button" data-action="goto-merchant-products">ضيف أول منتج</button></div>'
+      : '<div class="empty-state"><strong>التاجر لسه مضيفش منتجات</strong><p>منتجات المتجر هتظهر هنا أول ما يضيفها.</p></div>')}
     ${cats.map((c) => cartBar(c)).join("")}
   </section>`;
 }
@@ -3775,6 +3779,10 @@ root.addEventListener("click", async (event) => {
     if (action === "menu") { state.menuOpen = !state.menuOpen; render(); return; }
     if (state.menuOpen) state.menuOpen = false;
     if (action === "auth") openAuth("login");
+    else if (action === "goto-merchant-products") {
+      await refreshProvider();
+      setTimeout(() => document.getElementById("merchant-products")?.scrollIntoView({ block: "start" }), 250);
+    }
     else if (action === "goto-intake") {
       const tab = Array.from(root.querySelectorAll(".page-tab")).find((b) => b.textContent.includes("شكاوى"));
       tab?.click();
