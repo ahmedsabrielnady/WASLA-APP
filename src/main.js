@@ -2706,7 +2706,9 @@ async function runAssistant(text) {
   state.assistant = { open: true, messages: [...(state.assistant.messages || []), { role: "bot", text: result.reply, cards: result.cards }] };
   render();
   const log = root.querySelector(".assist-log");
-  if (log) log.scrollTop = log.scrollHeight;
+  const lastBot = log && [...log.querySelectorAll(".assist-bot")].pop();
+  // Show the start of the answer, not the tail of a long card list.
+  if (lastBot) lastBot.scrollIntoView({ block: "start" });
 }
 
 function render() {
