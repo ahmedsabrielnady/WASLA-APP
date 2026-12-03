@@ -4,6 +4,7 @@ import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE,
 import { authApi, dataApi } from "./supabase.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
+import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
@@ -21,6 +22,8 @@ import { getLang, setLang, translateDOM, arabicLeft } from "./i18n.js";
 const root = document.querySelector("#app");
 const PENDING_ORDER_SERVICE_KEY = "wasla.pending-order-service.v1";
 
+const initialRoute = parseRoute(location.pathname, location.search);
+
 const state = {
   services: [],
   offers: [],
@@ -28,16 +31,14 @@ const state = {
   user: null,
   profile: null,
   session: null,
-  view: ["operations", "roadmap", "crm", "provider"].includes(new URLSearchParams(location.search).get("view"))
-    ? new URLSearchParams(location.search).get("view")
-    : "home",
+  view: initialRoute.view,
   modal: null,
   authMode: "login",
   googleAuthEnabled: false,
   phoneAuthReady: false,
   pendingService: null,
   pendingLocation: null,
-  activeSector: "",
+  activeSector: initialRoute.sector || "",
   approvalDrafts: {},
   sectorLoading: false,
   sectorError: false,
@@ -61,7 +62,7 @@ const state = {
   clinicDraft: null,
   locatedOrderIds: [],
   pendingAddress: "",
-  search: "",
+  search: initialRoute.search || "",
   myOrders: [],
   returns: [],
   nursingTimeRetry: null,
@@ -2530,6 +2531,40 @@ function startNotificationWatch() {
   });
 }
 
+// The address bar follows the screen. First paint corrects the URL in place; every
+// later screen change pushes an entry, so Back returns to the previous screen
+// instead of leaving the site.
+let urlSynced = false;
+function syncUrl() {
+  let path;
+  try { path = routeForState(state); } catch { return; }
+  const current = location.pathname + location.search;
+  if (path === current) { urlSynced = true; return; }
+  try {
+    if (!urlSynced) { history.replaceState({ wasla: 1 }, "", path); urlSynced = true; }
+    else history.pushState({ wasla: 1 }, "", path);
+  } catch { /* an embedded browser without history still renders the app */ }
+}
+
+function applyRoute(route) {
+  if (route.view === "sector") {
+    state.view = "sector";
+    state.activeSector = route.sector || "";
+    state.search = route.search || "";
+    prefetchCustomerData();
+  } else {
+    state.view = route.view;
+  }
+  state.modal = null;
+  state.menuOpen = false;
+  render();
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+window.addEventListener("popstate", () => {
+  applyRoute(parseRoute(location.pathname, location.search));
+});
+
 function render() {
   startNotificationWatch();
   const view = state.view === "orders" ? ordersView()
@@ -2558,6 +2593,7 @@ function render() {
   // A render must never look like a wiped form: put back whatever the customer already typed.
   restoreDrafts(root);
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
+  syncUrl();
   document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
@@ -5320,6 +5356,13 @@ async function init() {
 
   if (["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role) && state.view === "home") {
     state.view = "provider";
+  }
+
+  // A cold load of a shared link has to land on that screen with its data.
+  if (state.view === "sector") {
+    prefetchCustomerData();
+  } else if (state.view === "orders" && state.profile?.role !== "customer") {
+    state.view = "home";
   }
 
   if (state.view === "operations" && ["staff", "admin"].includes(state.profile?.role)) {

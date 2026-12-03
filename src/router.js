@@ -1,0 +1,41 @@
+// Real addresses for the customer screens.
+//
+// Before this, every screen lived at "/" and only in memory: the back button left
+// the site entirely and a link to a sector could not be shared or refreshed.
+// Each screen now owns a path, and the app maps state to that path and back.
+
+const ADMIN_VIEWS = new Set(["operations", "roadmap", "crm", "provider", "verify-phone"]);
+
+export function routeForState(state) {
+  if (ADMIN_VIEWS.has(state.view)) return "/?view=" + encodeURIComponent(state.view);
+  if (state.view === "sector" && state.activeSector) {
+    const base = "/sector/" + encodeURIComponent(state.activeSector);
+    const term = String(state.search || "").trim();
+    return term ? base + "?q=" + encodeURIComponent(term) : base;
+  }
+  if (state.view === "orders") return "/orders";
+  if (state.view === "support") return "/support";
+  return "/";
+}
+
+export function parseRoute(pathname, search) {
+  const path = String(pathname || "/").replace(/\/+$/, "") || "/";
+  const params = new URLSearchParams(search || "");
+  const admin = params.get("view");
+  if (admin && ADMIN_VIEWS.has(admin)) return { view: admin };
+  const sector = path.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
+  if (sector) {
+    return {
+      view: "sector",
+      sector: sector[1],
+      search: String(params.get("q") || "").slice(0, 80)
+    };
+  }
+  if (path === "/orders") return { view: "orders" };
+  if (path === "/support") return { view: "support" };
+  return { view: "home" };
+}
+
+export function isAdminView(view) {
+  return ADMIN_VIEWS.has(view);
+}
