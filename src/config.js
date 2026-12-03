@@ -15,9 +15,10 @@ const TEST_PUBLISHABLE_KEY = "sb_publishable_Z-1vjfz6rsD3an_EP-4wqQ_bglZ_KSx";
 export const CONFIG = Object.freeze({
   supabaseUrl: SUPABASE_URL,
   supabasePublishableKey: ON_TEST_ALIAS ? TEST_PUBLISHABLE_KEY : "sb_publishable_Aej6zAcIojeoTI7GUxcXbA_lSKKqUmh",
-  // Web Push opt-in for order alerts. The private half of this key pair lives only in the database vault,
-  // and the sender is an Edge Function the database calls after it writes the notification row.
-  pushPublicKey: ON_TEST_ALIAS ? "" : "BAxAwnHFeWzNKZm5_8PosgtjtYLHHYHdxEAz2n9z-SWmOiIa7OnvwachtjiTPpaKqFxg5zH6ynT8QaBdJivJFDA",
+  // Web Push opt-in for order alerts. The sender, the vault keys and the database trigger are in place, but the
+  // key stays empty until a real device has been shown to receive an alert; otherwise the merchant gets a
+  // button that promises something unproven. Setting this one value turns the opt-in on.
+  pushPublicKey: "",
   appName: "WASLA",
   appCity: "شبين القناطر",
   appRegion: "القليوبية",
