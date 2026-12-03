@@ -4387,7 +4387,27 @@ root.addEventListener("submit", async (event) => {
     if (form.dataset.form === "home-search") {
       const term = String(new FormData(form).get("q") || "").trim();
       if (!term) return;
-      await runHomeSearch(term);
+      const sector = SECTORS.find((entry) => entry.title.includes(term) || term.includes(entry.title));
+      if (sector) {
+        openSectorPage(sector.code);
+        if (sector.code === "market" || sector.code === "shop") { state.sectorLoading = true; render(); await ensureProducts(); if (state.view === "sector") render(); }
+        return;
+      }
+      // One search box over both product sectors: the market first, then تسوق when
+      // the market has nothing, so a household item is never hidden behind a sector.
+      state.storeSearch.market = { q: term };
+      openSectorPage("market");
+      state.sectorLoading = true; render(); await ensureProducts();
+      await runStoreSearch("market", true, { q: term });
+      if (!((state.storeSearch.market && state.storeSearch.market.ids) || []).length) {
+        state.storeSearch.shop = { q: term };
+        openSectorPage("shop");
+        state.sectorLoading = true; render(); await ensureProducts();
+        await runStoreSearch("shop", true, { q: term });
+      }
+      // The search owns the screen now; a stuck loading flag would leave skeletons behind it.
+      state.sectorLoading = false;
+      render();
       return;
     }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
