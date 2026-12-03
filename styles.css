@@ -2786,3 +2786,9 @@ html[data-theme=dark] .store-meta-row span { background: #162329; border-color: 
 .pc-stars small { color: var(--muted); }
 html[data-theme=dark] .reorder-card { background: #162329; border-color: #242a2e; }
 html[data-theme=dark] .rate-star { background: #101b20; border-color: #242a2e; }
+
+/* Product page: the card opens a real product view, for a guest too. */
+.product-card { cursor: pointer; }
+.ps-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.ps-cod { margin: 6px 0 10px; font-size: 12.5px; color: var(--muted); }
+.ps-guest { margin: 0 0 10px; font-size: 12.5px; color: #6b4dff; }

@@ -1830,7 +1830,7 @@ function productCard(p, category, sectorKey = "", opts = {}) {
     : `<button type="button" class="add-btn" aria-label="أضف ${escapeHTML(cleanName)} للسلة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button>`;
   const wk = isWeightProduct(p);
   const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
-  return `<article class="product-card pcv2 pcrow" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
+  return `<article class="product-card pcv2 pcrow" data-action="ps-open" data-product="${escapeHTML(p.id)}" data-category="${category}" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
     <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
@@ -2606,8 +2606,14 @@ function productSheetView() {
   const amount = w
     ? `<div class="ps-qty"><button type="button" aria-label="إنقاص الوزن" data-action="ps-w" data-delta="-1">−</button><b>${escapeHTML(formatWeight(sh.weightG))}</b><button type="button" aria-label="زيادة الوزن" data-action="ps-w" data-delta="1">+</button></div>`
     : `<div class="ps-qty"><button type="button" aria-label="إنقاص" data-action="ps-q" data-delta="-1">−</button><b>${escapeHTML(String(sh.qty))}</b><button type="button" aria-label="زيادة" data-action="ps-q" data-delta="1">+</button></div>`;
+  const seller = String(p.seller_name || state.merchantNames?.[p.merchant_id] || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
+  const shelf = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
+  const metaLine = [seller ? `البائع ${seller}` : "", w ? "بالوزن" : p.unit, shelf].filter(Boolean).join(" · ");
   return `<div class="menu-scrim" data-action="ps-close"></div><div class="menu-sheet ps-sheet" role="dialog" aria-label="${escapeHTML(name)}"><span class="menu-grab"></span>
     <div class="ps-head"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(formatEGP(p.discount_price_egp ?? p.price_egp))}${w ? " / كجم" : ""}</span></div>
+    ${metaLine ? `<p class="ps-meta">${escapeHTML(metaLine)}</p>` : ""}
+    <p class="ps-cod">الدفع عند الاستلام · التوصيل يُدفع نقدًا للمندوب.</p>
+    ${state.user?.id ? "" : '<p class="ps-guest">هتسجل الدخول وقت تأكيد الطلب.</p>'}
     <div class="ps-row"><span>${w ? "الوزن" : "الكمية"}</span>${amount}</div>
     ${groups}
     <label class="ps-note">ملاحظة (اختياري)<input data-ps-note maxlength="60" value="${escapeHTML(sh.note || "")}" placeholder="${w ? "مثال: طحن ناعم" : "مثال: من غير تغليف"}"></label>
@@ -3692,10 +3698,12 @@ root.addEventListener("click", async (event) => {
       try {
         if (action === "ps-open") {
           if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-          if (state.profile?.role !== "customer") throw new Error(state.user ? "الطلب متاح لحسابات العملاء فقط." : "سجّل دخولك الأول عشان تطلب.");
+          // The product page is public: a visitor who is not signed in can read it and put it in the
+          // cart. Sign-in is asked for at checkout, not at the product.
           const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
           if (!product) throw new Error("المنتج مش متاح.");
           state.psheet = { id: product.id, category: button.dataset.category, weightG: Number(product.weight_step_g) || 250, qty: 1, opts: {}, note: "" };
+          try { dataApi.recordView("product", product.id, visitorKey()); } catch { /* a view count is cosmetic */ }
           render();
           return;
         }
