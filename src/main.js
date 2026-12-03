@@ -200,7 +200,9 @@ function alertNewNotifications() {
   lastAlertedStamp = max;
   const top = fresh[0] || {};
   const label = NOTIFICATION_TEXT[top.kind] || "عندك تنبيه جديد";
-  showToast(top.info ? `${label} ${top.info}` : label, "info");
+  const info = String(top.info || "").trim();
+  // For an order the row's own line already reads "طلب جديد: …", so the sentence in front of it would only repeat it.
+  showToast(info && !info.startsWith("طلب جديد") ? `${label} ${info}` : (info || label), "info");
 }
 
 function header() {
