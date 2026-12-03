@@ -7,7 +7,7 @@ const SESSION_KEY = "wasla.auth.session.v1";
 const PENDING_CONSENT_KEY = "wasla.pending-consent.v1";
 const OAUTH_VERIFIER_KEY = "wasla.auth.google-pkce-verifier.v1";
 const HEALTH_CONSENT_VERSION = "draft-2026-11-24.2";
-const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options,keywords";
+const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options,keywords,image_url";
 const POLICY_VERSION = "draft-2026-11-24.2";
 const API_ROOT = CONFIG.supabaseUrl.replace(/\/$/, "");
 
