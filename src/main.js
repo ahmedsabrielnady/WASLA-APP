@@ -3839,6 +3839,14 @@ root.addEventListener("click", async (event) => {
       state.assistant = { open: true, messages: (state.assistant && state.assistant.messages) || [] };
       render();
       setTimeout(() => root.querySelector("#assist-input")?.focus(), 30);
+    } else if (action === "assist-support") {
+      // The app's own service desk is a view, not a file: support.html never existed.
+      state.assistant = { ...(state.assistant || {}), open: false };
+      if (state.supportPhone === null) dataApi.getSupportContact().then((v) => { state.supportPhone = v; if (state.view === "support") render(); });
+      state.view = "support";
+      state.menuOpen = false;
+      render();
+      window.scrollTo({ top: 0 });
     } else if (action === "assist-close") {
       state.assistant = { ...(state.assistant || {}), open: false };
       render();
