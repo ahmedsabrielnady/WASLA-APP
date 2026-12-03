@@ -2792,3 +2792,9 @@ html[data-theme=dark] .rate-star { background: #101b20; border-color: #242a2e; }
 .ps-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
 .ps-cod { margin: 6px 0 10px; font-size: 12.5px; color: var(--muted); }
 .ps-guest { margin: 0 0 10px; font-size: 12.5px; color: #6b4dff; }
+
+/* Two rows, two levels: the group row is the primary shelf, the aisle row is a smaller sub-shelf. */
+.aisle-row { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.aisle-row-label { flex: 0 0 auto; font-size: 11.5px; color: var(--muted); }
+.aisle-row .aisle-grid { flex: 1 1 auto; margin: 0; }
+.aisle-row .aisle-tile { padding: 6px 10px; font-size: 12.5px; }
