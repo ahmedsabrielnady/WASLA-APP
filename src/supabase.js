@@ -1330,7 +1330,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return null;
     const query = new URLSearchParams({
-      select: "id,session_id,status,created_at,session:tutor_sessions(title,subject,starts_at,mode)",
+      select: "id,session_id,status,created_at,session:tutor_sessions(title,subject,starts_at,mode,status,duration_min)",
       status: "eq.booked", order: "created_at.desc", limit: "30"
     });
     try {
@@ -1747,6 +1747,15 @@ export const dataApi = {
       method: "POST", token: session.access_token,
       body: { p_title: title, p_subject: subject, p_starts: new Date(values.starts).toISOString(), p_minutes: minutes, p_mode: values.mode, p_seats: seats, p_price: price }
     });
+  },
+
+  // Closing a session is the teacher's own action, allowed only once the session has actually ended.
+  async teacherCompleteSession(sessionId) {
+    assertLiveWritesAllowed("إنهاء الحصة");
+    if (!sessionId) throw new Error("اختر الحصة.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/teacher_complete_session", { method: "POST", token: session.access_token, body: { p_session: sessionId } });
   },
 
   async getSessionLinks() {

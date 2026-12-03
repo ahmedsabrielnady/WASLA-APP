@@ -774,6 +774,14 @@ function clinicSection() {
 
 function sessionModeLabel(mode) { return mode === "online" ? "أونلاين" : "حضوري"; }
 
+// A session can be closed as completed only after its end time; the server enforces the same rule.
+function sessionEnded(item) {
+  const start = Date.parse(String(item?.starts_at || ""));
+  if (!Number.isFinite(start)) return false;
+  const minutes = Number(item?.duration_min) || 0;
+  return Date.now() >= start + minutes * 60000;
+}
+
 function safeMeetingUrl(value) {
   const text = String(value || "").trim();
   return /^https:\/\/[^/@\s]+(\/\S*)?$/.test(text) && text.length <= 300 ? text : "";
@@ -799,13 +807,17 @@ function educationSection() {
         ? '<span class="status-pill">أنت مسجل</span>'
         : `<button class="btn btn-primary btn-small" data-action="enroll-session" data-session-id="${escapeHTML(item.id)}" ${disabled}>سجل في الحصة</button>`}</div>
     </article>`);
-  const mine = pagedRows("enrollments", liveEnrollments, (e) => `
+  const mine = pagedRows("enrollments", liveEnrollments, (e) => {
+    const done = e.session?.status === "completed";
+    return `
     <article class="order-card" id="session-${escapeHTML(e.session_id)}">
-      <div class="order-card-top"><strong>${escapeHTML(e.session?.title || "حصة")}</strong><span class="status-pill">مسجل</span></div>
+      <div class="order-card-top"><strong>${escapeHTML(e.session?.title || "حصة")}</strong><span class="status-pill${done ? " st-done" : ""}">${done ? "مكتملة" : "مسجل"}</span></div>
       <div class="order-meta"><span>${escapeHTML(e.session?.starts_at ? formatAppointment(e.session.starts_at) : "")}</span></div>
-      ${e.status === "booked" && safeMeetingUrl(state.sessionLinks?.[e.session_id]) ? `<p class="deposit-note">الرابط من المدرس ويفتح خدمة خارج وصلة.</p><div class="order-card-actions"><a class="btn btn-primary btn-small session-link" href="${escapeHTML(safeMeetingUrl(state.sessionLinks[e.session_id]))}" target="_blank" rel="noopener noreferrer">فتح رابط الحصة</a></div>` : ""}
-      <div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="cancel-enrollment" data-enrollment-id="${escapeHTML(e.id)}" ${disabled}>إلغاء التسجيل</button></div>
-    </article>`);
+      ${done ? '<p class="deposit-note">الحصة خلصت. شكرًا لحضورك.</p>' : ""}
+      ${!done && e.status === "booked" && safeMeetingUrl(state.sessionLinks?.[e.session_id]) ? `<p class="deposit-note">الرابط من المدرس ويفتح خدمة خارج وصلة.</p><div class="order-card-actions"><a class="btn btn-primary btn-small session-link" href="${escapeHTML(safeMeetingUrl(state.sessionLinks[e.session_id]))}" target="_blank" rel="noopener noreferrer">فتح رابط الحصة</a></div>` : ""}
+      ${done ? "" : `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="cancel-enrollment" data-enrollment-id="${escapeHTML(e.id)}" ${disabled}>إلغاء التسجيل</button></div>`}
+    </article>`;
+  });
   return `
     <section class="page-panel education-panel" id="education">
       <div class="section-heading"><div><span class="eyebrow">التعليم</span><h2>حصص ودروس</h2></div></div>
@@ -1427,14 +1439,14 @@ function teacherSection() {
   const courseOptions = (Array.isArray(state.teacherCourses) ? state.teacherCourses : []).filter((c) => c.active).map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.title)}</option>`).join("");
   const cards = pagedRows("teacherSessions", state.teacherSessions, (item) => `
     <article class="order-card">
-      <div class="order-card-top"><strong>${escapeHTML(item.title)}</strong><span class="status-pill">${item.status === "open" ? "مفتوحة" : "ملغاة"}</span></div>
+      <div class="order-card-top"><strong>${escapeHTML(item.title)}</strong><span class="status-pill${item.status === "completed" ? " st-done" : item.status === "cancelled" ? " st-cancelled" : ""}">${item.status === "completed" ? "مكتملة" : item.status === "open" ? "مفتوحة" : "ملغاة"}</span></div>
       ${item.course?.title ? `<div class="order-name">ضمن الدورة: ${escapeHTML(item.course.title)}</div>` : ""}
       <div class="order-meta"><span>${escapeHTML(formatAppointment(item.starts_at))} · ${escapeHTML(sessionModeLabel(item.mode))} · ${escapeHTML(item.seats)} مقاعد</span><strong>${escapeHTML(formatEGP(item.price_egp))}</strong></div>
       ${item.status === "open" && item.mode === "online" ? `<form class="session-link-form" data-form="teacher-session-link" data-session-id="${escapeHTML(item.id)}" novalidate>
         <label>رابط الحصة (https، من أي خدمة اجتماعات تستخدمها، يراه المسجلون فقط)<input name="url" type="url" inputmode="url" maxlength="300" dir="ltr" value="${escapeHTML(safeMeetingUrl(state.sessionLinks?.[item.id]))}" placeholder="https://"></label>
         <button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ الرابط</button>
       </form>` : ""}
-      ${item.status === "open" ? `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="teacher-cancel-session" data-session-id="${escapeHTML(item.id)}" ${disabled}>إلغاء الحصة</button></div>` : ""}
+      ${item.status === "open" ? `<div class="order-card-actions">${sessionEnded(item) ? `<button class="btn btn-primary btn-small" data-action="teacher-complete-session" data-session-id="${escapeHTML(item.id)}" ${disabled}>أنهيت الحصة</button>` : ""}<button class="btn btn-outline btn-small" data-action="teacher-cancel-session" data-session-id="${escapeHTML(item.id)}" ${disabled}>إلغاء الحصة</button></div>` : ""}
     </article>`);
   return `
     <section class="page-panel education-panel health-panel" id="teacher-sessions">
@@ -3903,6 +3915,16 @@ root.addEventListener("click", async (event) => {
         state.enrollments = await dataApi.getMyEnrollments();
         await loadSessionLinks();
         showToast("تم إلغاء التسجيل.", "success");
+      });
+      render();
+    } else if (action === "teacher-complete-session") {
+      if (state.profile?.role !== "teacher") throw new Error("هذه العملية للمدرس فقط.");
+      if (!window.confirm("تأكيد إنهاء الحصة؟ هتظهر للطلاب كحصة مكتملة.")) return;
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.teacherCompleteSession(button.dataset.sessionId);
+        state.teacherSessions = await dataApi.getSessions(state.providerRecord.id);
+        showToast("تم إنهاء الحصة.", "success");
       });
       render();
     } else if (action === "teacher-cancel-session") {

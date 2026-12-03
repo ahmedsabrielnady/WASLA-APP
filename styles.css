@@ -175,7 +175,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .status-pill { background: #eaf5f0; color: #247958; border-radius: 20px; padding: 5px 10px; font-size: 12px; font-weight: 800; }
 .order-name { color: var(--ink); font-weight: 800; margin: 8px 0; font-size: 14px; }
 .order-meta { color: var(--muted); font-size: 12px; }
-.order-meta strong { color: var(--green-dark); font-size: 12px; }
+.order-meta span { min-width: 0; }
+.order-meta strong { color: var(--green-dark); font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
 .deposit-note { color: var(--neutral-ink); background: var(--neutral-soft); border-radius: 9px; padding: 6px 9px; font-size: 12px; margin: 10px 0 0; }
 .order-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .order-tracking-panel { margin-top: 12px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: #f8fbf9; }
