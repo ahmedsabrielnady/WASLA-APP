@@ -1025,6 +1025,9 @@ function doctorProceduresSection() {
 }
 
 const NOTIFICATION_TEXT = {
+  provider_signup: "مقدم خدمة جديد سجل بكود دعوة ومستني موافقة.",
+  provider_approved: "مقدم خدمة اتوافق عليه.",
+  provider_rejected: "مقدم خدمة اترفض.",
   order_status: "حالة طلبك اتغيرت. افتح الطلب لتشوف التفاصيل.",
   order_scheduled: "موعد طلبك اتحدد أو اتغير. افتح الطلب لتشوف الموعد.",
   change_request_applied: "تم تنفيذ طلبك.",
