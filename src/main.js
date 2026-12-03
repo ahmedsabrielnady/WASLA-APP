@@ -5534,8 +5534,19 @@ root.addEventListener("submit", async (event) => {
   }
 });
 
-document.addEventListener("focusin", (e) => { if (e.target?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.add("kb-open"); });
-document.addEventListener("focusout", () => { setTimeout(() => { if (!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.remove("kb-open"); }, 120); });
+// The visual viewport shrinks when a phone keyboard opens; publish that height so fixed
+// sheets can lift above it instead of being cut off at the bottom edge.
+function syncKeyboardInset() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  document.documentElement.style.setProperty("--kb", inset > 60 ? inset + "px" : "0px");
+}
+window.visualViewport?.addEventListener("resize", syncKeyboardInset);
+window.visualViewport?.addEventListener("scroll", syncKeyboardInset);
+syncKeyboardInset();
+document.addEventListener("focusin", (e) => { syncKeyboardInset(); if (e.target?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.add("kb-open"); });
+document.addEventListener("focusout", () => { setTimeout(() => { syncKeyboardInset(); if (!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) document.body.classList.remove("kb-open"); }, 120); });
 // The floating cart bar hides while the cart itself is on screen, so it never covers the order button.
 let cartBarTick = 0;
 const syncCartBar = () => {

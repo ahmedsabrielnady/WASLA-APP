@@ -1997,7 +1997,7 @@ label[hidden]{display:none !important}
 .bnav-tab:active .bnav-ico { transform: scale(.92); }
 .bnav-badge { position: absolute; top: -3px; inset-inline-start: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 800; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px #fff; }
 body.has-bnav .app-main { padding-bottom: 8px; }
-body.has-bnav .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+body.has-bnav .site-footer { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 body.has-bnav .cart-bar { bottom: calc(74px + env(safe-area-inset-bottom)); }
 body.has-bnav #toast { bottom: calc(142px + env(safe-area-inset-bottom)); }
 body.bnav-off .bnav, body.kb-open .bnav { transform: translateY(110%); opacity: 0; pointer-events: none; }
@@ -2616,7 +2616,8 @@ html[data-theme=dark] .btn-small.btn-primary, html[data-theme=dark] .btn-small.b
 .bnav-tab.is-active { color: var(--wl-brand-text); }
 .bnav-tab.is-active .bnav-ico { background: var(--wl-tint); }
 html[data-theme=dark] .wl { color: var(--wl-cream); }
-html[data-theme=dark] .btn-primary, html[data-theme=dark] .btn-primary:hover { background: var(--wl-cream); color: var(--wl-brand-text); border-color: var(--wl-cream); }
+html[data-theme=dark] .btn-primary, html[data-theme=dark] .btn-primary:hover { background: var(--wl-btn); color: #fff; border-color: var(--wl-btn); }
+html[data-theme=dark] .btn-primary:active { background: #d64a0c; }
 html[data-theme=dark] .btn-primary:focus-visible { outline-color: var(--wl-cream); }
 html[data-theme=dark] .site-footer a { color: var(--wl-cream); }
 html[data-theme=dark] .bnav-tab.is-active { color: var(--wl-cream); }
@@ -2670,7 +2671,7 @@ h1, h2, h3, h4, h5, h6, .sec-title, .hm-h, .page-panel h1, .sec-txt strong, .hm-
 .hm-search-sm input { padding: 9px 4px; font-size: 13.5px; }
 .hm-search-sm button { width: 36px; height: 36px; }
 .hm-search-sm button svg { width: 17px; height: 17px; }
-html[data-theme=dark] .hm-cta-primary { background: var(--wl-cream); color: var(--wl-brand-text); }
+html[data-theme=dark] .hm-cta-primary { background: var(--wl-btn); color: #fff; }
 html[data-theme=dark] .hm-cta-secondary { background: #2b1d15; border-color: #45311f; color: #f0d6c2; }
 
 /* Search suggestions: one small list under the box, categories first. */
@@ -2735,6 +2736,7 @@ html[data-theme=dark] .hm-cta-secondary { background: #2b1d15; border-color: #45
   position: fixed;
   inset-inline: 12px;
   bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  /* --kb is the on-screen keyboard height reported by the visual viewport. */
   z-index: 61;
   max-height: min(70vh, 560px);
   display: flex;
@@ -2798,3 +2800,8 @@ html[data-theme=dark] .rate-star { background: #101b20; border-color: #242a2e; }
 .aisle-row-label { flex: 0 0 auto; font-size: 11.5px; color: var(--muted); }
 .aisle-row .aisle-grid { flex: 1 1 auto; margin: 0; }
 .aisle-row .aisle-tile { padding: 6px 10px; font-size: 12.5px; }
+
+/* Assistant sheet: keep the whole sheet, support line included, above the on-screen keyboard. */
+body.kb-open .assist-panel { bottom: calc(var(--kb, 0px) + 12px); max-height: min(68dvh, 520px); }
+body.kb-open .assist-fab { bottom: calc(var(--kb, 0px) + 12px); }
+.assist-support { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
