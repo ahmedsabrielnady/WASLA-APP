@@ -7,7 +7,7 @@ const SESSION_KEY = "wasla.auth.session.v1";
 const PENDING_CONSENT_KEY = "wasla.pending-consent.v1";
 const OAUTH_VERIFIER_KEY = "wasla.auth.google-pkce-verifier.v1";
 const HEALTH_CONSENT_VERSION = "draft-2026-11-24.2";
-const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options";
+const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options,keywords";
 const POLICY_VERSION = "draft-2026-11-24.2";
 const API_ROOT = CONFIG.supabaseUrl.replace(/\/$/, "");
 
@@ -564,11 +564,20 @@ export const dataApi = {
 
   async getServices() {
     const query = new URLSearchParams({
-      select: "id,sector,name,price_egp,active,public_orderable",
+      select: "id,sector,name,price_egp,active,public_orderable,keywords",
       active: "eq.true",
       order: "sector.asc,name.asc"
     });
     return request(`/rest/v1/service_items?${query}`);
+  },
+
+  async getCategorySynonyms() {
+    try {
+      const rows = await request(`/rest/v1/category_synonyms?${new URLSearchParams({ select: "category,synonyms", limit: "50" })}`);
+      const map = {};
+      for (const row of Array.isArray(rows) ? rows : []) map[row.category] = Array.isArray(row.synonyms) ? row.synonyms : [];
+      return map;
+    } catch { return {}; }
   },
 
   async getOffers() {
@@ -2031,6 +2040,36 @@ export const dataApi = {
     const rows = await request(`/rest/v1/products?${p}`, { token });
     const list = Array.isArray(rows) ? rows : [];
     return { rows: list.slice(0, limit), more: list.length > limit };
+  },
+
+  // Ranked search: exact, prefix, substring, keyword, then similarity. Returns rows in rank order.
+  async searchProductsRanked({ category, q, limit = 24 }) {
+    const term = String(q || "").trim().slice(0, 60);
+    if (!term) return { rows: [], fuzzy: false };
+    const scored = await request("/rest/v1/rpc/wasla_search_products", {
+      method: "POST",
+      body: { p_category: category, p_q: term, p_limit: Math.max(1, Math.min(Number(limit) || 24, 60)) }
+    }).catch(() => []);
+    const list = Array.isArray(scored) ? scored : [];
+    const ids = list.map((row) => Number(row.id)).filter((n) => Number.isInteger(n));
+    if (!ids.length) return { rows: [], fuzzy: false };
+    const rows = await this.getProductsByIds(ids);
+    const byId = new Map(rows.map((row) => [Number(row.id), row]));
+    const best = Number(list[0]?.score) || 0;
+    return { rows: ids.map((id) => byId.get(id)).filter(Boolean), fuzzy: best < 0.8 };
+  },
+
+  // A zero-result query is the raw material for the synonym list, so it is logged once per search.
+  async logSearch({ q, scope, results }) {
+    const term = String(q || "").trim().slice(0, 120);
+    if (!term) return;
+    try {
+      await request("/rest/v1/search_queries", {
+        method: "POST",
+        body: { q: term, scope: String(scope || "").slice(0, 40), results: Number(results) || 0 },
+        headers: { Prefer: "return=minimal" }
+      });
+    } catch { /* logging must never block a search */ }
   },
 
   async getProductsByIds(ids) {
