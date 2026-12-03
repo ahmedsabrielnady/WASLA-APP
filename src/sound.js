@@ -20,6 +20,13 @@ function audioContext() {
   return ctx;
 }
 
+// Browsers keep audio blocked until the page has been touched once, so the first tap unlocks it.
+export function primeNotificationSound() {
+  const audio = audioContext();
+  if (!audio) return;
+  try { if (audio.state === "suspended") audio.resume(); } catch { /* stays blocked until the next tap */ }
+}
+
 // A short two-tone chime. Browsers only allow audio after the user has interacted with the page,
 // so a rejected context just returns false and nothing plays.
 export async function playNotificationSound() {

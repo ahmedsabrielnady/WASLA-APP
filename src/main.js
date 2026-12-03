@@ -15,7 +15,7 @@ import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, rowsFromPaste, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
-import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz } from "./sound.js";
+import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz, primeNotificationSound } from "./sound.js";
 import { watchNotifications } from "./live.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
@@ -181,6 +181,21 @@ function unreadNotifCount() {
   return (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind] && !n.read_at).filter((n) => { const k = `${n.kind}:${n.ref_id || ""}`; if (seen.has(k)) return false; seen.add(k); return true; }).length;
 }
 
+// A notification that lands while the page is open must say so on screen, not only change a dot.
+let lastAlertedNotifId = 0;
+let notifBaselineSet = false;
+function alertNewNotifications() {
+  const list = Array.isArray(state.notifications) ? state.notifications : [];
+  const max = list.reduce((m, n) => Math.max(m, Number(n.id) || 0), 0);
+  if (!notifBaselineSet) { notifBaselineSet = true; lastAlertedNotifId = max; return; }
+  if (max <= lastAlertedNotifId) return;
+  const fresh = list.filter((n) => (Number(n.id) || 0) > lastAlertedNotifId);
+  lastAlertedNotifId = max;
+  const top = fresh[0] || {};
+  const label = NOTIFICATION_TEXT[top.kind] || "عندك تنبيه جديد";
+  showToast(top.info ? `${label} ${top.info}` : label, "info");
+}
+
 function header() {
   const displayName = state.profile?.full_name || state.user?.email || "حسابي";
   const authenticated = Boolean(state.user);
@@ -207,7 +222,7 @@ function header() {
       </a>
       <div class="hdr-end">
         <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(getLang() === "en" ? "Shibin" : CONFIG.appCity)}</span></span>
-        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? '<b class="hdr-dot" aria-hidden="true"></b>' : ""}</button>` : ""}
+        ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? `<b class="hdr-count" aria-hidden="true">${unread > 9 ? "9+" : unread}</b>` : ""}</button>` : ""}
         <button class="hdr-icon hdr-lang" data-action="toggle-lang" aria-label="${getLang() === "en" ? "العربية" : "English"}" title="${getLang() === "en" ? "العربية" : "English"}">${getLang() === "en" ? "ع" : "EN"}</button>
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
@@ -2804,9 +2819,10 @@ function startNotificationWatch() {
     onInsert: (row) => {
       const list = Array.isArray(state.notifications) ? state.notifications.slice() : [];
       if (list.some((item) => String(item.id) === String(row.id))) return;
-      list.unshift({ id: row.id, kind: row.kind, ref_id: row.ref_id, created_at: row.created_at, read_at: row.read_at });
+      list.unshift({ id: row.id, kind: row.kind, ref_id: row.ref_id, info: row.info, created_at: row.created_at, read_at: row.read_at });
       state.notifications = list.slice(0, 20);
       noteNotifications(state.notifications);
+      alertNewNotifications();
       render();
     }
   });
@@ -5895,6 +5911,8 @@ async function init() {
     });
   }
 
+  // A tap is what lets the browser play anything at all, so the chime is unlocked on the first one.
+  document.addEventListener("pointerdown", primeNotificationSound, { once: true, passive: true });
   // Fallback refresh so a new notification still reaches an open page if the live channel drops.
   // It only runs while the tab is visible, and it never overlaps itself.
   if (!window.__notifPoll) {
@@ -5905,11 +5923,17 @@ async function init() {
       window.__notifBusy = true;
       try {
         const list = await dataApi.getMyNotifications();
-        state.notifications = Array.isArray(list) ? list : state.notifications;
-        noteNotifications(state.notifications);
-        render();
+        const next = Array.isArray(list) ? list : state.notifications;
+        const before = (state.notifications || []).map((n) => String(n.id)).join(",");
+        const after = (next || []).map((n) => String(n.id)).join(",");
+        if (before !== after) {
+          state.notifications = next;
+          noteNotifications(state.notifications);
+          alertNewNotifications();
+          render();
+        }
       } catch { /* offline: keep what is on screen */ } finally { window.__notifBusy = false; }
-    }, 60000);
+    }, 25000);
   }
 }
 
