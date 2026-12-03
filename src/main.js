@@ -2966,12 +2966,16 @@ async function afterLogin() {
     prefetchCustomerData();
   }
 
-  // A shared search link opens the same search after a refresh. This has to run after
-  // the boot sequence settles, because boot itself returns a visitor to the home screen.
+  await replaySharedQuery();
+}
+
+// A shared search link opens the same search after the screen has settled. It runs for a
+// visitor too, so it lives in init() as well as afterLogin(): boot alone never runs afterLogin.
+async function replaySharedQuery() {
+  // marker: shared-query-replay-visitor
   const sharedQuery = new URLSearchParams(location.search).get("q");
-  if (sharedQuery && sharedQuery.trim()) {
-    try { await runHomeSearch(sharedQuery); } catch { /* the home screen still renders */ }
-  }
+  if (!sharedQuery || !sharedQuery.trim()) return;
+  try { await runHomeSearch(sharedQuery); } catch { /* the home screen still renders */ }
 }
 
 async function submitAuth(form) {
@@ -5255,6 +5259,7 @@ async function init() {
 
   render();
   prefetchCustomerData();
+  await replaySharedQuery();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {
