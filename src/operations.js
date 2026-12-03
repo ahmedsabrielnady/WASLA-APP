@@ -130,17 +130,42 @@ function formatCairoTime(value) {
   } catch { return "غير محدد"; }
 }
 
-// Founder approval: section first, then specialty, then provider name and service price. The database re-checks kind and specialty.
-export const APPROVAL_SECTORS = Object.freeze({
-  maintenance: { label: "الصيانة المنزلية", kinds: ["technician"], specialties: ["سباكة", "كهرباء", "نجارة", "تنظيف", "مكافحة حشرات"] },
-  car: { label: "خدمات السيارات", kinds: ["technician"], specialties: ["غسيل سيارات", "ميكانيكا سيارات", "بطاريات سيارات", "إطارات سيارات"] },
-  clinic: { label: "العيادات", kinds: ["doctor"], specialties: ["باطنة", "أطفال", "نساء وتوليد", "عظام", "أسنان", "جلدية"] },
-  education: { label: "التعليم", kinds: ["teacher"], specialties: ["رياضيات", "لغة عربية", "لغة إنجليزية", "علوم"] },
-  delivery: { label: "التوصيل", kinds: ["courier"], specialties: ["مندوب توصيل"] },
-  food: { label: "المطاعم", kinds: ["merchant", "courier"], specialties: ["مطعم", "مطبخ منزلي"] },
-  nursing: { label: "التمريض المنزلي", kinds: ["doctor", "technician"], specialties: ["تغيير على جرح", "رعاية مسنين (بالساعة)", "سحب عينات"] },
-  market: { label: "الماركت", kinds: ["merchant"], specialties: ["بقالة وسوبرماركت", "خضار وفاكهة", "مخبز"] }
+// Founder approval: section first, then specialty, then provider name and service price.
+// The section list is built from the same SECTORS the storefront renders, so a sector can never
+// exist in the shop and be missing from the approval screen. Specialties and the provider kinds
+// each sector accepts are the only things kept here.
+const SECTOR_KINDS = Object.freeze({
+  clinic: ["doctor"],
+  nursing: ["doctor", "technician"],
+  food: ["merchant", "courier"],
+  market: ["merchant"],
+  shop: ["merchant"],
+  maintenance: ["technician"],
+  education: ["teacher"],
+  car: ["technician"],
+  delivery: ["courier"]
 });
+
+const SECTOR_SPECIALTIES = Object.freeze({
+  clinic: ["باطنة", "أطفال", "نساء وتوليد", "عظام", "أسنان", "جلدية"],
+  nursing: ["تغيير على جرح", "رعاية مسنين (بالساعة)", "سحب عينات"],
+  food: ["مطعم", "مطبخ منزلي"],
+  market: ["بقالة وسوبرماركت", "خضار وفاكهة", "مخبز"],
+  shop: ["أدوات منزلية", "ملابس", "منوعات"],
+  maintenance: ["سباكة", "كهرباء", "نجارة", "تنظيف", "مكافحة حشرات"],
+  education: ["رياضيات", "لغة عربية", "لغة إنجليزية", "علوم"],
+  car: ["غسيل سيارات", "ميكانيكا سيارات", "بطاريات سيارات", "إطارات سيارات"],
+  delivery: ["مندوب توصيل"]
+});
+
+export const APPROVAL_SECTORS = Object.freeze(Object.fromEntries(SECTORS.map((sector) => [
+  sector.code,
+  {
+    label: sector.title,
+    kinds: SECTOR_KINDS[sector.code] || ["merchant"],
+    specialties: SECTOR_SPECIALTIES[sector.code] || [sector.title]
+  }
+])));
 
 export function approvalSectorsFor(kind) {
   return Object.entries(APPROVAL_SECTORS).filter(([, def]) => def.kinds.includes(kind)).map(([code, def]) => ({ code, ...def }));
