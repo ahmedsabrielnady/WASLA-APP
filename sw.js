@@ -1,4 +1,4 @@
-const CACHE_NAME = "wasla-shell-v37";
+const CACHE_NAME = "wasla-shell-v38";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -61,23 +61,35 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Web Push display. The text is fixed and generic on purpose: the payload is never read or shown, so a push can never carry health detail.
+// Web Push display. The payload carries the same one line the in-app alert shows; a payload that is
+// missing or unreadable still shows a plain alert rather than nothing.
 self.addEventListener("push", (event) => {
-  event.waitUntil(self.registration.showNotification("وصلة", {
-    body: "عندك إشعار جديد في وصلة",
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
+  const title = typeof data.title === "string" && data.title ? data.title : "وصلة";
+  const body = typeof data.body === "string" && data.body ? data.body : "عندك إشعار جديد في وصلة";
+  const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "./";
+  const tag = typeof data.tag === "string" && data.tag ? data.tag : "wasla-generic";
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
     icon: "./assets/brand/icon-192.png",
-    tag: "wasla-generic",
+    badge: "./assets/brand/icon-192.png",
+    tag,
     vibrate: [40, 60, 40],
-    data: { url: "./" }
+    data: { url }
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      for (const client of windows) if ("focus" in client) return client.focus();
-      return self.clients.openWindow("./");
-    })
-  );
+  const target = new URL((event.notification.data && event.notification.data.url) || "./", self.registration.scope).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (!client.url.startsWith(self.registration.scope)) continue;
+      if ("navigate" in client) { try { await client.navigate(target); } catch (error) { /* keep the open page */ } }
+      if ("focus" in client) return client.focus();
+    }
+    return self.clients.openWindow(target);
+  })());
 });

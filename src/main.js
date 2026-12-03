@@ -1102,8 +1102,10 @@ function notificationItem(n) {
 
 // Opt-in device alerts. Hidden unless a VAPID public key is configured and the browser supports push, so today it renders nothing.
 function pushSection() {
-  if (!state.user?.id || !pushConfigured(CONFIG.pushPublicKey) || !pushSupported()) return "";
-  return `<div class="notifications-box" id="push-optin"><p class="muted">تنبيه على جهازك بدون أي تفاصيل صحية. تقدر توقفه في أي وقت.</p><button class="btn btn-outline btn-small" data-action="enable-push">تفعيل التنبيهات على هذا الجهاز</button> <button class="btn btn-outline btn-small" data-action="disable-push">إيقاف التنبيهات</button></div>`;
+  const role = state.profile?.role;
+  // Only roles that receive an order alert can turn it on, so the button never promises an alert nobody sends.
+  if (!state.user?.id || !["merchant", "admin"].includes(role) || !pushConfigured(CONFIG.pushPublicKey) || !pushSupported()) return "";
+  return `<div class="notifications-box" id="push-optin"><p class="muted">هنبعتلك تنبيه على الجهاز لما يوصلك طلب جديد، حتى لو الصفحة مقفولة. تقدر توقفه في أي وقت.</p><button class="btn btn-outline btn-small" data-action="enable-push">تفعيل التنبيهات</button> <button class="btn btn-outline btn-small" data-action="disable-push">إيقاف التنبيهات</button></div>`;
 }
 
 function providerAlertCount() {
@@ -2422,6 +2424,7 @@ function merchantOrderBoard() {
       <div class="mb-stat"><span>مبيعات النهارده</span><strong>${escapeHTML(formatEGP(sales))}</strong><small>${accepted.length} طلب مقبول</small></div>
       <div class="mb-stat is-fresh"><span>طلبات جديدة</span><strong>${fresh.length}</strong><small>مستنية ردك</small></div>
     </div>
+    ${pushSection()}
     ${fresh.length ? `<div class="mo-list">${fresh.map((order) => merchantOrderCard(order)).join("")}</div>` : '<p class="tracking-empty">مفيش طلبات جديدة دلوقتي.</p>'}
   </section>`;
 }
