@@ -5548,10 +5548,17 @@ let footerTick = false;
 function syncFooterPill() {
   footerTick = false;
   const footer = document.querySelector(".site-footer");
-  if (!footer) return;
-  const r = footer.getBoundingClientRect();
-  const showing = r.top < window.innerHeight - 24;
-  document.body.classList.toggle("footer-inview", showing);
+  const pill = document.querySelector(".assist-fab");
+  if (!footer || !pill) return;
+  const f = footer.getBoundingClientRect();
+  const style = getComputedStyle(footer);
+  const contentTop = f.top + (parseFloat(style.paddingTop) || 0);
+  const contentBottom = f.bottom - (parseFloat(style.paddingBottom) || 0);
+  const pr = pill.getBoundingClientRect();
+  // Hide only when the footer's actual content band reaches the pill, not merely when the
+  // footer box starts: the footer keeps a tall empty band for the pill and the bottom nav.
+  const collide = contentTop < pr.bottom + 10 && contentBottom > pr.top - 10;
+  document.body.classList.toggle("footer-inview", collide);
 }
 window.addEventListener("scroll", () => { if (!footerTick) { footerTick = true; requestAnimationFrame(syncFooterPill); } }, { passive: true });
 window.addEventListener("resize", syncFooterPill);
