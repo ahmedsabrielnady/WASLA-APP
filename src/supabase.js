@@ -916,7 +916,7 @@ export const dataApi = {
     if (!user?.id) throw new Error("تعذر التحقق من حساب مقدم الخدمة.");
 
     const providerQuery = new URLSearchParams({
-      select: "id,kind,display_name,specialty,area,approved,active,is_test,delivery_fee_egp",
+      select: "id,kind,display_name,specialty,area,approved,active,is_test,delivery_fee_egp,store_slug",
       user_id: `eq.${user.id}`,
       limit: "1"
     });
@@ -2047,6 +2047,24 @@ export const dataApi = {
     const rows = await request(`/rest/v1/products?${p}`, { token });
     const list = Array.isArray(rows) ? rows : [];
     return { rows: list.slice(0, limit), more: list.length > limit };
+  },
+
+  // A store link is public: a visitor who is not signed in reads the merchant behind the slug,
+  // then that merchant's sellable products. Both reads use the public (anon) key only.
+  async getStorePublic(slug) {
+    const clean = String(slug || "").trim().toLowerCase().slice(0, 60);
+    if (!/^[a-z0-9-]{2,60}$/.test(clean)) return null;
+    const query = new URLSearchParams({ select: "id,store_slug,display_name,delivery_fee_egp,area", store_slug: `eq.${clean}`, limit: "1" });
+    const rows = await request(`/rest/v1/store_public?${query}`, { token: null });
+    return Array.isArray(rows) ? rows[0] || null : null;
+  },
+
+  async getStoreProducts(merchantId) {
+    const id = String(merchantId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
+    const query = new URLSearchParams({ select: PRODUCT_SELECT, merchant_id: `eq.${id}`, active: "eq.true", stock: "gt.0", order: "category.asc,id.asc", limit: "60" });
+    const rows = await request(`/rest/v1/products?${query}`, { token: null });
+    return Array.isArray(rows) ? rows : [];
   },
 
   // Ranked search: exact, prefix, substring, keyword, then similarity. Returns rows in rank order.
