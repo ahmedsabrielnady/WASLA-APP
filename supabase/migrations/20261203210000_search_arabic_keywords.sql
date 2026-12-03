@@ -82,3 +82,41 @@ language sql stable as $f$
   order by scored.score desc, scored.id asc
   limit greatest(1, least(coalesce(p_limit, 24), 60));
 $f$;
+
+-- Grants: a visitor logs a search, so anon needs insert on the log and read on the synonyms.
+grant insert on public.search_queries to anon, authenticated;
+grant select on public.search_queries to authenticated;
+grant usage, select on sequence public.search_queries_id_seq to anon, authenticated;
+grant select on public.category_synonyms to anon, authenticated;
+grant execute on function public.wasla_norm(text) to anon, authenticated;
+grant execute on function public.wasla_search_products(text, text, int) to anon, authenticated;
+
+-- A keyword hit is a real match, and a typed word longer than the shelf word ("زيتو" -> "زيت")
+-- still counts, so the closest-thing note stays for genuine near misses only.
+create or replace function public.wasla_search_products(p_category text, p_q text, p_limit int default 24)
+returns table (id bigint, score real)
+language sql stable as $f$
+  with q as (select public.wasla_norm(p_q) as term),
+  scored as (
+    select p.id,
+      greatest(
+        case when public.wasla_norm(p.name) = (select term from q) then 1.0::real else 0 end,
+        case when public.wasla_norm(p.name) like (select term from q) || '%' then 0.90::real else 0 end,
+        case when public.wasla_norm(p.name) like '%' || (select term from q) || '%' then 0.80::real else 0 end,
+        case when exists (
+          select 1 from regexp_split_to_table(public.wasla_norm(p.name), ' ') w
+          where length(w) >= 3 and (select term from q) like w || '%'
+        ) then 0.85::real else 0 end,
+        coalesce((select max(case when public.wasla_norm(k) like '%' || (select term from q) || '%' then 0.85::real else 0 end)
+                  from unnest(p.keywords) k), 0),
+        (similarity(public.wasla_norm(p.name), (select term from q)) * 0.60)::real
+      ) as score
+    from public.products p
+    where p.active and p.stock > 0 and p.category = p_category
+      and (select term from q) <> ''
+  )
+  select scored.id, scored.score from scored
+  where scored.score >= 0.30
+  order by scored.score desc, scored.id asc
+  limit greatest(1, least(coalesce(p_limit, 24), 60));
+$f$;
