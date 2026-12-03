@@ -5550,14 +5550,15 @@ function syncFooterPill() {
   const footer = document.querySelector(".site-footer");
   const pill = document.querySelector(".assist-fab");
   if (!footer || !pill) return;
-  const f = footer.getBoundingClientRect();
-  const style = getComputedStyle(footer);
-  const contentTop = f.top + (parseFloat(style.paddingTop) || 0);
-  const contentBottom = f.bottom - (parseFloat(style.paddingBottom) || 0);
   const pr = pill.getBoundingClientRect();
-  // Hide only when the footer's actual content band reaches the pill, not merely when the
-  // footer box starts: the footer keeps a tall empty band for the pill and the bottom nav.
-  const collide = contentTop < pr.bottom + 10 && contentBottom > pr.top - 10;
+  // Test the footer's text lines, not its padded box: the footer keeps a tall empty band at
+  // the bottom for the pill and the bottom nav, so the box alone says nothing.
+  const lines = footer.querySelectorAll(".footer-brand, p, small, a, .footer-policy-links");
+  let collide = false;
+  for (const line of lines) {
+    const r = line.getBoundingClientRect();
+    if (r.width && r.height && r.top < pr.bottom + 6 && r.bottom > pr.top - 6 && r.left < pr.right + 6 && r.right > pr.left - 6) { collide = true; break; }
+  }
   document.body.classList.toggle("footer-inview", collide);
 }
 window.addEventListener("scroll", () => { if (!footerTick) { footerTick = true; requestAnimationFrame(syncFooterPill); } }, { passive: true });

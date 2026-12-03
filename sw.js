@@ -1,4 +1,4 @@
-const CACHE_NAME = "wasla-shell-v28";
+const CACHE_NAME = "wasla-shell-v29";
 const APP_SHELL = [
   "./",
   "./index.html",
