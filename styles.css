@@ -2809,3 +2809,9 @@ body.kb-open .assist-fab { bottom: calc(var(--kb, 0px) + 12px); }
 /* The footer keeps a clear band at the bottom so the floating assistant pill and the bottom
    nav never sit on footer text. */
 .assist-fab { transition: opacity .18s var(--ease, ease), transform .18s var(--ease, ease); }
+
+/* Product photos: a real image when the merchant has one, the drawn tile otherwise. */
+.pc-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.ps-photo { margin: 2px 0 10px; border-radius: 14px; overflow: hidden; background: #f4f8f6; }
+.ps-photo img { display: block; width: 100%; max-height: 210px; object-fit: cover; }
+html[data-theme=dark] .ps-photo { background: #101b20; }

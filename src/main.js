@@ -1833,7 +1833,7 @@ function productCard(p, category, sectorKey = "", opts = {}) {
   const wk = isWeightProduct(p);
   const low = wk ? (Number(p.stock) < 2000 ? `<span class="low-stock">باقي ${escapeHTML(formatWeight(p.stock))}</span>` : "") : p.stock <= 5 ? `<span class="low-stock">باقي ${escapeHTML(String(p.stock))}</span>` : "";
   return `<article class="product-card pcv2 pcrow" data-action="ps-open" data-product="${escapeHTML(p.id)}" data-category="${category}" data-aisle-ico="${escapeHTML(p.aisle || "other")}">
-    <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
+    <div class="pc-tile product-art">${p.image_url ? `<img class="pc-img" src="${escapeHTML(p.image_url)}" alt="${escapeHTML(cleanName)}" loading="lazy" decoding="async">` : `<span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>`}${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
       ${opts.hideSeller ? "" : sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
@@ -2615,6 +2615,7 @@ function productSheetView() {
   const shelf = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
   const metaLine = [seller ? `البائع ${seller}` : "", w ? "بالوزن" : p.unit, shelf].filter(Boolean).join(" · ");
   return `<div class="menu-scrim" data-action="ps-close"></div><div class="menu-sheet ps-sheet" role="dialog" aria-label="${escapeHTML(name)}"><span class="menu-grab"></span>
+    ${p.image_url ? `<div class="ps-photo"><img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(name)}" decoding="async"></div>` : ""}
     <div class="ps-head"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(formatEGP(p.discount_price_egp ?? p.price_egp))}${w ? " / كجم" : ""}</span></div>
     ${metaLine ? `<p class="ps-meta">${escapeHTML(metaLine)}</p>` : ""}
     <p class="ps-cod">الدفع عند الاستلام · التوصيل يُدفع نقدًا للمندوب.</p>
