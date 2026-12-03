@@ -26,6 +26,17 @@ export function toNumber(text) {
   return null;
 }
 
+const FILLER = ["عايز", "عاوز", "محتاج", "محتاجه", "عندكم", "عندك", "بتبيعوا", "بتعملوا", "فيه", "في", "هل", "ممكن", "أطلب", "اطلب", "اجيب", "أجيب", "لو سمحت", "من فضلك", "بدور", "بدور على"];
+
+// "عايز شوكولاتة بلجيكي" searches for "شوكولاتة بلجيكي".
+export function stripFiller(text) {
+  let out = String(text || "").trim();
+  for (const word of FILLER) {
+    out = out.replace(new RegExp(`(^|\\s)${word}(?=\\s|$)`, "g"), " ");
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
 export function detectIntent(text) {
   const q = normalizeArabic(text);
   if (!q.trim()) return "empty";
@@ -129,15 +140,17 @@ export function answer(text, data) {
   }
 
   // A named thing: search products first, then services, and say which one answered.
-  const prodHits = rankItems(q, products.filter((p) => Number(p.stock) > 0), (p) => [p.name, p.keywords || []], { limit: 5, fuzzy: true });
-  const svcHits = rankItems(q, services, (s) => [s.name, s.keywords || []], { limit: 5, fuzzy: true });
+  // The filler words of a sentence must not become part of the search term.
+  const term = stripFiller(q);
+  const prodHits = rankItems(term, products.filter((p) => Number(p.stock) > 0), (p) => [p.name, p.keywords || []], { limit: 5, fuzzy: true });
+  const svcHits = rankItems(term, services, (s) => [s.name, s.keywords || []], { limit: 5, fuzzy: true });
   const cards = [
     ...prodHits.map(({ item, score }) => ({ name: item.name, price: Number(item.discount_price_egp) || Number(item.price_egp), meta: score >= 50 ? "منتج متاح" : "أقرب منتج", score })),
     ...svcHits.map(({ item, score }) => ({ name: item.name, price: Number(item.price_egp) || null, meta: score >= 50 ? "خدمة" : "أقرب خدمة", score }))
   ].sort((a, b) => b.score - a.score).slice(0, 6);
 
   if (!cards.length) {
-    return { reply: `مفيش حاجة اسمها "${q}" في الكتالوج، ومفيش حاجة قريبة منها. جرّب كلمة تانية أو اختار قسم من الأقسام.`, cards: [] };
+    return { reply: `مفيش حاجة اسمها "${term || q}" في الكتالوج، ومفيش حاجة قريبة منها. جرّب كلمة تانية أو اختار قسم من الأقسام.`, cards: [] };
   }
   const exact = cards.some((c) => c.score >= 50);
   return {
