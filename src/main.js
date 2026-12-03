@@ -2749,7 +2749,7 @@ function startNotificationWatch() {
     onInsert: (row) => {
       const list = Array.isArray(state.notifications) ? state.notifications.slice() : [];
       if (list.some((item) => String(item.id) === String(row.id))) return;
-      list.unshift({ id: row.id, kind: row.kind, ref_id: row.ref_id, created_at: row.created_at, read_at: row.read_at });
+      list.unshift({ id: row.id, kind: row.kind, ref_id: row.ref_id, info: row.info, created_at: row.created_at, read_at: row.read_at });
       state.notifications = list.slice(0, 20);
       noteNotifications(state.notifications);
       alertNewNotifications();
