@@ -1035,7 +1035,7 @@ const NOTIFICATION_TEXT = {
   delivery_status: "حالة طلب التوصيل اتغيرت.",
   delivery_new: "طلب توصيل جديد في انتظار تعيين مندوب.",
   delivery_assigned: "تم إسناد طلب توصيل لك. افتح توصيلاتي.",
-  provider_new_order: "طلب جديد اتسند لك. افتح لوحة مقدم الخدمة.",
+  provider_new_order: "طلب جديد:",
   prescription_quote: "وصلك رد جديد على أحد طلباتك.",
   prescription_quote_revised: "تم تعديل رد على أحد طلباتك.",
   session_cancelled: "تم إلغاء إحدى حصصك.",
@@ -1090,7 +1090,8 @@ function notificationItem(n) {
   const targetLabel = targetType ? notificationTargetLabel(n) : "";
   const opaque = n.ref_id ? `#${String(n.ref_id).slice(0, 4).toUpperCase()}` : "";
   const ref = order ? escapeHTML(order.ref || "") : escapeHTML(targetLabel || (targetType ? opaque : ""));
-  const title = (n.kind === "order_status" && orderStatusNotificationText(order)) || NOTIFICATION_TEXT[n.kind];
+  // A notification may carry its own line (a new order names the product, the amount and what to do).
+  const title = (n.kind === "order_status" && orderStatusNotificationText(order)) || (n.info ? `${NOTIFICATION_TEXT[n.kind] || ""} ${n.info}`.trim() : NOTIFICATION_TEXT[n.kind]);
   // A return notification names the return, so the order to open comes from the return itself; the
   // open-order handler fetches that order by id when the list has not loaded it.
   const ret = n.kind === "return_update" ? (state.returns || []).find((r) => r.id === n.ref_id) : null;

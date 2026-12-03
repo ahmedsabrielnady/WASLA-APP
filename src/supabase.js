@@ -746,7 +746,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) return [];
     try {
-      return await request(`/rest/v1/notifications?${new URLSearchParams({ select: "id,kind,ref_id,created_at,read_at", order: "created_at.desc", limit: "20" })}`, { token: session.access_token });
+      return await request(`/rest/v1/notifications?${new URLSearchParams({ select: "id,kind,ref_id,info,created_at,read_at", order: "created_at.desc", limit: "20" })}`, { token: session.access_token });
     } catch { return []; }
   },
 
