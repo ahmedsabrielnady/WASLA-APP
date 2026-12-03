@@ -730,6 +730,10 @@ function orderCard(order) {
 function ratingRow(order) {
   if (order.sector !== "store" || !order.product_id) return "";
   if (!["delivered", "done"].includes(order.status)) return "";
+  // One prompt per batch: the customer rates the delivered order once, not once per line.
+  const batchKey = String(order.cart_id || order.id);
+  const firstOfBatch = (state.myOrders || []).find((o) => o.sector === "store" && o.product_id && ["delivered", "done"].includes(o.status) && String(o.cart_id || o.id) === batchKey);
+  if (firstOfBatch && String(firstOfBatch.id) !== String(order.id)) return "";
   const mine = Number(state.myRatings?.[String(order.id)]) || 0;
   if (mine) return `<p class="rate-done">قيّمت الطلب ${"★".repeat(mine)}</p>`;
   return `<div class="rate-row" role="group" aria-label="قيّم طلبك"><span>قيّم طلبك</span>${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="rate-star" data-action="rate-order" data-order-id="${escapeHTML(order.id)}" data-stars="${n}" aria-label="${n} من ٥">★</button>`).join("")}</div>`;
@@ -1936,6 +1940,8 @@ async function loadStore(slug) {
     }
     let products = [];
     try { products = await dataApi.getStoreProducts(merchant.id); } catch { products = []; }
+    // A visitor can land straight on a store link, so the averages must be here before the first paint of the grid.
+    if (!state.ratingStats) { try { await loadRatings(); } catch { /* stars are optional */ } }
     if (!Array.isArray(state.products)) state.products = [];
     mergeProducts(products);
     state.merchantNames = { ...(state.merchantNames || {}), [String(merchant.id)]: merchant.display_name };
