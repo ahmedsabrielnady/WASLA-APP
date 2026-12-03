@@ -2805,3 +2805,7 @@ html[data-theme=dark] .rate-star { background: #101b20; border-color: #242a2e; }
 body.kb-open .assist-panel { bottom: calc(var(--kb, 0px) + 12px); max-height: min(68dvh, 520px); }
 body.kb-open .assist-fab { bottom: calc(var(--kb, 0px) + 12px); }
 .assist-support { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+
+/* The pill steps aside while the footer is on screen. */
+.assist-fab { transition: opacity .18s var(--ease, ease), transform .18s var(--ease, ease); }
+body.footer-inview .assist-fab { opacity: 0; transform: translateY(10px); pointer-events: none; }

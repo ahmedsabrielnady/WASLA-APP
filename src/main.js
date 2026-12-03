@@ -5542,6 +5542,21 @@ function syncKeyboardInset() {
   const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
   document.documentElement.style.setProperty("--kb", inset > 60 ? inset + "px" : "0px");
 }
+// The floating assistant pill sits over the page bottom; hide it while the footer is on
+// screen so it never covers the footer text or the policy links.
+let footerTick = false;
+function syncFooterPill() {
+  footerTick = false;
+  const footer = document.querySelector(".site-footer");
+  if (!footer) return;
+  const r = footer.getBoundingClientRect();
+  const showing = r.top < window.innerHeight - 24;
+  document.body.classList.toggle("footer-inview", showing);
+}
+window.addEventListener("scroll", () => { if (!footerTick) { footerTick = true; requestAnimationFrame(syncFooterPill); } }, { passive: true });
+window.addEventListener("resize", syncFooterPill);
+try { new MutationObserver(syncFooterPill).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* observer is a nicety */ }
+syncFooterPill();
 window.visualViewport?.addEventListener("resize", syncKeyboardInset);
 window.visualViewport?.addEventListener("scroll", syncKeyboardInset);
 syncKeyboardInset();
