@@ -2534,6 +2534,57 @@ function startNotificationWatch() {
   });
 }
 
+// مساعد وصلة: سطح محادثة صغير، بيجاوب من نفس بيانات الصفحة (منتجات، خدمات، عروض).
+function assistantView() {
+  const a = state.assistant || {};
+  const messages = a.messages || [];
+  const panel = a.open ? `
+    <section class="assist-panel" role="dialog" aria-label="مساعد وصلة" aria-modal="false">
+      <header class="assist-head">
+        <strong>مساعد وصلة</strong>
+        <button type="button" class="assist-close" data-action="assist-close" aria-label="إغلاق المساعد">×</button>
+      </header>
+      <div class="assist-log" role="log" aria-live="polite">
+        ${messages.length ? messages.map((m) => `
+          <div class="assist-msg assist-${m.role}">
+            <p>${escapeHTML(m.text)}</p>
+            ${(m.cards || []).length ? `<div class="assist-cards">${m.cards.map((c) => `
+              <div class="assist-card"><strong>${escapeHTML(c.name)}</strong><span>${c.price ? escapeHTML(formatEGP(c.price)) : escapeHTML(c.meta || "")}</span>${c.price ? `<small>${escapeHTML(c.meta || "")}</small>` : ""}</div>`).join("")}</div>` : ""}
+          </div>`).join("") : '<div class="assist-msg assist-bot"><p>اسألني عن أي حاجة في وصلة: منتج بسعره، ميزانية معاك، أو العروض المنشورة. اللي مش في البيانات مش هألفه.</p></div>'}
+      </div>
+      <form class="assist-form" data-form="assistant" novalidate>
+        <label class="sr-only" for="assist-input">اكتب سؤالك</label>
+        <input id="assist-input" name="q" maxlength="120" placeholder="مثال: معايا ٣٠٠ جنيه أطلب إيه؟" autocomplete="off">
+        <button class="btn btn-primary btn-small" type="submit">اسأل</button>
+      </form>
+      <button type="button" class="assist-support" data-action="assist-support">كلم حد من الدعم</button>
+    </section>` : "";
+  return `
+    <button type="button" class="assist-fab" data-action="assist-open" aria-label="افتح مساعد وصلة" ${a.open ? "hidden" : ""}>مساعد وصلة</button>
+    ${panel}`;
+}
+
+async function runAssistant(text) {
+  const question = String(text || "").trim();
+  if (!question) return;
+  state.assistant = { open: true, messages: [...((state.assistant && state.assistant.messages) || []), { role: "user", text: question }] };
+  render();
+  if (!Array.isArray(state.products)) {
+    try { await ensureProducts(); } catch { /* the answer says what is missing instead of guessing */ }
+  }
+  const result = assistantAnswer(question, {
+    products: Array.isArray(state.products) ? state.products : [],
+    services: filterOrderableServices(state.services),
+    offers: Array.isArray(state.offers) ? state.offers : []
+  });
+  state.assistant = { open: true, messages: [...(state.assistant.messages || []), { role: "bot", text: result.reply, cards: result.cards }] };
+  render();
+  const log = root.querySelector(".assist-log");
+  const lastBot = log && [...log.querySelectorAll(".assist-bot")].pop();
+  // Show the start of the answer, not the tail of a long card list.
+  if (lastBot) lastBot.scrollIntoView({ block: "start" });
+}
+
 function render() {
   startNotificationWatch();
   const view = state.view === "orders" ? ordersView()
@@ -3835,6 +3886,24 @@ root.addEventListener("click", async (event) => {
         showToast("ضفناهم للسلة تاني.", "info");
         openSectorPage(category);
       }
+    } else if (action === "assist-open") {
+      state.assistant = { open: true, messages: (state.assistant && state.assistant.messages) || [] };
+      render();
+      setTimeout(() => root.querySelector("#assist-input")?.focus(), 30);
+    } else if (action === "assist-support") {
+      // The app's own service desk is a view, not a file: support.html never existed.
+      state.assistant = { ...(state.assistant || {}), open: false };
+      if (state.supportPhone === null) dataApi.getSupportContact().then((v) => { state.supportPhone = v; if (state.view === "support") render(); });
+      state.view = "support";
+      state.menuOpen = false;
+      render();
+      window.scrollTo({ top: 0 });
+    } else if (action === "assist-close") {
+      state.assistant = { ...(state.assistant || {}), open: false };
+      render();
+    } else if (action === "assist-ask") {
+      const term = button.dataset.term || "";
+      await runAssistant(term);
     } else if (action === "assist-open") {
       state.assistant = { open: true, messages: (state.assistant && state.assistant.messages) || [] };
       render();
