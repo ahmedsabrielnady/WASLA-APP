@@ -419,7 +419,7 @@ function homeLastOrder() {
       </div>
     </section>`;
 }
-function homeOfferBanner() {
+function homeOfferBanner() { // kept for when offers have a screen to open
   const offers = (state.offers || []).map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((offer) => offer.text);
   const pick = offers.find((offer) => /توصيل|شحن|مجان/.test(offer.text)) || offers[0] || null;
   const text = pick ? pick.text : "الدفع عند الاستلام، ورسوم التوصيل نقدًا للمندوب.";
@@ -449,7 +449,6 @@ function homeViewB() {
       ${homeSectorGrid()}
     </section>
     ${homeLastOrder()}
-    ${homeOfferBanner()}
     ${canSeeRoadmap() ? renderRoadmapHome(state.roadmapItems, state.roadmapError, !state.roadmapLoaded) : ""}
   `;
 }
