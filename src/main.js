@@ -2943,12 +2943,6 @@ async function afterLogin() {
   }
   if (state.profile?.role === "admin") await loadRoadmapAudit();
 
-  // A shared search link opens the same search after a refresh.
-  const sharedQuery = new URLSearchParams(location.search).get("q");
-  if (sharedQuery && sharedQuery.trim()) {
-    try { await runHomeSearch(sharedQuery); } catch { /* the search page still renders */ }
-  }
-
   state.modal = null;
   if (state.pendingService && state.profile?.role === "customer") {
     state.modal = "order";
@@ -2972,6 +2966,13 @@ async function afterLogin() {
     state.view = "home";
     render();
     prefetchCustomerData();
+  }
+
+  // A shared search link opens the same search after a refresh. This has to run after
+  // the boot sequence settles, because boot itself returns a visitor to the home screen.
+  const sharedQuery = new URLSearchParams(location.search).get("q");
+  if (sharedQuery && sharedQuery.trim()) {
+    try { await runHomeSearch(sharedQuery); } catch { /* the home screen still renders */ }
   }
 }
 
