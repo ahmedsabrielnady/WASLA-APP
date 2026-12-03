@@ -6,11 +6,18 @@ alter table public.tutor_sessions add constraint tutor_sessions_status_check
 alter table public.tutor_sessions add column if not exists completed_at timestamptz;
 
 -- An enrolled student keeps seeing the session after it completes, so the student card can show the outcome.
+-- The check goes through a security-definer helper: session_enrollments has its own policy that reads
+-- tutor_sessions, and a direct subquery here makes the two policies recurse (42P17).
+create or replace function public.is_enrolled_in_session(p_session uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.session_enrollments e
+                  where e.session_id = p_session and e.student_id = (select auth.uid()) and e.status = 'booked')
+$$;
+revoke all on function public.is_enrolled_in_session(uuid) from public, anon;
+grant execute on function public.is_enrolled_in_session(uuid) to authenticated;
+
 drop policy if exists sessions_read_enrolled on public.tutor_sessions;
-create policy sessions_read_enrolled on public.tutor_sessions for select to authenticated using (
-  exists (select 1 from public.session_enrollments e
-           where e.session_id = tutor_sessions.id and e.student_id = (select auth.uid()) and e.status = 'booked')
-);
+create policy sessions_read_enrolled on public.tutor_sessions for select to authenticated using (public.is_enrolled_in_session(id));
 
 create or replace function public.teacher_complete_session(p_session uuid) returns timestamptz
 language plpgsql security definer set search_path = '' as $$

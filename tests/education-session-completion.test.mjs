@@ -37,3 +37,13 @@ test("the student card shows a completed pill and drops the cancel action", () =
 test("the session card price stays on one line", () => {
   assert.match(css, /\.order-meta strong \{[^}]*white-space: nowrap;/);
 });
+
+test("the education tile stays reachable after a student's last session completes", () => {
+  assert.match(main, /if \(code === "education"\) return has\(state\.sessions\) \|\| has\(state\.enrollments\);/);
+});
+
+test("the student-visibility policy avoids the RLS recursion it would otherwise cause", () => {
+  assert.match(sql, /create or replace function public\.is_enrolled_in_session\(p_session uuid\) returns boolean/);
+  assert.match(sql, /using \(public\.is_enrolled_in_session\(id\)\)/);
+  assert.doesNotMatch(sql, /create policy sessions_read_enrolled[^;]*exists \(select 1 from public\.session_enrollments/);
+});

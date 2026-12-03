@@ -225,7 +225,8 @@ function sectorHasLiveData(code) {
   if (code === "nursing") return has(state.nursingItems);
   if (code === "food") return cat("food");
   if (code === "market" || code === "shop") return cat("market");
-  if (code === "education") return has(state.sessions);
+  // A student keeps a way back to the education section after their last session completes, so the tile follows enrollments too.
+  if (code === "education") return has(state.sessions) || has(state.enrollments);
   if (code === "delivery") return cat("market") === null ? null : (cat("market") || cat("food"));
   return null;
 }
