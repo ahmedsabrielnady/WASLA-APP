@@ -2773,3 +2773,17 @@ html[data-theme=dark] .hm-cta-secondary { background: #2b1d15; border-color: #45
 html[data-theme=dark] .store-link-card { background: #162329; border-color: #242a2e; }
 html[data-theme=dark] .store-link-url { background: #101b20; border-color: #242a2e; color: #e7efec; }
 html[data-theme=dark] .store-meta-row span { background: #162329; border-color: #242a2e; }
+
+/* Reorder and rating: one tap each, right on the order. */
+.reorder-card { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 14px 15px; margin: 0 0 14px; }
+.reorder-card h3 { margin: 2px 0 6px; font-size: 16px; }
+.reorder-card .btn { width: 100%; }
+.reorder-card .muted { margin: 6px 0 8px; font-size: 13px; }
+.rate-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; font-size: 13px; color: var(--muted); }
+.rate-star { background: #f4f8f6; border: 1px solid var(--line); border-radius: 10px; width: 38px; height: 36px; font-size: 18px; line-height: 1; color: #c9a227; cursor: pointer; }
+.rate-star:active { transform: scale(.96); }
+.rate-done { margin: 10px 0 2px; font-size: 13px; color: #b08a1e; }
+.pc-stars { display: inline-block; margin-top: 4px; font-size: 12px; color: #b08a1e; }
+.pc-stars small { color: var(--muted); }
+html[data-theme=dark] .reorder-card { background: #162329; border-color: #242a2e; }
+html[data-theme=dark] .rate-star { background: #101b20; border-color: #242a2e; }
