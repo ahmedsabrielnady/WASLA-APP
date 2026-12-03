@@ -1734,7 +1734,7 @@ function sellersForCategory(category, aisleScope = null) {
   return [...names].sort((a, b) => a.localeCompare(b, "ar"));
 }
 
-function productCard(p, category, sectorKey = "") {
+function productCard(p, category, sectorKey = "", opts = {}) {
   const price = p.discount_price_egp ?? p.price_egp;
   const sheetProduct = needsSheet(p);
   const inCart = (state.carts?.[category] || []).filter((line) => String(line.id) === String(p.id)).reduce((n, line) => n + (sheetProduct ? 1 : Number(line.qty) || 0), 0);
@@ -1755,7 +1755,7 @@ function productCard(p, category, sectorKey = "") {
     <div class="pc-tile product-art"><span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
-      ${sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
+      ${opts.hideSeller ? "" : sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
       <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
       <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
     </div>
@@ -1882,13 +1882,13 @@ function storePageView() {
   const cats = [...new Set(list.map((p) => p.category || "market"))];
   const groups = cats.map((cat) => {
     const items = list.filter((p) => (p.category || "market") === cat);
-    return `<div class="store-group"><div class="results-bar"><strong>${escapeHTML(STORE_CAT_TITLES[cat] || "منتجات")}</strong><span>${items.length}</span></div><div class="product-grid">${items.map((p) => productCard(p, cat, "")).join("")}</div></div>`;
+    return `<div class="store-group"><div class="results-bar"><strong>${escapeHTML(STORE_CAT_TITLES[cat] || "منتجات")}</strong><span>${items.length}</span></div><div class="product-grid">${items.map((p) => productCard(p, cat, "", { hideSeller: true })).join("")}</div></div>`;
   }).join("");
   const fee = Number(m.delivery_fee_egp) || 0;
   return `<section class="page-panel store-panel" id="store-page" data-store-slug="${escapeHTML(m.store_slug)}">
     <div class="sector-back"><button class="back-link" type="button" data-action="home">› الرئيسية</button></div>
     ${storeHeadCard(m.display_name)}
-    <div class="store-meta-row"><span>${escapeHTML(m.area || "شبين القناطر")}</span><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span></div>
+    <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span></div>
     ${storeShareRow(m.store_slug, m.display_name)}
     ${list.length ? groups : '<div class="empty-state"><strong>التاجر لسه مضيفش منتجات</strong><p>منتجات المتجر هتظهر هنا أول ما يضيفها.</p></div>'}
     ${cats.map((c) => cartBar(c)).join("")}
