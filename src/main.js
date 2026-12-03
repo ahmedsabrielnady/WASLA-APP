@@ -6,6 +6,7 @@ import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.j
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { rankItems, normalizeArabic } from "./search.js";
 import { answer as assistantAnswer } from "./assistant.js";
+import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
@@ -23,6 +24,8 @@ import { getLang, setLang, translateDOM, arabicLeft } from "./i18n.js";
 const root = document.querySelector("#app");
 const PENDING_ORDER_SERVICE_KEY = "wasla.pending-order-service.v1";
 
+const initialRoute = parseRoute(location.pathname, location.search);
+
 const state = {
   services: [],
   offers: [],
@@ -30,9 +33,7 @@ const state = {
   user: null,
   profile: null,
   session: null,
-  view: ["operations", "roadmap", "crm", "provider"].includes(new URLSearchParams(location.search).get("view"))
-    ? new URLSearchParams(location.search).get("view")
-    : new URLSearchParams(location.search).get("store") ? "store" : "home",
+  view: initialRoute.view,
   store: null,
   storeAll: {},
   ratingStats: null,
@@ -43,7 +44,7 @@ const state = {
   phoneAuthReady: false,
   pendingService: null,
   pendingLocation: null,
-  activeSector: "",
+  activeSector: initialRoute.sector || "",
   approvalDrafts: {},
   sectorLoading: false,
   sectorError: false,
@@ -67,7 +68,7 @@ const state = {
   clinicDraft: null,
   locatedOrderIds: [],
   pendingAddress: "",
-  search: "",
+  search: initialRoute.search || "",
   myOrders: [],
   returns: [],
   nursingTimeRetry: null,
@@ -2967,6 +2968,41 @@ async function runAssistant(text) {
   if (lastBot) lastBot.scrollIntoView({ block: "start" });
 }
 
+
+// The address bar follows the screen. First paint corrects the URL in place; every
+// later screen change pushes an entry, so Back returns to the previous screen
+// instead of leaving the site.
+let urlSynced = false;
+function syncUrl() {
+  let path;
+  try { path = routeForState(state); } catch { return; }
+  const current = location.pathname + location.search;
+  if (path === current) { urlSynced = true; return; }
+  try {
+    if (!urlSynced) { history.replaceState({ wasla: 1 }, "", path); urlSynced = true; }
+    else history.pushState({ wasla: 1 }, "", path);
+  } catch { /* an embedded browser without history still renders the app */ }
+}
+
+function applyRoute(route) {
+  if (route.view === "sector") {
+    state.view = "sector";
+    state.activeSector = route.sector || "";
+    state.search = route.search || "";
+    prefetchCustomerData();
+  } else {
+    state.view = route.view;
+  }
+  state.modal = null;
+  state.menuOpen = false;
+  render();
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+window.addEventListener("popstate", () => {
+  applyRoute(parseRoute(location.pathname, location.search));
+});
+
 function render() {
   startNotificationWatch();
   const view = state.view === "orders" ? ordersView()
@@ -2996,6 +3032,7 @@ function render() {
   // A render must never look like a wiped form: put back whatever the customer already typed.
   restoreDrafts(root);
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
+  syncUrl();
   document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
   // The home page leads with اخترنا لك, so the catalogue has to be here without a trip to a store.
   if (state.view === "home" && !Array.isArray(state.products) && !state.productsBoot) {
@@ -5950,6 +5987,13 @@ async function init() {
 
   if (["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role) && state.view === "home") {
     state.view = "provider";
+  }
+
+  // A cold load of a shared link has to land on that screen with its data.
+  if (state.view === "sector") {
+    prefetchCustomerData();
+  } else if (state.view === "orders" && state.profile?.role !== "customer") {
+    state.view = "home";
   }
 
   if (state.view === "operations" && ["staff", "admin"].includes(state.profile?.role)) {
