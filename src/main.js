@@ -4,6 +4,7 @@ import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE,
 import { authApi, dataApi } from "./supabase.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
+import { rankItems, normalizeArabic } from "./search.js";
 import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
@@ -260,29 +261,82 @@ function sectorCards() {
   }).join("");
 }
 
+const SECTOR_SYNONYM_KEY = { market: "market", shop: "market", food: "food", supplies: "supplies" };
+function synonymsFor(sector) {
+  const key = SECTOR_SYNONYM_KEY[sector];
+  return (key && state.categorySynonyms && state.categorySynonyms[key]) || [];
+}
+
+// Suggestions while typing: categories first, then services, then products. Nothing loads here;
+// it ranks what the catalogue already holds, so it stays instant on a phone.
+function searchSuggestionsHtml(term) {
+  const q = String(term || "").trim();
+  if (q.length < 2) return "";
+  const cats = rankItems(q, SECTORS, (sec) => [sec.title, SECTOR_BLURB[sec.code] || "", synonymsFor(sec.code)], { limit: 3, fuzzy: false });
+  const svc = rankItems(q, filterOrderableServices(state.services), (item) => [item.name, sectorLabel(item.sector), item.keywords || []], { limit: 4, fuzzy: false });
+  const prods = rankItems(q, state.products || [], (prod) => [prod.name, prod.keywords || []], { limit: 4, fuzzy: false });
+  if (!cats.length && !svc.length && !prods.length) return "";
+  const catHtml = cats.map(({ item }) => `<button type="button" class="sug-row sug-cat" role="option" data-action="sector" data-sector="${escapeHTML(item.code)}"><span class="sug-ico" aria-hidden="true">${sectorIconSvg(item.code)}</span><span class="sug-txt"><strong>${escapeHTML(item.title)}</strong><small>قسم</small></span></button>`).join("");
+  const svcHtml = svc.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-service" data-item-id="${Number(item.id)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(sectorLabel(item.sector))}</small></span></button>`).join("");
+  const prodHtml = prods.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-term" data-term="${escapeHTML(item.name)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(formatEGP(item.price_egp))}</small></span></button>`).join("");
+  return `<div class="sug-group" role="group" aria-label="أقسام">${catHtml}</div>${svcHtml || prodHtml ? `<div class="sug-group" role="group" aria-label="خدمات ومنتجات">${svcHtml}${prodHtml}</div>` : ""}`;
+}
+
+let suggestTimer = null;
+function updateSuggestions(target) {
+  const isHome = target.matches?.('[data-form="home-search"] input[name="q"]');
+  const isStore = target.matches?.("[data-store-q]");
+  const isSector = target.matches?.("[data-search]");
+  if (!isHome && !isStore && !isSector) return;
+  const scope = isHome ? target.closest("form") : isStore ? target.closest(".store-search") : target.closest("section");
+  const box = scope && scope.querySelector("[data-suggest]");
+  if (!box) return;
+  clearTimeout(suggestTimer);
+  const value = target.value;
+  suggestTimer = setTimeout(() => {
+    const html = searchSuggestionsHtml(value);
+    box.innerHTML = html;
+    box.hidden = !html;
+    // A query that suggests nothing is the one worth remembering: it becomes the synonym list.
+    if (!html && value.trim().length >= 3) {
+      dataApi.logSearch({ q: value.trim(), scope: isStore ? "store" : "services", results: 0 });
+    }
+  }, 140);
+}
+
 function serviceCards(onlySector = null) {
   if (!state.catalogLoaded) {
     return '<div class="skeleton-list" role="status" aria-label="جارٍ تحميل الخدمات"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
   }
 
-  const search = state.search.trim().toLocaleLowerCase("ar");
-  const filtered = filterOrderableServices(state.services).filter((item) => {
-    if (onlySector && item.sector !== onlySector) return false;
-    const matchesSearch = !search
-      || String(item.name).toLocaleLowerCase("ar").includes(search)
-      || sectorLabel(item.sector).toLocaleLowerCase("ar").includes(search);
-    return matchesSearch;
-  });
+  const search = state.search.trim();
+  const pool = filterOrderableServices(state.services).filter((item) => !onlySector || item.sector === onlySector);
+  const serviceFields = (item) => [item.name, sectorLabel(item.sector), item.keywords || [], synonymsFor(item.sector)];
+  let filtered = pool;
+  let nearest = false;
+  if (search) {
+    const ranked = rankItems(search, pool, serviceFields, { limit: 60, fuzzy: false });
+    if (ranked.length) {
+      filtered = ranked.map((entry) => entry.item);
+    } else {
+      const near = rankItems(search, pool, serviceFields, { limit: 6, fuzzy: true });
+      filtered = near.map((entry) => entry.item);
+      nearest = filtered.length > 0;
+    }
+  }
 
   if (state.loadError) {
     return `<div class="empty-state"><strong>تعذر تحميل الخدمات</strong><p>${escapeHTML(state.loadError)}</p><button class="btn btn-outline" data-action="reload">إعادة المحاولة</button></div>`;
   }
 
   if (!filtered.length) {
-    return '<div class="empty-state"><strong>لا توجد خدمات مطابقة</strong><p>غيّر كلمة البحث أو ارجع لاحقًا لمشاهدة الخدمات الجديدة.</p></div>';
+    // No match and nothing close: offer the sections instead of a dead end.
+    return `<div class="empty-state"><strong>مفيش حاجة بالاسم ده</strong><p>جرّب كلمة تانية، أو اختار قسم من الأقسام:</p>
+      <div class="grp-bar grp-bar-flat">${SECTORS.map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div></div>`;
   }
+  const nearestNote = nearest ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : "";
 
-  return filtered.map((item) => {
+  return nearestNote + filtered.map((item) => {
     const canOrder = canRequestService(item);
     const iconBySector = sectorIconSvg(item.sector);
     const action = canOrder ? "request-service" : (item.sector === "clinic" ? "clinic-info" : "coming-soon");
@@ -438,10 +492,11 @@ function homeViewB() {
         <button type="button" class="hm-cta hm-cta-primary" data-action="home-sectors" href="#sectors">شوف الخدمات</button>
         ${canSeeOrders ? '<button type="button" class="hm-cta hm-cta-secondary" data-action="orders">طلباتي</button>' : ""}
       </div>
-      <form class="hm-search hm-search-sm" data-form="home-search" role="search">
-        <input type="search" name="q" placeholder="ابحث عن خدمة أو منتج" aria-label="ابحث عن منتج أو قسم" maxlength="60" autocomplete="off">
+      <form class="hm-search hm-search-sm" data-form="home-search" role="search" aria-autocomplete="list">
+        <input type="search" name="q" placeholder="ابحث عن خدمة أو منتج" aria-label="ابحث عن منتج أو قسم" maxlength="60" autocomplete="off" aria-controls="home-suggest">
         <button type="submit" aria-label="بحث">${SEARCH_SVG}</button>
       </form>
+      <div class="search-suggest" id="home-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div>
     </section>
     <section class="hm-sec" id="sectors">
       <h2 class="hm-h">الأقسام</h2>
@@ -501,7 +556,7 @@ function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return homeView();
   const body = sector.mode === "order"
-    ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="service-grid">${serviceCards(sector.code)}</div>`
+    ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
     : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
@@ -1510,10 +1565,28 @@ async function runStoreSearch(key, reset, over = {}) {
   state.storeSearch[key] = { ...prev, q, aisle, seller, loading: true, ids: reset ? prev.ids : prev.ids || [] };
   render();
   try {
-    const { rows, more } = await dataApi.searchProducts({ category, q, aisle, seller, offset, limit: 24 });
+    let rows = [];
+    let more = false;
+    let fuzzy = false;
+    if (q) {
+      const ranked = await dataApi.searchProductsRanked({ category, q, limit: 24 });
+      rows = ranked.rows;
+      fuzzy = ranked.fuzzy;
+      if (!rows.length) {
+        // Nothing on the server, not even a near miss: rank what the catalogue already holds.
+        const near = rankItems(q, (state.products || []).filter((p) => (p.category || "market") === category), (p) => [p.name, p.keywords || []], { limit: 8, fuzzy: true });
+        rows = near.map((entry) => entry.item);
+        fuzzy = rows.length > 0;
+      }
+      dataApi.logSearch({ q, scope: key, results: rows.length });
+    } else {
+      const page = await dataApi.searchProducts({ category, q, aisle, seller, offset, limit: 24 });
+      rows = page.rows;
+      more = page.more;
+    }
     mergeProducts(rows);
     const ids = (reset ? [] : prev.ids || []).concat(rows.map((p) => Number(p.id)));
-    state.storeSearch[key] = { q, aisle, seller, ids, offset: offset + rows.length, more, loading: false };
+    state.storeSearch[key] = { q, aisle, seller, ids, offset: offset + rows.length, more, loading: false, fuzzy };
   } catch (error) {
     state.storeSearch[key] = { ...prev, q, aisle, loading: false, error: "تعذر البحث. جرّب تاني." };
   }
@@ -1697,12 +1770,14 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const sellerNames = sellersForCategory(category, sellerScope);
   const sellerBar = sellerNames.length > 1 ? `<div class="seller-bar" role="group" aria-label="فلتر البائع"><span class="seller-bar-label">البائع</span><button type="button" class="seller-chip ${!sellerNow ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="">الكل</button>${sellerNames.map((n) => `<button type="button" class="seller-chip ${sellerNow === n ? "is-active" : ""}" data-action="store-seller" data-category="${sectorKey}" data-seller="${escapeHTML(n)}">${escapeHTML(n)}</button>`).join("")}</div>` : "";
   const searchBox = `<div class="store-search store-search-v2">
-        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${sectorKey}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${placeholder}"></label>
+        <label class="store-q"><span class="sr-only">بحث بالاسم</span><input type="search" data-store-q="${sectorKey}" maxlength="60" value="${escapeHTML(ss?.q || "")}" placeholder="${placeholder}" autocomplete="off"></label>
+        <div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div>
         <button class="btn btn-primary btn-small" type="button" data-action="store-search" data-category="${sectorKey}" ${ss?.loading ? "disabled" : ""}>بحث</button>
         ${def ? `<input type="hidden" data-store-aisle="${sectorKey}" value="${escapeHTML(aisleNow || groupAisles)}">` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
-        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? "لسه مفيش منتجات هنا" : "مفيش نتائج"}</strong><p>${group && !searching ? "التجار بيضيفوا منتجاتهم تدريجيًا. جرّب قسم تاني." : "جرّب كلمة تانية أو قسم تاني."}</p></div>` : ""}
+        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? "لسه مفيش منتجات هنا" : "مفيش حاجة بالاسم ده"}</strong><p>${group && !searching ? "التجار بيضيفوا منتجاتهم تدريجيًا. جرّب قسم تاني." : "جرّب كلمة تانية، أو اختار قسم من الأقسام اللي فوق."}</p>${searching ? `<div class="grp-bar grp-bar-flat">${SECTORS.filter((sec) => ["market", "shop", "food"].includes(sec.code)).map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div>` : ""}</div>` : ""}
+        ${searching && ss?.fuzzy && items.length ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : ""}
       </div>`;
   const tiles = showTiles ? `<div class="grp-grid">${def.groups.map((g) => `<button type="button" class="grp-tile" data-aisle-ico="${escapeHTML(g.aisles[0] === "none" ? "other" : g.aisles[0])}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}"><span class="grp-art product-art">${aisleArt(g.aisles[0] === "none" ? "other" : g.aisles[0])}</span><strong>${escapeHTML(g.label)}</strong>${g.sub ? `<small>${escapeHTML(g.sub)}</small>` : ""}</button>`).join("")}</div>` : "";
   const head2 = group ? `<div class="grp-head"><button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">› ${escapeHTML(def.back)}</button><h3>${escapeHTML(group.label)}</h3></div>` : "";
@@ -2605,10 +2680,12 @@ function render() {
 async function loadCatalog() {
   state.loadError = "";
 
-  const [servicesResult, offersResult] = await Promise.allSettled([
+  const [servicesResult, offersResult, synonymsResult] = await Promise.allSettled([
     dataApi.getServices(),
-    dataApi.getOffers()
+    dataApi.getOffers(),
+    dataApi.getCategorySynonyms()
   ]);
+  state.categorySynonyms = synonymsResult.status === "fulfilled" ? synonymsResult.value || {} : {};
 
   if (servicesResult.status === "fulfilled") {
     state.services = Array.isArray(servicesResult.value) ? servicesResult.value : [];
@@ -3841,6 +3918,22 @@ root.addEventListener("click", async (event) => {
         persistCart(category);
         showToast("ضفناهم للسلة تاني.", "info");
         openSectorPage(category);
+      }
+    } else if (action === "suggest-service") {
+      const id = button.dataset.itemId;
+      const item = filterOrderableServices(state.services).find((entry) => String(entry.id) === String(id));
+      const box = root.querySelector("[data-suggest]");
+      if (box) { box.innerHTML = ""; box.hidden = true; }
+      if (item) { state.search = ""; openSectorPage(item.sector); }
+    } else if (action === "suggest-term") {
+      const term = button.dataset.term || "";
+      const form = root.querySelector('[data-form="home-search"]');
+      const box = root.querySelector("[data-suggest]");
+      if (box) { box.innerHTML = ""; box.hidden = true; }
+      if (form) {
+        const input = form.querySelector('input[name="q"]');
+        if (input) input.value = term;
+        form.requestSubmit();
       }
     } else if (action === "store-search") {
       await runStoreSearch(button.dataset.category, true);
@@ -5299,7 +5392,7 @@ root.addEventListener("input", (event) => {
     if (cur !== null) n?.setSelectionRange(cur, cur);
     return;
   }
-  if (!event.target.matches("[data-search]")) return;
+  if (!event.target.matches("[data-search]")) { updateSuggestions(event.target); return; }
   const cursor = event.target.selectionStart;
   state.search = event.target.value;
   render();
