@@ -14,7 +14,7 @@ import { renderProviderView } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
-import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
+import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, rowsFromPaste, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz } from "./sound.js";
 import { watchNotifications } from "./live.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
@@ -1299,7 +1299,7 @@ const PRODUCT_CATEGORY_LABELS = { market: "ماركت", food: "مطعم", suppli
 
 function importStateKey(scope) { return scope === "staff" ? "staffImport" : "productImport"; }
 
-async function runImportPreview(raw, round, fileName, scope = "self") {
+async function runImportPreview(raw, round, fileName, scope = "self", paste = "") {
   const rows = round ? roundPrices(raw) : raw;
   const chunks = chunkRows(rows);
   const merchant = scope === "staff" ? String(root.querySelector("[data-staff-merchant]")?.value || state.staffImportMerchant || "") : "";
@@ -1307,7 +1307,7 @@ async function runImportPreview(raw, round, fileName, scope = "self") {
   state.staffImportMerchant = merchant || state.staffImportMerchant;
   const results = [];
   for (const chunk of chunks) results.push(scope === "staff" ? await dataApi.staffImportProducts(merchant, chunk, false) : await dataApi.importProducts(chunk, false));
-  state[importStateKey(scope)] = { file: fileName, raw, round: Boolean(round), chunks, merchant, result: mergeImportResults(results) };
+  state[importStateKey(scope)] = { file: fileName, raw, round: Boolean(round), chunks, merchant, paste, result: mergeImportResults(results) };
 }
 
 function staffProductImportSection() {
@@ -1322,14 +1322,20 @@ function productImportCard(disabled, scope = "self") {
   const merchants = staff ? (state.operationsProviders || []).filter((p) => p.kind === "merchant") : [];
   const res = imp?.result;
   const issues = res ? res.rows.slice(0, 30).map((x) => `<li class="${x.status === "error" ? "import-err" : "import-warn"}">صف ${escapeHTML(x.sheetRow)}: ${escapeHTML(x.msg)}</li>`).join("") : "";
-  const summary = res ? `<div class="notice" role="status"><strong>معاينة قبل الحفظ:</strong> ${res.total} صف · جديد ${res.new} · تحديث ${res.update} · أخطاء ${res.errors} · تنبيهات ${res.warnings}${res.errors ? ". صلّح الأخطاء وارفع الملف تاني. مفيش حاجة اتحفظت." : ". لسه ما اتحفظش حاجة."}</div>${issues ? `<ul class="import-issues">${issues}</ul>` : ""}${res.rows.length > 30 ? `<p class="muted">ظاهر أول 30 ملاحظة من ${res.rows.length}.</p>` : ""}<div class="order-card-actions"><button class="btn btn-primary" type="button" data-action="import-confirm" data-scope="${scope}" ${res.errors || disabled ? "disabled" : ""}>تأكيد الاستيراد (${res.new + res.update} منتج)</button><button class="btn btn-outline" type="button" data-action="import-cancel" data-scope="${scope}">إلغاء</button></div>` : "";
+  const pasteIssues = imp?.pasteIssues?.length ? `<ul class="import-issues">${imp.pasteIssues.slice(0, 30).map((x) => `<li class="import-err">سطر ${x.line}: ${escapeHTML(x.msg)}</li>`).join("")}</ul>` : "";
+  const summary = res ? `<div class="notice" role="status"><strong>معاينة قبل الحفظ:</strong> ${res.total} صف · جديد ${res.new} · تحديث ${res.update} · أخطاء ${res.errors} · تنبيهات ${res.warnings}${res.errors ? ". صلّح الأخطاء وارفع الملف تاني. مفيش حاجة اتحفظت." : ". لسه ما اتحفظش حاجة."}</div>${issues ? `<ul class="import-issues">${issues}</ul>` : ""}${pasteIssues}${res.rows.length > 30 ? `<p class="muted">ظاهر أول 30 ملاحظة من ${res.rows.length}.</p>` : ""}<div class="order-card-actions"><button class="btn btn-primary" type="button" data-action="import-confirm" data-scope="${scope}" ${res.errors || disabled || !(res.new + res.update) ? "disabled" : ""}>تأكيد الاستيراد (${res.new + res.update} منتج)</button><button class="btn btn-outline" type="button" data-action="import-cancel" data-scope="${scope}">إلغاء</button></div>` : "";
   return `<div class="notifications-box" id="${staff ? "staff-product-import" : "product-import"}">
     <div class="section-heading"><div><span class="eyebrow">رفع بالجملة</span><h3>${staff ? "استيراد منتجات لتاجر (موظف)" : "استيراد منتجات من ملف"}</h3></div></div>
     ${staff ? `<label>التاجر<select data-staff-merchant><option value="">اختر التاجر</option>${merchants.map((m) => `<option value="${escapeHTML(m.id)}" ${state.staffImportMerchant === m.id ? "selected" : ""}>${escapeHTML(m.display_name || m.id)}</option>`).join("")}</select></label>` : ""}
     <p class="muted">حمّل النموذج، املاه من Excel، واحفظه CSV (UTF-8)، ثم ارفعه. بنراجع كل صف قبل ما نحفظ أي حاجة. المنتج الموجود (بنفس الباركود أو الاسم) بيتحدّث. السعر بالجنيه الصحيح.</p>
     <p class="muted">الأقسام المقبولة: ${PRODUCT_AISLES.map((a) => escapeHTML(a[1])).join("، ")}.</p>
     <div class="order-card-actions"><button class="btn btn-outline btn-small" type="button" data-action="import-template" data-scope="${scope}">تحميل النموذج</button></div>
-    <label>ملف المنتجات (CSV)<input type="file" accept=".csv,text/csv,text/plain" data-product-file="${scope}" ${disabled}></label>
+    <label>الصق المنتجات: كل سطر منتج — الاسم، السعر، الوحدة (اختياري)، القسم (اختياري)
+      <textarea rows="6" data-import-paste="${scope}" placeholder="لبن كامل الدسم 1 لتر، 38&#10;أرز مصري سايب، 32، كيس&#10;شاي العروسة 250 جم، 45، علبة، مشروبات">${escapeHTML(imp?.paste || "")}</textarea>
+    </label>
+    <p class="muted">الوحدة الافتراضية قطعة، والمخزون 20 لكل منتج. لو مفيش قسم، المنتج بيروح «منتجات أخرى».</p>
+    <div class="order-card-actions"><button class="btn btn-outline btn-small" type="button" data-action="import-paste-preview" data-scope="${scope}" ${disabled}>راجع اللصق</button></div>
+    <label>أو ارفع ملف (CSV)<input type="file" accept=".csv,text/csv,text/plain" data-product-file="${scope}" ${disabled}></label>
     ${imp?.error ? `<p class="form-error" role="alert">${escapeHTML(imp.error)}</p>` : ""}
     ${imp?.working ? '<p class="muted">جاري المراجعة...</p>' : ""}
     ${imp?.raw ? `<label class="check-row"><input type="checkbox" data-import-round="${scope}" ${imp.round ? "checked" : ""}><span>قرّب الأسعار لأقرب جنيه (12.5 تبقى 13)</span></label>` : ""}
@@ -4273,6 +4279,18 @@ root.addEventListener("click", async (event) => {
     } else if (action === "import-cancel") {
       state[importStateKey(button.dataset.scope)] = null;
       render();
+    } else if (action === "import-paste-preview") {
+      const scope = button.dataset.scope === "staff" ? "staff" : "self";
+      const key = importStateKey(scope);
+      const text = String(root.querySelector(`[data-import-paste="${scope}"]`)?.value || "");
+      if (scope === "staff" && !String(root.querySelector("[data-staff-merchant]")?.value || state.staffImportMerchant || "")) { state[key] = { error: "اختر التاجر الأول.", paste: text }; render(); return; }
+      const parsed = rowsFromPaste(text);
+      if (parsed.error) { state[key] = { error: parsed.error, paste: text }; render(); return; }
+      if (parsed.issues.length) { state[key] = { error: `فيه ${parsed.issues.length} سطر محتاج تصليح. مفيش حاجة اتحفظت.`, pasteIssues: parsed.issues, paste: text }; render(); return; }
+      state[key] = { working: true, paste: text };
+      render();
+      try { await runImportPreview(parsed.rows, false, "لصق", scope, text); } catch (error) { state[key] = { error: error?.message || "تعذرت مراجعة اللصق.", paste: text }; }
+      render();
     } else if (action === "import-confirm") {
       const scope = button.dataset.scope === "staff" ? "staff" : "self";
       const imp = state[importStateKey(scope)];
@@ -5660,7 +5678,7 @@ root.addEventListener("change", async (event) => {
     if (!imp?.raw) return;
     state[importStateKey(scope)] = { ...imp, working: true, round: event.target.checked };
     render();
-    try { await runImportPreview(imp.raw, event.target.checked, imp.file, scope); } catch (error) { state[importStateKey(scope)] = { ...imp, round: event.target.checked, error: error?.message || "تعذرت مراجعة الملف." }; }
+    try { await runImportPreview(imp.raw, event.target.checked, imp.file, scope, imp.paste || ""); } catch (error) { state[importStateKey(scope)] = { ...imp, round: event.target.checked, error: error?.message || "تعذرت مراجعة الملف." }; }
     render();
     return;
   }

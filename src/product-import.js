@@ -94,6 +94,44 @@ export function rowsFromCsv(text) {
   return { rows, error: "" };
 }
 
+// Paste box: one product per line — "الاسم، السعر، الوحدة". The unit is optional (default قطعة) and the stock defaults to 20.
+// Arabic comma, tab or extra spaces between the parts all work. A paste that starts with a real header row
+// (الاسم + السعر) goes through rowsFromCsv, so a whole sheet pasted as text still works.
+// A section typed by hand: either the code ("dairy") or the Arabic label ("ألبان وأجبان"). Anything else is not a section.
+export function aisleFromText(value) {
+  const t = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  if (PRODUCT_AISLES.some((a) => a[0] === t)) return t;
+  const hit = PRODUCT_AISLES.find((a) => a[1] === t);
+  return hit ? hit[0] : null;
+}
+
+export function rowsFromPaste(text) {
+  const src = arabicDigitsToLatin(String(text ?? "").replace(/\uFEFF/g, ""));
+  const clean = src.replace(/[،؛]/g, ",");
+  const lines = clean.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return { rows: [], issues: [], error: "الصندوق فاضي. حط منتج في كل سطر." };
+  if (lines.length > IMPORT_MAX_ROWS) return { rows: [], issues: [], error: `الحد الأقصى ${IMPORT_MAX_ROWS} منتج في المرة.` };
+  const firstKeys = parseCsv(lines[0])[0].map((h) => HEADER_MAP[String(h).trim().toLowerCase()] || HEADER_MAP[String(h).trim()] || null);
+  if (firstKeys.includes("name") && firstKeys.includes("price")) return { ...rowsFromCsv(clean), issues: [] };
+  const rows = []; const issues = [];
+  lines.forEach((line, i) => {
+    const cells = parseCsv(line)[0].map((c) => String(c).replace(/\s+/g, " ").trim());
+    const name = cells[0] || "";
+    const price = String(cells[1] ?? "").replace(/[\s,]/g, "");
+    const third = String(cells[2] || "").replace(/\s+/g, " ").trim();
+    const fourth = String(cells[3] || "").replace(/\s+/g, " ").trim();
+    if (!name) { issues.push({ line: i + 1, msg: "اسم المنتج ناقص." }); return; }
+    if (!/^\d+(\.\d+)?$/.test(price) || Number(price) <= 0) { issues.push({ line: i + 1, msg: `سعر "${name}" ناقص أو مش رقم.` }); return; }
+    // Third part is the unit, unless it is a section name the merchant typed there. Fourth part is always the section.
+    let unit = third; let aisle = aisleFromText(fourth);
+    const thirdAisle = aisleFromText(third);
+    if (thirdAisle && !fourth) { aisle = thirdAisle; unit = ""; }
+    rows.push({ name, price, unit: unit || "قطعة", stock: "20", aisle: aisle || "other" });
+  });
+  return { rows, issues, error: "" };
+}
+
 export function templateCsv() {
   const head = ["الاسم", "القسم", "السعر", "المخزون", "الوحدة", "الباركود", "رابط الصورة", "طريقة البيع", "خطوة الوزن بالجرام", "الخيارات"];
   const sample = [

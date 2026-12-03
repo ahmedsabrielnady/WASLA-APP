@@ -1164,6 +1164,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .notification-unread { border-inline-start: 4px solid #0a8f63; }
 
 .notifications-box { margin: 12px 0 18px; }
+.notifications-box textarea[data-import-paste] { width: 100%; min-height: 132px; padding: 10px 12px; border: 1px solid var(--line, #e7efea); border-radius: 12px; background: #fff; line-height: 1.9; resize: vertical; }
+.notifications-box label:has(> textarea[data-import-paste]) { display: grid; gap: 6px; font-size: 12px; font-weight: 800; color: #61736a; }
+html[data-theme=dark] .notifications-box textarea[data-import-paste] { background: #0f1a1f; color: #e8f1ec; border-color: #24343c; }
 .notification-target { outline: 3px solid #0a8f63; outline-offset: 2px; }
 .notifications-box .status-pill { white-space: nowrap; }
 
