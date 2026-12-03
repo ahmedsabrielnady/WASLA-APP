@@ -2683,7 +2683,7 @@ function assistantView() {
         <input id="assist-input" name="q" maxlength="120" placeholder="مثال: معايا ٣٠٠ جنيه أطلب إيه؟" autocomplete="off">
         <button class="btn btn-primary btn-small" type="submit">اسأل</button>
       </form>
-      <a class="assist-support" href="./support.html">كلم حد من الدعم</a>
+      <button type="button" class="assist-support" data-action="assist-support">كلم حد من الدعم</button>
     </section>` : "";
   return `
     <button type="button" class="assist-fab" data-action="assist-open" aria-label="افتح مساعد وصلة" ${a.open ? "hidden" : ""}>مساعد وصلة</button>
@@ -3995,6 +3995,14 @@ root.addEventListener("click", async (event) => {
       state.assistant = { open: true, messages: (state.assistant && state.assistant.messages) || [] };
       render();
       setTimeout(() => root.querySelector("#assist-input")?.focus(), 30);
+    } else if (action === "assist-support") {
+      // The app's own service desk is a view, not a file: support.html never existed.
+      state.assistant = { ...(state.assistant || {}), open: false };
+      if (state.supportPhone === null) dataApi.getSupportContact().then((v) => { state.supportPhone = v; if (state.view === "support") render(); });
+      state.view = "support";
+      state.menuOpen = false;
+      render();
+      window.scrollTo({ top: 0 });
     } else if (action === "assist-close") {
       state.assistant = { ...(state.assistant || {}), open: false };
       render();
