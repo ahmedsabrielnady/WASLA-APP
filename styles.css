@@ -2806,6 +2806,6 @@ body.kb-open .assist-panel { bottom: calc(var(--kb, 0px) + 12px); max-height: mi
 body.kb-open .assist-fab { bottom: calc(var(--kb, 0px) + 12px); }
 .assist-support { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 
-/* The pill steps aside while the footer is on screen. */
+/* The footer keeps a clear band at the bottom so the floating assistant pill and the bottom
+   nav never sit on footer text. */
 .assist-fab { transition: opacity .18s var(--ease, ease), transform .18s var(--ease, ease); }
-body.footer-inview .assist-fab { opacity: 0; transform: translateY(10px); pointer-events: none; }

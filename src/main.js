@@ -5542,31 +5542,6 @@ function syncKeyboardInset() {
   const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
   document.documentElement.style.setProperty("--kb", inset > 60 ? inset + "px" : "0px");
 }
-// The floating assistant pill sits over the page bottom; hide it while the footer is on
-// screen so it never covers the footer text or the policy links.
-let footerTick = false;
-function syncFooterPill() {
-  footerTick = false;
-  const footer = document.querySelector(".site-footer");
-  const pill = document.querySelector(".assist-fab");
-  if (!footer || !pill) return;
-  const pr = pill.getBoundingClientRect();
-  // Test the footer's text lines, not its padded box: the footer keeps a tall empty band at
-  // the bottom for the pill and the bottom nav, so the box alone says nothing.
-  // Only text-bearing leaves: the brand and link rows are full-width flex boxes whose
-  // centred content is what actually matters.
-  const lines = footer.querySelectorAll("p, small, a");
-  let collide = false;
-  for (const line of lines) {
-    const r = line.getBoundingClientRect();
-    if (r.width && r.height && r.top < pr.bottom + 6 && r.bottom > pr.top - 6 && r.left < pr.right + 6 && r.right > pr.left - 6) { collide = true; break; }
-  }
-  document.body.classList.toggle("footer-inview", collide);
-}
-window.addEventListener("scroll", () => { if (!footerTick) { footerTick = true; requestAnimationFrame(syncFooterPill); } }, { passive: true });
-window.addEventListener("resize", syncFooterPill);
-try { new MutationObserver(syncFooterPill).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* observer is a nicety */ }
-syncFooterPill();
 window.visualViewport?.addEventListener("resize", syncKeyboardInset);
 window.visualViewport?.addEventListener("scroll", syncKeyboardInset);
 syncKeyboardInset();
