@@ -34,6 +34,8 @@ const state = {
     ? new URLSearchParams(location.search).get("view")
     : new URLSearchParams(location.search).get("store") ? "store" : "home",
   store: null,
+  ratingStats: null,
+  myRatings: {},
   modal: null,
   authMode: "login",
   googleAuthEnabled: false,
@@ -718,16 +720,92 @@ function orderCard(order) {
       ${Number(order.deposit_egp) > 0 ? `<p class="deposit-note">عربون مسجل: ${escapeHTML(formatEGP(order.deposit_egp))} · ${order.deposit_paid ? "مدفوع" : "غير مسدد"}</p>` : ""}
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
+      ${ratingRow(order)}
       ${changeRequestPanel(order)}
       ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">${order.sector === "clinic" ? "أكد إن الكشف تم" : "أكد إنك استلمت الطلب"}</button>`) : ""}
       ${CONFIG.returnsEnabled ? customerReturnPanel(order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
         ${order.status === "new" ? `<button class="btn btn-outline btn-small" data-action="customer-cancel-order" data-order-id="${escapeHTML(order.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التأكيد</button>` : ""}
+        ${order.sector === "store" && order.product_id && order.status !== "cancelled" ? `<button class="btn btn-outline btn-small" data-action="reorder" data-batch="${escapeHTML(order.cart_id || order.id)}">اطلب تاني</button>` : ""}
       </div>
       ${orderTrackingPanel(order)}
     </article>
   `;
+}
+
+// One tap after delivery. The stars go on every line of that delivered batch, so the average
+// shows on the product and on the merchant.
+function ratingRow(order) {
+  if (order.sector !== "store" || !order.product_id) return "";
+  if (!["delivered", "done"].includes(order.status)) return "";
+  const mine = Number(state.myRatings?.[String(order.id)]) || 0;
+  if (mine) return `<p class="rate-done">قيّمت الطلب ${"★".repeat(mine)}</p>`;
+  return `<div class="rate-row" role="group" aria-label="قيّم طلبك"><span>قيّم طلبك</span>${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="rate-star" data-action="rate-order" data-order-id="${escapeHTML(order.id)}" data-stars="${n}" aria-label="${n} من ٥">★</button>`).join("")}</div>`;
+}
+
+// The customer's last delivered store batch, so "اطلب تاني" is one tap and never re-picks items.
+function lastStoreBatch() {
+  const rows = (state.myOrders || []).filter((o) => o.sector === "store" && o.product_id && o.status !== "cancelled");
+  if (!rows.length) return null;
+  const key = String(rows[0].cart_id || rows[0].id);
+  const items = rows.filter((o) => String(o.cart_id || o.id) === key);
+  return { key, items, created_at: rows[0].created_at };
+}
+
+function reorderCard() {
+  const batch = lastStoreBatch();
+  if (!batch) return "";
+  const names = batch.items.map((o) => String(o.product_name || orderItemName(o)).replace(/\s*\(تجريبي\)\s*/g, " ").trim());
+  const total = batch.items.reduce((sum, o) => sum + (Number(o.price_egp) || 0), 0);
+  return `<div class="reorder-card" id="reorder">
+    <div class="section-heading"><div><span class="eyebrow">آخر طلب</span><h3>اطلب تاني</h3></div></div>
+    <p class="muted">${escapeHTML(names.slice(0, 3).join(" · "))}${names.length > 3 ? ` و${escapeHTML(String(names.length - 3))} كمان` : ""}${total ? ` · ${escapeHTML(formatEGP(total))}` : ""}</p>
+    <button class="btn btn-primary btn-small" type="button" data-action="reorder" data-batch="${escapeHTML(batch.key)}">اطلب تاني في خطوة واحدة</button>
+    <p class="muted">السعر والمخزون بيتأكدوا تاني وقت التأكيد. الدفع عند الاستلام.</p>
+  </div>`;
+}
+
+// Puts the batch back in the cart from live products. Anything sold out or gone is reported,
+// never silently dropped, and nothing is ordered without the customer confirming the cart.
+async function reorderBatch(batchKey) {
+  const rows = (state.myOrders || []).filter((o) => o.sector === "store" && o.product_id && String(o.cart_id || o.id) === String(batchKey));
+  if (!rows.length) return { ok: false, message: "مفيش طلب سابق تكرره." };
+  if (!Array.isArray(state.products)) {
+    try { state.products = await dataApi.getProducts(); } catch { state.products = []; }
+  }
+  let added = 0;
+  let missing = 0;
+  for (const row of rows) {
+    const product = (state.products || []).find((p) => Number(p.id) === Number(row.product_id) && p.active !== false);
+    if (!product || Number(product.stock) <= 0 || needsSheet(product) || missingRequired(product, {})) { missing += 1; continue; }
+    const category = product.category || "market";
+    if (!CART_CATEGORIES.includes(category)) { missing += 1; continue; }
+    const lines = state.carts[category] || [];
+    const want = Math.min(Math.max(Number(row.quantity) || 1, 1), 20, Number(product.stock) || 0);
+    const existing = lines.find((line) => String(line.id) === String(product.id));
+    if (existing) {
+      const next = Math.min((Number(existing.qty) || 0) + want, 20, Number(product.stock) || 0);
+      state.carts[category] = lines.map((line) => (line === existing ? { ...line, qty: next } : line));
+    } else if (lines.length >= 10) {
+      missing += 1;
+      continue;
+    } else {
+      state.carts[category] = [...lines, { id: product.id, qty: want }];
+    }
+    persistCart(category);
+    added += 1;
+  }
+  try {
+    const ids = CART_CATEGORIES.flatMap((category) => cartLines(category)).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
+    if (ids.length) {
+      state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
+      state.merchantFees = { ...(state.merchantFees || {}), ...(await dataApi.getMerchantFees(ids)) };
+    }
+  } catch { /* names are cosmetic */ }
+  render();
+  if (!added) return { ok: false, message: "الأصناف دي مش متاحة دلوقتي. شوف المتجر لبدائل." };
+  return { ok: true, message: missing ? `اتضاف ${added} صنف للسلة. ${missing} صنف مش متاح دلوقتي.` : `اتضاف ${added} صنف للسلة.` };
 }
 
 const CHANGE_STATUS_LABEL = { open: "طلبك مفتوح، لسه ماتراجعش", applied: "تم التنفيذ", declined: "تمت المراجعة بدون تغيير" };
@@ -1755,6 +1833,7 @@ function productCard(p, category, sectorKey = "", opts = {}) {
       ${opts.hideSeller ? "" : sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
       <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
       <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
+      ${(() => { const rs = state.ratingStats?.byProduct?.[String(p.id)]; return rs && rs.n ? `<span class="pc-stars" aria-label="تقييم ${escapeHTML(String(rs.avg))} من ٥">★ ${escapeHTML(String(rs.avg))} <small>(${escapeHTML(String(rs.n))})</small></span>` : ""; })()}
     </div>
     <div class="pc-ctl ${inCart ? "has-qty" : ""}">${ctrl}</div>
   </article>`;
@@ -1885,7 +1964,7 @@ function storePageView() {
   return `<section class="page-panel store-panel" id="store-page" data-store-slug="${escapeHTML(m.store_slug)}">
     <div class="sector-back"><button class="back-link" type="button" data-action="home">› الرئيسية</button></div>
     ${storeHeadCard(m.display_name)}
-    <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span></div>
+    <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span><span>${(() => { const rs = state.ratingStats?.byMerchant?.[String(m.id)]; return rs && rs.n ? `★ ${escapeHTML(String(rs.avg))} من ٥ · ${escapeHTML(String(rs.n))} تقييم` : "لسه مفيش تقييمات"; })()}</span></div>
     ${storeShareRow(m.store_slug, m.display_name)}
     ${list.length ? groups : '<div class="empty-state"><strong>التاجر لسه مضيفش منتجات</strong><p>منتجات المتجر هتظهر هنا أول ما يضيفها.</p></div>'}
     ${cats.map((c) => cartBar(c)).join("")}
@@ -2027,6 +2106,7 @@ function ordersView() {
     <section class="page-panel">
       <div class="section-heading"><div><span class="eyebrow">حساب العميل</span><h1>طلباتي</h1></div><button class="btn btn-outline btn-small" data-action="reload-orders">تحديث</button></div>
       ${pendingCartsOverview()}
+      ${reorderCard()}
       ${appointmentAlert()}
       ${loyaltyCard()}
       ${pushSection()}
@@ -2977,8 +3057,38 @@ async function fetchCustomerData() {
     const missing = [...new Set((orders || []).map((order) => order.provider_id).filter((id) => id && !state.merchantNames?.[id]))];
     if (missing.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(missing)) };
   } catch { /* names are cosmetic */ }
+  await loadRatings();
   if (!state.clinicDay) state.clinicDay = cairoDay(1);
   state.customerDataAt = Date.now();
+}
+
+async function loadRatings() {
+  try {
+    const [stats, mine] = await Promise.all([
+      dataApi.getRatingStats().catch(() => []),
+      state.user?.id ? dataApi.getMyRatings().catch(() => []) : Promise.resolve([])
+    ]);
+    const byProduct = {};
+    const merchant = {};
+    for (const row of stats || []) {
+      const n = Number(row.ratings) || 0;
+      const avg = Number(row.avg_stars) || 0;
+      if (n <= 0) continue;
+      if (row.product_id != null) byProduct[String(row.product_id)] = { avg, n };
+      if (row.provider_id) {
+        const cell = merchant[String(row.provider_id)] || { sum: 0, n: 0 };
+        cell.sum += avg * n;
+        cell.n += n;
+        merchant[String(row.provider_id)] = cell;
+      }
+    }
+    const byMerchant = {};
+    for (const [id, cell] of Object.entries(merchant)) byMerchant[id] = { avg: Math.round((cell.sum / cell.n) * 10) / 10, n: cell.n };
+    state.ratingStats = { byProduct, byMerchant };
+    state.myRatings = Object.fromEntries((mine || []).map((row) => [String(row.order_id), Number(row.stars) || 0]));
+  } catch {
+    state.ratingStats = state.ratingStats || { byProduct: {}, byMerchant: {} };
+  }
 }
 
 function loadCustomerData() {
@@ -3528,6 +3638,32 @@ root.addEventListener("click", async (event) => {
   if (!button) return;
 
   const action = button.dataset.action;
+  if (action === "reorder") {
+    const result = await reorderBatch(button.dataset.batch || "");
+    showToast(result.message, result.ok ? "success" : "error");
+    return;
+  }
+  if (action === "rate-order") {
+    const orderId = button.dataset.orderId || "";
+    const stars = Number(button.dataset.stars) || 0;
+    const order = (state.myOrders || []).find((o) => String(o.id) === String(orderId));
+    const key = order ? String(order.cart_id || order.id) : "";
+    const batch = (state.myOrders || []).filter((o) => o.sector === "store" && ["delivered", "done"].includes(o.status) && (!key || String(o.cart_id || o.id) === key)).map((o) => o.id);
+    const ids = batch.length ? batch : [orderId];
+    try {
+      await runWithBusyState(state, async () => {
+        await dataApi.rateOrders(ids, stars);
+        state.myRatings = { ...(state.myRatings || {}), ...Object.fromEntries(ids.map((id) => [String(id), stars])) };
+        await loadRatings();
+      });
+      render();
+      showToast("شكرًا، تم تسجيل تقييمك.", "success");
+    } catch (error) {
+      render();
+      showToast(error.message || "تعذر تسجيل التقييم.", "error");
+    }
+    return;
+  }
   if (action === "copy-store-link") {
     const url = button.dataset.url || "";
     try { await navigator.clipboard.writeText(url); showToast("تم نسخ اللينك.", "success"); }

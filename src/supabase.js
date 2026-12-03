@@ -623,7 +623,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض طلباتك.");
 
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes,provider_id";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes,provider_id,cart_id";
     const PAGE = 30;
     const MAX = 300;
     const build = (select, offset) => new URLSearchParams({
@@ -2109,6 +2109,35 @@ export const dataApi = {
     if (!session?.access_token || !list.length) return [];
     const p = new URLSearchParams({ select: PRODUCT_SELECT, active: "eq.true", stock: "gt.0", id: `in.(${list.join(",")})` });
     const rows = await request(`/rest/v1/products?${p}`, { token: session.access_token });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  // One tap after delivery rates the whole delivered batch; the function checks ownership and status.
+  async rateOrders(orderIds, stars, comment = null) {
+    assertLiveWritesAllowed("تقييم الطلب");
+    const ids = (orderIds || []).map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 20);
+    const value = Number(stars);
+    if (!ids.length) throw new Error("الطلب غير صالح.");
+    if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error("التقييم من ١ لـ ٥ نجوم.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول الأول.");
+    return request("/rest/v1/rpc/rate_orders", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_orders: ids, p_stars: value, p_comment: comment ? String(comment).slice(0, 300) : null }
+    });
+  },
+
+  async getMyRatings() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request(`/rest/v1/order_ratings?${new URLSearchParams({ select: "order_id,stars", order: "created_at.desc", limit: "200" })}`, { token: session.access_token });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  // Public averages. Small table, read once, so a product card never waits on its own request.
+  async getRatingStats() {
+    const rows = await request(`/rest/v1/rating_stats?${new URLSearchParams({ select: "provider_id,product_id,avg_stars,ratings", limit: "500" })}`, { token: null }).catch(() => []);
     return Array.isArray(rows) ? rows : [];
   },
 
