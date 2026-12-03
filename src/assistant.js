@@ -70,12 +70,21 @@ export function budgetPlan(budget, products) {
     .sort((a, b) => (a.category === "market" ? 0 : 1) - (b.category === "market" ? 0 : 1) || a.effective - b.effective);
   const picked = [];
   let left = budget;
+  // Essentials first, then spend what is left on the biggest thing that still fits.
   for (const item of pool) {
-    if (item.effective <= left && picked.length < 8) {
+    if (picked.length >= 6) break;
+    if (item.effective <= left) {
       picked.push(item);
       left -= item.effective;
     }
   }
+  for (let round = 0; round < 2; round += 1) {
+    const fit = pool.filter((item) => !picked.includes(item) && item.effective <= left).sort((a, b) => b.effective - a.effective)[0];
+    if (!fit) break;
+    picked.push(fit);
+    left -= fit.effective;
+  }
+  picked.sort((a, b) => a.effective - b.effective);
   return { picked, left };
 }
 
