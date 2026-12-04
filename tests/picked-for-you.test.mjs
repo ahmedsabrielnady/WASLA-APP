@@ -31,3 +31,8 @@ test("the row scrolls sideways without widening the page", () => {
   assert.match(css, /\.hm-picked \.picked-strip \{[^}]*overflow-x: auto/);
   assert.match(css, /\.hm-picked \.picked-strip > \.product-card \{[^}]*flex: 0 0 150px/);
 });
+
+test("the home page loads the catalogue itself instead of waiting for a store visit", () => {
+  assert.match(main, /state\.view === "home" && !Array\.isArray\(state\.products\) && !state\.productsBoot/);
+  assert.match(main, /ensureProducts\(\)\.then\(\(\) => \{ if \(state\.view === "home"\) render\(\); \}\)/);
+});

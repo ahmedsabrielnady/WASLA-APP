@@ -2931,6 +2931,11 @@ function render() {
   restoreDrafts(root);
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
   document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
+  // The home page leads with اخترنا لك, so the catalogue has to be here without a trip to a store.
+  if (state.view === "home" && !Array.isArray(state.products) && !state.productsBoot) {
+    state.productsBoot = true;
+    ensureProducts().then(() => { if (state.view === "home") render(); });
+  }
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
   mountGeoWidgets();
