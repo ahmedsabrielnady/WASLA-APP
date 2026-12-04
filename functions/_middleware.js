@@ -3,6 +3,8 @@
 // guard everything under /supabase/ would be publicly fetchable.
 const SECTOR_CODES = new Set(["clinic", "nursing", "food", "market", "shop", "maintenance", "education", "car", "delivery"]);
 const PLAIN_PAGES = new Set(["/", "/index.html", "/orders", "/support"]);
+// Pages answers /terms.html by redirecting to /terms, so the clean address has to serve the real file.
+const LEGAL_PAGES = new Set(["/terms", "/privacy", "/cancellation"]);
 
 const NOT_FOUND_HTML = `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -48,6 +50,10 @@ export async function onRequest(context) {
   // Anything with a file extension is a real file (or missing, and the asset server answers for it).
   const lastSegment = clean.slice(clean.lastIndexOf("/") + 1);
   if (PLAIN_PAGES.has(clean) || clean.startsWith("/api/") || lastSegment.includes(".")) return context.next();
+  if (LEGAL_PAGES.has(clean)) {
+    const asset = new URL(clean + ".html", url.origin);
+    return context.env.ASSETS.fetch(new Request(asset.toString(), context.request));
+  }
   const sector = clean.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
   if (sector && SECTOR_CODES.has(sector[1].toLowerCase())) return context.next();
   return notFound();
