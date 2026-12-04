@@ -2862,3 +2862,7 @@ html[data-theme=dark] .addr-note { color: #cfe3d6; }
 .resume-order-btns { display: flex; gap: 8px; }
 html[data-theme=dark] .resume-order { background: #17342a; border-color: #2b5546; }
 html[data-theme=dark] .resume-order-txt small { color: #9fb6ac; }
+
+/* Reserve space at the end of the page so the floating assistant pill
+   never sits over a control the customer has to tap. */
+.site-footer { padding-bottom: 128px; }
