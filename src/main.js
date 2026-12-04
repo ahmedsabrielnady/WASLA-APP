@@ -529,6 +529,23 @@ function homeOfferBanner() { // kept for when offers have a screen to open
   return `<div class="hm-offer">${inner}</div>`;
 }
 
+function pickedForYou() {
+  const products = Array.isArray(state.products) ? state.products : [];
+  if (!products.length) return "";
+  const byId = new Map(products.map((p) => [String(p.id), p]));
+  const seen = readViewHistory().map((id) => byId.get(id)).filter((p) => p && Number(p.stock) > 0);
+  // First visit: nothing opened yet, so lead with what the catalogue has and hide the row if it is bare.
+  const items = (seen.length ? seen : products.filter((p) => Number(p.stock) > 0)).slice(0, 6);
+  if (!items.length) return "";
+  return `
+    <section class="hm-sec hm-picked" id="picked">
+      <h2 class="hm-h">اخترنا لك</h2>
+      <div class="picked-strip" role="list">
+        ${items.map((p) => productCard(p, p.category || "market", p.category || "market", { hideSeller: true })).join("")}
+      </div>
+    </section>`;
+}
+
 function homeViewB() {
   const canSeeOrders = !state.user || state.profile?.role === "customer";
   return `
@@ -546,6 +563,7 @@ function homeViewB() {
       </form>
       <div class="search-suggest" id="home-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div>
     </section>
+    ${pickedForYou()}
     <section class="hm-sec" id="sectors">
       <h2 class="hm-h">الأقسام</h2>
       ${homeSectorGrid()}
@@ -569,6 +587,7 @@ function homeView() {
     </section>
 
 
+    ${pickedForYou()}
     <section class="section-block" id="sectors">
       <h2 class="sec-title">الأقسام</h2>
       <div class="sec-grid">${sectorCards()}</div>
@@ -1759,6 +1778,7 @@ function restoreCarts() {
       } catch { /* a locked-down browser keeps the cart in memory only */ }
     }
   }
+  adoptGuestViews();
   try { localStorage.removeItem("wasla.cart.v1:" + state.user.id); } catch { /* old mixed cart format is dropped */ }
   for (const category of CART_CATEGORIES) {
     const key = cartKey(category);
@@ -1861,6 +1881,44 @@ function visitorKey() {
     if (!k) { k = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem("wasla.visitor", k); }
     return k;
   } catch { return ""; }
+}
+
+const VIEW_STORAGE_PREFIX = "wasla.views.v1:";
+const VIEW_HISTORY_MAX = 12;
+
+// Which products this device opened. Kept on the device: a guest's history never leaves the phone,
+// and a signed-in customer's history follows the account on this device.
+function viewHistoryKey(userId) {
+  const owner = userId === undefined ? state.user?.id : userId;
+  return `${VIEW_STORAGE_PREFIX}${owner || "guest"}`;
+}
+
+function readViewHistory(userId) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(viewHistoryKey(userId)) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw.map((entry) => String(entry ?? "")).filter(Boolean).slice(0, VIEW_HISTORY_MAX);
+  } catch { return []; }
+}
+
+function recordProductView(id) {
+  const pid = String(id ?? "").trim();
+  if (!pid) return;
+  try {
+    const next = [pid, ...readViewHistory().filter((entry) => entry !== pid)].slice(0, VIEW_HISTORY_MAX);
+    localStorage.setItem(viewHistoryKey(), JSON.stringify(next));
+  } catch { /* a locked-down browser keeps no history */ }
+}
+
+function adoptGuestViews() {
+  if (!state.user?.id) return;
+  try {
+    const guest = readViewHistory(null);
+    if (!guest.length) return;
+    const merged = [...guest, ...readViewHistory()].filter((id, index, all) => all.indexOf(id) === index).slice(0, VIEW_HISTORY_MAX);
+    localStorage.setItem(viewHistoryKey(), JSON.stringify(merged));
+    localStorage.removeItem(viewHistoryKey(null));
+  } catch { /* ignore a browser that refuses storage */ }
 }
 
 function sellersForCategory(category, aisleScope = null) {
@@ -3726,7 +3784,7 @@ root.addEventListener("click", async (event) => {
   const card = event.target.closest?.(".product-card");
   if (card && !event.target.closest("[data-action]")) {
     const pid = card.querySelector("[data-product]")?.dataset.product;
-    if (pid) dataApi.recordView("product", pid, visitorKey());
+    if (pid) { recordProductView(pid); if (state.user?.id) dataApi.recordView("product", pid, visitorKey()); }
   }
   const button = event.target.closest("[data-action]");
   if (!button) return;
@@ -3785,7 +3843,8 @@ root.addEventListener("click", async (event) => {
           const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
           if (!product) throw new Error("المنتج مش متاح.");
           state.psheet = { id: product.id, category: button.dataset.category, weightG: Number(product.weight_step_g) || 250, qty: 1, opts: {}, note: "" };
-          try { dataApi.recordView("product", product.id, visitorKey()); } catch { /* a view count is cosmetic */ }
+          recordProductView(product.id);
+          if (state.user?.id) { try { dataApi.recordView("product", product.id, visitorKey()); } catch { /* a view count is cosmetic */ } }
           render();
           return;
         }
@@ -4161,7 +4220,7 @@ root.addEventListener("click", async (event) => {
       const key = button.dataset.category;
       const seller = button.dataset.seller || "";
       if (button.dataset.open === "1") {
-        if (button.dataset.sellerId) dataApi.recordView("seller", button.dataset.sellerId, visitorKey());
+        if (button.dataset.sellerId && state.user?.id) dataApi.recordView("seller", button.dataset.sellerId, visitorKey());
         // Tapping the seller name on a card shows that seller's shelf: the whole sector, every aisle, no group.
         state.storeGroup = { ...(state.storeGroup || {}), [key]: "" };
         const def = STORE_SECTORS[key];
