@@ -53,7 +53,12 @@ export async function onRequest(context) {
   // A file address answers only when the file is really there. Anything else is a 404, never the app shell.
   if (lastSegment.includes(".")) {
     const asset = await context.env.ASSETS.fetch(new Request(url.toString(), { method: "GET", redirect: "manual" }));
-    if (asset.status === 200 || asset.status === 304) return asset;
+    // Pages' own redirect (a .html address to its clean one) stands: the clean address is handled above.
+    if (asset.status >= 300 && asset.status < 400) return asset;
+    const type = asset.headers.get("content-type") || "";
+    const isHtml = type.includes("text/html");
+    // A real file answers with its own type; the app shell answering a file address is a miss, not a page.
+    if (asset.status === 200 && (clean.endsWith(".html") ? isHtml : !isHtml)) return asset;
     return notFound();
   }
   if (CLEAN_PAGES.has(clean)) {
