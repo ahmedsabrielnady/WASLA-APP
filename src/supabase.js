@@ -1919,6 +1919,15 @@ export const dataApi = {
     return Array.isArray(rows) ? (rows[0] || null) : rows;
   },
 
+  // Which sectors have an approved provider. Public: signed-out visitors see the same tiles. null = unknown, show nothing special.
+  async getSectorAvailability() {
+    try {
+      const rows = await request("/rest/v1/rpc/sector_availability", { method: "POST", token: null, body: {} });
+      if (!Array.isArray(rows)) return null;
+      return Object.fromEntries(rows.map((r) => [String(r.sector), r.available === true]));
+    } catch { return null; }
+  },
+
   async getDeliveryAreas() {
     // The list of areas is public: signed-out visitors read it with the publishable key alone.
     const session = await getValidSession();

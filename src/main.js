@@ -94,6 +94,7 @@ const state = {
   cash: { summary: null, rows: {}, ledger: null },
   deliveryPromo: null,
   deliveryAreas: [],
+  sectorAvail: null,
   promoStatus: null,
   clinicFees: {},
   mySchedule: null,
@@ -280,10 +281,25 @@ const SECTOR_BLURB = Object.freeze({
 
 const WIDE_SECTORS = new Set(["clinic", "delivery"]);
 
+// A sector with no approved provider says so instead of opening onto an empty list. The mark goes away by itself
+// once a provider is approved: the answer comes from the database, not from a setting.
+const AVAILABILITY_SECTORS = new Set(["food", "delivery", "clinic"]);
+function sectorComingSoon(code) {
+  if (!AVAILABILITY_SECTORS.has(code)) return false;
+  if (code === "clinic" && !CONFIG.clinicBookingEnabled) return true;
+  return Boolean(state.sectorAvail) && state.sectorAvail[code] === false;
+}
+
+function comingSoonPanel(title, eyebrow = "") {
+  return `<section class="page-panel store-panel coming-soon" data-capability="coming-soon">
+    <div class="empty-state"><span class="support-soon-tag">قريبًا</span><strong>${escapeHTML(title)} قريبًا</strong><p>بنجهّز الخدمة دي، وهتفتح أول ما تكون جاهزة. تقدر تطلب من باقي الأقسام دلوقتي.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div>
+  </section>`;
+}
+
 function sectorCards() {
   return SECTORS.map((sector) => {
     const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
-    const soon = sector.mode === "order" && !count && !state.user?.id ? false : sector.mode === "order" && !count;
+    const soon = (sector.mode === "order" && !count && !state.user?.id ? false : sector.mode === "order" && !count) || sectorComingSoon(sector.code);
     return `
       <button class="sec ${WIDE_SECTORS.has(sector.code) ? "sec-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${sector.mode === "order" && !count && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
         <span class="sec-ico">${sectorIconSvg(sector.code)}</span>
@@ -433,8 +449,8 @@ const SEC_ART = Object.freeze({
 function sectorCardsB() {
   return SECTORS.map((sector) => {
     const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
-    const soon = sector.mode === "order" && !count;
-    return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${soon && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+    const soon = (sector.mode === "order" && !count) || sectorComingSoon(sector.code);
+    return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${soon && sector.mode === "order" && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
       <span class="secb-art">${icon(sectorIconSvg(sector.code))}</span>
       <span class="secb-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
       ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
@@ -630,7 +646,8 @@ function notFoundView() {
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
-  const body = sector.mode === "order"
+  const comingSoon = (sector.code === "food" || sector.code === "delivery") && sectorComingSoon(sector.code);
+  const body = comingSoon ? comingSoonPanel(sector.title) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
     : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>مفيش مقدمي خدمة معتمدين في القسم ده لسه</strong><p>أول ما يتعتمد مقدم خدمة حقيقي، هتلاقي خدماته هنا.</p></div>');
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
@@ -1012,13 +1029,10 @@ function doctorCards() {
 }
 
 function clinicSection() {
+  if (sectorComingSoon("clinic")) return comingSoonPanel("حجز العيادات");
   if (!Array.isArray(state.doctors) || !state.doctors.length) return "";
   if (!CONFIG.clinicBookingEnabled) {
-    return `
-    <section class="page-panel clinic-panel" id="clinic" data-capability="clinic-booking-unavailable">
-      <div class="section-heading"><div><span class="eyebrow">العيادات</span><h2>حجز المواعيد غير متاح حاليًا</h2></div></div>
-      <p>خدمة حجز العيادات لم تُفعّل بعد. سنعلن عند توفرها.</p>
-    </section>`;
+    return comingSoonPanel("حجز العيادات");
   }
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const slotOptions = state.clinicSlots.length
@@ -2804,6 +2818,7 @@ function authModal() {
         </form>
         ${!register && !signupClosed ? '<button class="switch-auth" data-action="forgot-password">استعادة حساب البريد الإلكتروني</button>' : ""}
         ${shouldShowGoogleButton({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, register }) ? '<button class="btn btn-outline btn-block" type="button" data-action="google-auth">المتابعة باستخدام Google</button>' : ""}
+        ${!register ? recoverySupportLine() : ""}
         ${signupClosed ? "" : `<p class="form-footnote">${state.phoneAuthReady ? "الدخول وإنشاء الحساب برقم الهاتف وكلمة مرور دون SMS. لا يمكن استعادة الحساب عبر الرقم وحده دون وسيلة موثقة." : "يمكنك الدخول برقم الهاتف للحسابات الموجودة دون SMS. تسجيل حساب جديد برقم الهاتف يحتاج إعدادًا إضافيًا؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل."}</p>`}
         ${signupClosed
           ? `<p class="form-footnote preview-auth-note">${CONFIG.isPublicPreview ? "إنشاء الحسابات متوقف في نسخة المعاينة لحماية قاعدة البيانات الحية." : "إنشاء الحسابات متوقف في بيئة الاختبار. الدخول بحسابات الاختبار فقط."}</p>`
@@ -2811,6 +2826,13 @@ function authModal() {
       </section>
     </div>
   `;
+}
+
+// A phone-only account has no recovery link. Say who to call, with the number from the platform settings.
+function recoverySupportLine() {
+  const dial = supportDial(state.supportPhone);
+  if (!dial) return "";
+  return `<p class="form-footnote support-recover">نسيت كلمة المرور وحسابك برقم الهاتف؟ كلّم الدعم على <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi>: <a href="tel:${dial.tel}">اتصل</a> · <a href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a></p>`;
 }
 
 function passwordResetModal() {
@@ -2825,6 +2847,7 @@ function passwordResetModal() {
           <label>البريد الإلكتروني<input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
           <button class="btn btn-primary btn-block" type="submit">إرسال رابط الاستعادة</button>
         </form>
+        ${recoverySupportLine()}
       </section>
     </div>
   `;
@@ -6153,6 +6176,8 @@ async function init() {
     authSettingsPromise,
     loadCatalog(),
     loadAccount(),
+    dataApi.getSectorAvailability().then((v) => { state.sectorAvail = v; }),
+    (state.supportPhone === null ? dataApi.getSupportContact().then((v) => { state.supportPhone = v; }).catch(() => { state.supportPhone = ""; }) : null),
     loadRoadmap()
   ]);
   state.googleAuthEnabled = Boolean(authSettings?.external?.google);

@@ -2922,3 +2922,9 @@ html[data-theme=dark] .an-num { color: #7ee0b0; }
 .app-dialog-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .app-dialog-actions .btn { flex: 1 1 120px; }
 .auth-notice { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: #fdf0dc; color: #7a4a05; font-size: 0.92rem; }
+
+/* coming-soon panel and the recovery support line */
+.coming-soon .empty-state { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 26px 16px; }
+.coming-soon .empty-state p { margin: 0; color: var(--muted, #6b7580); }
+.support-recover { margin-top: 10px; line-height: 1.7; }
+.support-recover a { font-weight: 700; }
