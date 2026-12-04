@@ -534,8 +534,11 @@ function pickedForYou() {
   if (!products.length) return "";
   const byId = new Map(products.map((p) => [String(p.id), p]));
   const seen = readViewHistory().map((id) => byId.get(id)).filter((p) => p && Number(p.stock) > 0);
-  // First visit: nothing opened yet, so lead with what the catalogue has and hide the row if it is bare.
-  const items = (seen.length ? seen : products.filter((p) => Number(p.stock) > 0)).slice(0, 6);
+  const inStock = products.filter((p) => Number(p.stock) > 0);
+  // Opened products lead the row; a first visit or a short history is topped up so the strip never
+  // shrinks to one card. An empty catalogue hides the row instead of showing an empty shelf.
+  const rest = inStock.filter((p) => !seen.some((q) => String(q.id) === String(p.id)));
+  const items = seen.concat(rest).slice(0, 6);
   if (!items.length) return "";
   return `
     <section class="hm-sec hm-picked" id="picked">
