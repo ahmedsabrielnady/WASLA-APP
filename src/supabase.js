@@ -942,7 +942,7 @@ export const dataApi = {
     }
 
     const orderQuery = new URLSearchParams({
-      select: "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp",
+      select: "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by",
       provider_id: `eq.${provider.id}`,
       order: "created_at.desc",
       limit: "100"
