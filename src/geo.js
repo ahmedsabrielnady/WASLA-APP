@@ -58,10 +58,10 @@ export function loadLeaflet() {
   leafletPromise = new Promise((resolve, reject) => {
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = "/vendor/leaflet/leaflet.css";
+    css.href = "./vendor/leaflet/leaflet.css";
     document.head.appendChild(css);
     const script = document.createElement("script");
-    script.src = "/vendor/leaflet/leaflet.js";
+    script.src = "./vendor/leaflet/leaflet.js";
     script.onload = () => (globalThis.L?.map ? resolve(globalThis.L) : reject(new Error("map library missing")));
     script.onerror = () => { leafletPromise = null; reject(new Error("map library failed")); };
     document.head.appendChild(script);

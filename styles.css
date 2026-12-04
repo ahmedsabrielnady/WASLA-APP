@@ -2875,12 +2875,3 @@ html[data-theme=dark] .hdr-assist { color: #7ee0b0; background: #142329; border-
 .hm-picked .picked-strip .pc-ctl { position: static; inset: auto; margin: 6px 0 0; align-self: flex-end; }
 .hm-picked .picked-strip .pc-ctl:empty { display: none; }
 .nc[role="button"] { cursor: pointer; }
-/* First paint: a shaped placeholder instead of a white screen while the app boots. */
-.boot-skeleton { padding: 16px; display: grid; gap: 12px; }
-.boot-skeleton .sk-hero { height: 132px; border-radius: 18px; background: linear-gradient(90deg, rgba(127,127,127,.10), rgba(127,127,127,.20), rgba(127,127,127,.10)); background-size: 200% 100%; animation: sk-sweep 1.2s linear infinite; }
-.boot-skeleton .sk-row { display: flex; gap: 10px; }
-.boot-skeleton .sk-row span { height: 86px; flex: 1; border-radius: 14px; background: rgba(127,127,127,.14); }
-.boot-skeleton .sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.boot-skeleton .sk-grid span { height: 72px; border-radius: 12px; background: rgba(127,127,127,.12); }
-@keyframes sk-sweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .boot-skeleton .sk-hero { animation: none; } }
