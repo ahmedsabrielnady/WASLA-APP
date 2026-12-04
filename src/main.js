@@ -2982,6 +2982,8 @@ async function loadAccount() {
     } catch (error) {
       showToast("تم تسجيل الدخول، لكن تعذر مزامنة موافقات السياسات. ستُعاد المحاولة لاحقًا.", "error");
     }
+    // A cart filled before signing in is this customer's cart: take it with them.
+    restoreCarts();
   } catch (error) {
     state.user = null;
     state.carts = { market: [], food: [], supplies: [] };
@@ -3046,6 +3048,8 @@ async function ensureProducts() {
   if (Array.isArray(state.products)) return;
   try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
   finally { state.sectorLoading = false; }
+  // The saved cart can only be rebuilt once the products it points at are here.
+  restoreCarts();
 }
 
 function openSectorPage(code) {
