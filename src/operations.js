@@ -516,9 +516,10 @@ export function renderAnalyticsBoard(analytics) {
   const searches = (analytics.searches || []).map((row) => ({ name: row.q, count: row.count }));
   const zero = (analytics.zero_results || []).map((row) => ({ name: row.q, count: row.count }));
   const cartAdds = Number(analytics.cart_adds) || 0;
-  const orders = Number(analytics.orders) || 0;
+  const visitOrders = Number(analytics.orders) || 0;
+  const realOrders = Number(analytics.real_orders) || 0;
   const dropNote = cartAdds > 0
-    ? `من ${num(cartAdds)} إضافة للسلة وصل ${num(orders)} طلب.`
+    ? `في نفس الزيارة: من ${num(cartAdds)} إضافة للسلة اتعمل ${num(visitOrders)} طلب. الرقم ده عدّ زيارات، مش الطلبات الفعلية.`
     : "لسه مفيش إضافات للسلة في الفترة دي.";
   return `<section class="ops-section" id="ops-analytics">
     <div class="section-heading"><div><span class="eyebrow">الطلب الحقيقي</span><h2>ماذا يفتح الناس</h2></div><span class="an-period">آخر ${num(days)} يوم</span></div>
@@ -526,7 +527,7 @@ export function renderAnalyticsBoard(analytics) {
     <div class="stats-grid">
       <div class="stat-card"><span>فتح قسم</span><strong>${num((analytics.sectors || []).reduce((sum, row) => sum + (Number(row.views) || 0), 0))}</strong></div>
       <div class="stat-card"><span>إضافة للسلة</span><strong>${num(cartAdds)}</strong></div>
-      <div class="stat-card"><span>طلب اتعمل</span><strong>${num(orders)}</strong></div>
+      <div class="stat-card"><span>طلبات فعلية (من غير الملغي)</span><strong>${num(realOrders)}</strong></div>
     </div>
     <p class="an-hint">${escapeHTML(dropNote)}</p>
     <div class="an-grid">
