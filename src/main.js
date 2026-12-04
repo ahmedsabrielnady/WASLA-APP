@@ -2385,6 +2385,8 @@ function deliverySection() {
         <label>عنوان الاستلام<input name="pickup" maxlength="255" required></label>
         <label>عنوان التسليم<input name="dropoff" maxlength="255" required></label>
         <label>ما الذي سيتم توصيله؟<input name="what" maxlength="300" required></label>
+        <label>رقم للتواصل مع المندوب (اختياري)<input name="contact_phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="01xxxxxxxxx"></label>
+        <label class="check-row"><input type="checkbox" name="share_contact"><span>أوافق على مشاركة رقم موبايلي مع المندوب المسند للطلب فقط أثناء تنفيذه. يُحذف الرقم بعد 30 يومًا من انتهاء الطلب.</span></label>
         <fieldset class="geo-card delivery-pins">
           <legend>الموقع على الخريطة (اختياري)</legend>
           <label class="check-row"><input type="checkbox" name="share_locations" data-delivery-share ${state.deliveryPins.share ? "checked" : ""}><span>أوافق على مشاركة موقعي الاستلام والتسليم مع المندوب المسند فقط.</span></label>
@@ -5257,17 +5259,24 @@ root.addEventListener("submit", async (event) => {
       if (state.profile?.role !== "customer") throw new Error("طلب التوصيل متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
       if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
+      const contactPhone = String(values.contact_phone || "").replace(/[\s-]/g, "");
+      if (contactPhone && !/^\+?[0-9]{8,15}$/.test(contactPhone)) throw new Error("رقم التواصل غير صحيح.");
+      if (contactPhone && values.share_contact !== "on") throw new Error("وافق على مشاركة الرقم مع المندوب، أو امسح الرقم.");
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
         const requestId = await dataApi.placeDeliveryRequest(values.pickup, values.dropoff, values.what, values.area, state.deliveryPins.share && state.deliveryPins.dropoffMoved ? state.deliveryPins.dropoff : null);
+        let contactSaved = true;
+        if (contactPhone) {
+          try { await dataApi.saveDeliveryContact(String(requestId).replace(/"/g, ""), contactPhone, true); } catch { contactSaved = false; }
+        }
         let pinsSaved = true;
         if (state.deliveryPins.share && state.deliveryPins.pickup && state.deliveryPins.dropoff) {
           try { await dataApi.saveDeliveryLocations(String(requestId).replace(/"/g, ""), state.deliveryPins.pickup, state.deliveryPins.dropoff, true); } catch { pinsSaved = false; }
         }
         state.deliveryPins = { pickup: null, dropoff: null, share: false };
         state.deliveries = await dataApi.getMyDeliveries();
-        showToast(pinsSaved ? "تم استلام طلب التوصيل." : "تم استلام طلب التوصيل، لكن تعذر حفظ الموقع على الخريطة.", pinsSaved ? "success" : "info");
+        showToast(!contactSaved ? "تم استلام طلب التوصيل، لكن تعذر حفظ رقم التواصل." : pinsSaved ? "تم استلام طلب التوصيل." : "تم استلام طلب التوصيل، لكن تعذر حفظ الموقع على الخريطة.", pinsSaved && contactSaved ? "success" : "info");
       });
       render();
     }

@@ -2342,6 +2342,17 @@ export const dataApi = {
     });
   },
 
+  async saveDeliveryContact(requestId, phone, consent) {
+    assertLiveWritesAllowed("حفظ رقم التواصل");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/save_delivery_contact", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_request: requestId, p_phone: String(phone), p_consent: Boolean(consent) }
+    });
+  },
+
   async saveDeliveryLocations(requestId, pickup, dropoff, consent) {
     assertLiveWritesAllowed("حفظ مواقع التوصيل");
     const session = await getValidSession();
