@@ -508,7 +508,7 @@ function homeSectorGrid() {
   return `<div class="hm-grid">${codes.map((code) => {
     const sector = SECTORS.find((entry) => entry.code === code);
     if (!sector) return "";
-    return `<button type="button" class="hm-tile" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hm-ico">${icon(sectorIconSvg(code))}</span><strong>${escapeHTML(sector.title)}</strong></button>`;
+    return `<button type="button" class="hm-tile" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hm-ico">${icon(sectorIconSvg(code))}</span><strong>${escapeHTML(sector.title)}</strong>${sectorComingSoon(code) ? '<small class="hm-soon">قريبًا</small>' : ""}</button>`;
   }).join("")}</div>`;
 }
 function homeLastOrder() {
