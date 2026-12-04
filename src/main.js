@@ -67,6 +67,9 @@ const state = {
   clinicDraft: null,
   locatedOrderIds: [],
   pendingAddress: "",
+  addrAuto: "",
+  addrNote: "",
+  deliveryAuto: { pickup: "", dropoff: "", area: "", note: { pickup: "", dropoff: "" } },
   search: initialRoute.search || "",
   myOrders: [],
   returns: [],
@@ -1886,7 +1889,7 @@ function cartPanel(category) {
     <p class="cart-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
     <div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div>
     <form data-form="cart-checkout" data-category="${category}" novalidate>
-      <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة"></label>
+      <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة">${addrNoteHtml()}</label>
       <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
       ${locationFields("مكان التسليم", "المندوب")}
       <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">الشروط (مسودة)</a> و<a href="/privacy.html" target="_blank" rel="noopener">الخصوصية (مسودة)</a>.</span></label>
@@ -2159,7 +2162,7 @@ function nursingSection() {
         <button class="btn btn-primary" type="submit" ${disabled}>احفظ الموعد المقترح</button> <button class="btn btn-outline" type="button" data-action="nursing-time-skip">تخطي</button></form></div>` : ""}
       <form data-form="nursing-request" novalidate ${state.nursingTimeRetry ? 'hidden aria-hidden="true" style="display:none"' : ""}>
         <label>الخدمة<select name="item" required>${options}</select></label>
-        <label>عنوان الزيارة<input name="address" maxlength="300" required minlength="8" value="${escapeHTML(state.pendingAddress || "")}"></label>
+        <label>عنوان الزيارة<input name="address" maxlength="300" required minlength="8" value="${escapeHTML(state.pendingAddress || "")}">${addrNoteHtml()}</label>
         ${locationFields("مكان الزيارة", "الممرض")}
         <label>ملاحظات (اختياري)<input name="notes" maxlength="300"></label>
         <label>الموعد المفضل (اختياري، مقترح فقط ولا يتأكد إلا من فريق وصلة)<input type="datetime-local" name="preferred_at"></label>
@@ -2223,8 +2226,8 @@ function deliverySection() {
       ${deliveryPromoBanner()}
       <form data-form="delivery-request" novalidate>
         ${(state.deliveryAreas || []).length ? `<label>المنطقة<select name="area" required><option value="">اختر المنطقة</option>${state.deliveryAreas.map((a) => `<option value="${escapeHTML(a.name)}">${escapeHTML(a.name)}</option>`).join("")}</select></label>` : ""}
-        <label>عنوان الاستلام<input name="pickup" maxlength="255" required></label>
-        <label>عنوان التسليم<input name="dropoff" maxlength="255" required></label>
+        <label>عنوان الاستلام<input name="pickup" maxlength="255" required><small class="addr-note" data-addr-note="pickup" ${state.deliveryAuto.note.pickup ? "" : "hidden"}>${escapeHTML(state.deliveryAuto.note.pickup)}</small></label>
+        <label>عنوان التسليم<input name="dropoff" maxlength="255" required><small class="addr-note" data-addr-note="dropoff" ${state.deliveryAuto.note.dropoff ? "" : "hidden"}>${escapeHTML(state.deliveryAuto.note.dropoff)}</small></label>
         <label>ما الذي سيتم توصيله؟<input name="what" maxlength="300" required></label>
         <label>رقم للتواصل مع المندوب (اختياري)<input name="contact_phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="01xxxxxxxxx"></label>
         <label class="check-row"><input type="checkbox" name="share_contact"><span>أوافق على مشاركة رقم موبايلي مع المندوب المسند للطلب فقط أثناء تنفيذه. يُحذف الرقم بعد 30 يومًا من انتهاء الطلب.</span></label>
@@ -2854,7 +2857,7 @@ function orderModal() {
             <label>اللون (اختياري)<input data-geo="color" maxlength="30" value="${escapeHTML(state.geoForm.color)}"></label>
             <label>وصف العطل أو الطلب (اختياري)<textarea data-geo="fault" maxlength="300" rows="2" placeholder="مثال: العربية بتفصل بعد التشغيل بدقيقتين">${escapeHTML(state.geoForm.fault)}</textarea></label>
           </fieldset>` : ""}
-          <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع والمنطقة ورقم العقار"></label>
+          <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع والمنطقة ورقم العقار">${addrNoteHtml()}</label>
           <label>ملاحظات إضافية<textarea name="notes" maxlength="500" rows="3" placeholder="تفاصيل تساعد مقدم الخدمة"></textarea></label>
           <div class="consent-panel">
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام (مسودة)</a>.</span></label>
@@ -3252,7 +3255,7 @@ function openOrder(item) {
     ? globalThis.crypto.randomUUID()
     : `wsl-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
   state.pendingLocation = null;
-  state.pendingAddress = "";
+  state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
   state.pendingService = item;
   localStorage.setItem(PENDING_ORDER_SERVICE_KEY, String(item.id));
   if (!state.user) {
@@ -3262,7 +3265,7 @@ function openOrder(item) {
   }
   state.pendingService = item;
   state.pendingLocation = null;
-  state.pendingAddress = "";
+  state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
   state.modal = "order";
   render();
   root.querySelector('input[name="address"]')?.focus();
@@ -3601,7 +3604,7 @@ async function afterLogin() {
     localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
     state.pendingService = null;
     state.pendingLocation = null;
-    state.pendingAddress = "";
+    state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
     state.pendingOrderIdempotencyKey = "";
     showToast("تم تسجيل الدخول، لكن إرسال الطلبات متاح لحسابات العملاء فقط.", "error");
     if (["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) {
@@ -3738,6 +3741,7 @@ function mountTurnstile(attempt = 0) {
   api.render(el, { sitekey: CONFIG.turnstileSiteKey, theme: "auto" });
 }
 
+const deliveryFixTimers = {};
 function mountGeoWidgets() {
   if (state.deliveryPins.share) {
     ["pickup", "dropoff"].forEach((key) => {
@@ -3745,7 +3749,7 @@ function mountGeoWidgets() {
       if (!el) return;
       const start = state.deliveryPins[key] || { lat: DEFAULT_CENTER.lat + (key === "dropoff" ? 0.004 : 0), lng: DEFAULT_CENTER.lng + (key === "dropoff" ? 0.004 : 0) };
       state.deliveryPins[key] = start;
-      mountMap(el, { lat: start.lat, lng: start.lng, editable: true, zoom: 15, onChange: (point) => { state.deliveryPins[key] = { lat: point.lat, lng: point.lng }; if (key === "dropoff") state.deliveryPins.dropoffMoved = true; } });
+      mountMap(el, { lat: start.lat, lng: start.lng, editable: true, zoom: 15, onChange: (point) => { state.deliveryPins[key] = { lat: point.lat, lng: point.lng }; if (key === "dropoff") state.deliveryPins.dropoffMoved = true; clearTimeout(deliveryFixTimers[key]); deliveryFixTimers[key] = setTimeout(() => { fillDeliveryFromFix(key).catch(() => {}); }, 700); } });
     });
   }
   root.querySelectorAll("[data-route-map]").forEach((el) => {
@@ -3767,7 +3771,7 @@ function mountGeoWidgets() {
       lat: state.pendingLocation.lat,
       lng: state.pendingLocation.lng,
       editable: true,
-      onChange: (point) => { state.pendingLocation = { lat: point.lat, lng: point.lng, accuracy: 0 }; }
+      onChange: (point) => { state.pendingLocation = { lat: point.lat, lng: point.lng, accuracy: 0 }; prefillGeoPhone(); scheduleFillFromFix(700); }
     });
   }
   root.querySelectorAll("[data-geo-view]").forEach((el) => {
@@ -3826,6 +3830,115 @@ async function loadCustomerProviderContact(orderId) {
   render();
 }
 
+// A location fix fills what the platform can know about the place, and says so. The zone and area come from the
+// platform's own zone polygon and area list, the street from the map service, or from an address the customer
+// already used at the same place. Anything that cannot be determined stays empty: no street is ever guessed.
+async function fetchStreetAt(lat, lng) {
+  try {
+    const res = await fetch(`/api/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, { headers: { Accept: "application/json" } });
+    if (!res.ok) return null;
+    const d = await res.json();
+    return { road: d.road || null, place: d.place || null, locality: d.locality || null };
+  } catch { return null; }
+}
+
+async function resolveFix(point) {
+  const fine = !point.accuracy || point.accuracy <= 150;
+  const [located, street] = await Promise.all([
+    dataApi.locatePoint(point.lat, point.lng).catch(() => null),
+    fine ? fetchStreetAt(point.lat, point.lng) : Promise.resolve(null)
+  ]);
+  const area = located?.area || street?.locality || "";
+  let address = "", source = "";
+  if (street?.road) { address = area ? `${street.road}، ${area}` : street.road; source = "map"; }
+  else if (located?.savedAddress) { address = located.savedAddress; source = "saved"; }
+  const landmark = located?.savedLandmark || street?.place || "";
+  return { address, source, area, zone: located?.zone || "", landmark, fine, areaName: located?.area || "" };
+}
+
+function fixNote(fix) {
+  if (fix.source === "map") return "العنوان اتملى من موقعك على الخريطة. راجعه وعدّله لو مش مظبوط، وأضف رقم العمارة والدور والشقة.";
+  if (fix.source === "saved") return "العنوان ده من عنوان استخدمته قبل كده في نفس المكان. راجعه وعدّله لو اتغير، وأضف رقم العمارة والدور والشقة.";
+  if (!fix.fine) return "دقة الموقع ضعيفة، فمملاناش الشارع. اكتب العنوان بالتفصيل.";
+  return fix.area ? `موقعك في ${fix.area}. مقدرناش نحدد الشارع، اكتبه بنفسك.` : "مقدرناش نحدد الشارع من الموقع، اكتب العنوان بنفسك.";
+}
+
+function addrNoteHtml() {
+  return `<small class="addr-note" data-addr-note ${state.addrNote ? "" : "hidden"}>${escapeHTML(state.addrNote || "")}</small>`;
+}
+
+function prefillGeoPhone() {
+  const phone = String(state.profile?.phone || "").trim();
+  if (!state.geoForm.phone && isValidEgyptPhone(phone)) state.geoForm.phone = phone;
+}
+
+let fixTimer = null;
+let fixSeq = 0;
+function scheduleFillFromFix(delay = 0) {
+  clearTimeout(fixTimer);
+  fixTimer = setTimeout(() => { fillFromFix().catch(() => {}); }, delay);
+}
+
+// Orders, cart checkout and nursing visits share one address input and one pin.
+async function fillFromFix() {
+  const point = state.pendingLocation;
+  if (!point || !isValidPoint(point.lat, point.lng)) return;
+  const seq = ++fixSeq;
+  const fix = await resolveFix(point);
+  if (seq !== fixSeq || state.pendingLocation !== point && (state.pendingLocation?.lat !== point.lat || state.pendingLocation?.lng !== point.lng)) return;
+  const input = root.querySelector('input[name="address"]');
+  const typed = (input ? input.value : state.pendingAddress || "").trim();
+  // Only write over an empty field or over an address this feature wrote itself. What he typed stays.
+  if (fix.address && (!typed || typed === state.addrAuto)) {
+    state.pendingAddress = fix.address; state.addrAuto = fix.address;
+    if (input) input.value = fix.address;
+    state.addrNote = fixNote(fix);
+  } else if (!typed || typed === state.addrAuto) {
+    // The old fill belongs to a place he moved away from, so it goes rather than stay as a wrong address.
+    if (typed && typed === state.addrAuto) { state.pendingAddress = ""; state.addrAuto = ""; if (input) input.value = ""; }
+    state.addrNote = fixNote(fix);
+  } else {
+    state.addrNote = "";
+  }
+  if (fix.landmark && !state.geoForm.landmark.trim()) {
+    state.geoForm.landmark = fix.landmark;
+    const lm = root.querySelector('[data-geo="landmark"]');
+    if (lm) lm.value = fix.landmark;
+  }
+  root.querySelectorAll("[data-addr-note]").forEach((el) => { el.textContent = state.addrNote; el.hidden = !state.addrNote; });
+}
+
+// Delivery form: each pin fills its own address, and the drop-off pin also picks the area.
+async function fillDeliveryFromFix(key) {
+  const point = state.deliveryPins[key];
+  if (!point || !isValidPoint(point.lat, point.lng)) return;
+  const fix = await resolveFix({ lat: point.lat, lng: point.lng, accuracy: 0 });
+  const cur = state.deliveryPins[key];
+  if (!cur || cur.lat !== point.lat || cur.lng !== point.lng) return;
+  const form = root.querySelector('[data-form="delivery-request"]');
+  if (!form) return;
+  const auto = state.deliveryAuto;
+  const input = form.querySelector(`[name="${key}"]`);
+  const typed = (input?.value || "").trim();
+  let note = "";
+  if (fix.address && input && (!typed || typed === auto[key])) {
+    input.value = fix.address; auto[key] = fix.address;
+    note = fixNote(fix);
+  } else if (!typed || typed === auto[key]) {
+    if (typed && input) { input.value = ""; auto[key] = ""; }
+    note = fixNote(fix);
+  }
+  auto.note[key] = note;
+  if (key === "dropoff") {
+    const select = form.querySelector('select[name="area"]');
+    if (select && fix.areaName && (!select.value || select.value === auto.area) && [...select.options].some((o) => o.value === fix.areaName)) {
+      select.value = fix.areaName; auto.area = fix.areaName;
+    }
+  }
+  const el = form.querySelector(`[data-addr-note="${key}"]`);
+  if (el) { el.textContent = note; el.hidden = !note; }
+}
+
 async function captureDeviceLocation() {
   if (!navigator.geolocation) {
     throw new Error("المتصفح لا يدعم تحديد الموقع.");
@@ -3857,8 +3970,10 @@ async function captureDeviceLocation() {
     lng: longitude,
     accuracy: Number.isFinite(accuracy) ? accuracy : 0
   };
+  prefillGeoPhone();
   render();
-  showToast("تم تحديد موقعك. اكتب عنوانك بالتفصيل واراجع الدبوس قبل التأكيد.", "success");
+  showToast("تم تحديد موقعك. بنملّي العنوان منه، راجعه وعدّله لو محتاج.", "success");
+  scheduleFillFromFix(0);
 }
 
 async function submitOrder(form) {
@@ -3921,7 +4036,7 @@ async function submitOrder(form) {
     state.pendingService = null;
     state.pendingLocation = null;
     resetGeoForm();
-    state.pendingAddress = "";
+    state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
     state.pendingOrderIdempotencyKey = "";
     let ordersReloaded = true;
     try {
@@ -4157,7 +4272,7 @@ root.addEventListener("click", async (event) => {
         state.pendingService = null;
         state.pendingLocation = null;
         resetGeoForm();
-        state.pendingAddress = "";
+        state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
         state.pendingOrderIdempotencyKey = "";
       }
       render();
@@ -5300,7 +5415,7 @@ root.addEventListener("submit", async (event) => {
           if (!state.geoForm.consent) nurseGeoFailed = true;
           else { try { await dataApi.saveOrderLocation(sent.out_order_id, { lat: nLoc.lat, lng: nLoc.lng, accuracy: nLoc.accuracy || null, landmark: state.geoForm.landmark, contactPhone: state.geoForm.phone, consent: true }); } catch { nurseGeoFailed = true; } }
         }
-        state.pendingLocation = null; state.pendingAddress = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
+        state.pendingLocation = null; state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
         if (nurseGeoFailed) showToast("اتبعت الطلب، لكن الموقع ما اتحفظش. اكتب العنوان للممرض لو سألك.", "info");
         state.myOrders = await dataApi.getMyOrders(state.user?.id);
         if (sent && sent.preferredTimeSaved === false) {
@@ -5457,7 +5572,7 @@ root.addEventListener("submit", async (event) => {
           }
           if (failed) showToast("اتسجل الطلب لكن تعذر حفظ الموقع. المندوب هيعتمد على العنوان المكتوب.", "info");
         }
-        state.pendingLocation = null; state.pendingAddress = ""; state.courierNote = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
+        state.pendingLocation = null; state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = ""; state.courierNote = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
         state.carts[category] = [];
         persistCart(category);
         try { state.myOrders = await dataApi.getMyOrders(state.user.id); } catch { /* refreshed on next load */ }

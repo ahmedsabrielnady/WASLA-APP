@@ -1944,6 +1944,14 @@ export const dataApi = {
     } catch { return null; }
   },
 
+  async locatePoint(lat, lng) {
+    let token = null;
+    try { token = (await getValidSession())?.access_token || null; } catch { token = null; }
+    const rows = await request("/rest/v1/rpc/locate_point", { method: "POST", token, body: { p_lat: Number(lat), p_lng: Number(lng) } });
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    return r ? { zone: r.out_zone || "", area: r.out_area || "", savedAddress: r.out_saved_address || "", savedLandmark: r.out_saved_landmark || "" } : null;
+  },
+
   async getDeliveryAreas() {
     // The list of areas is public: signed-out visitors read it with the publishable key alone.
     const session = await getValidSession();
