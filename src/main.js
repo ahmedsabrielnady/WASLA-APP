@@ -2009,6 +2009,8 @@ async function loadStore(slug) {
     if (!state.ratingStats) { try { await loadRatings(); } catch { /* stars are optional */ } }
     if (!Array.isArray(state.products)) state.products = [];
     mergeProducts(products);
+    // A store link is often the first page of a visit: the saved cart has to be rebuilt here too.
+    restoreCarts();
     state.merchantNames = { ...(state.merchantNames || {}), [String(merchant.id)]: merchant.display_name };
     if (Number(merchant.delivery_fee_egp) > 0) state.merchantFees = { ...(state.merchantFees || {}), [String(merchant.id)]: Number(merchant.delivery_fee_egp) };
     state.store = { slug: clean, loading: false, error: "", merchant, products };
