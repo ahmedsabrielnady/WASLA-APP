@@ -2802,3 +2802,16 @@ html[data-theme=dark] .rate-star { background: #101b20; border-color: #242a2e; }
 .boot-skeleton .sk-grid span { height: 72px; border-radius: 12px; background: rgba(127,127,127,.12); }
 @keyframes sk-sweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .boot-skeleton .sk-hero { animation: none; } }
+
+/* Admin analytics board: the same shape as the offers manager, above it. */
+.an-period { font-size: 12px; color: var(--muted); align-self: flex-start; }
+.an-grid { display: grid; gap: 12px; margin-top: 12px; }
+.an-block { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #fff; }
+.an-block h3 { margin: 0 0 8px; font-size: 14px; }
+.an-hint { margin: 0 0 8px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.an-list { display: grid; gap: 6px; }
+.an-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.an-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-num { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--ds-brand-d, #0e7a4a); }
+html[data-theme=dark] .an-block { background: #101b20; border-color: #242a2e; }
+html[data-theme=dark] .an-num { color: #7ee0b0; }

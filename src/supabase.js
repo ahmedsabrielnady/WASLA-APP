@@ -1809,6 +1809,15 @@ export const dataApi = {
     } catch { /* counting is best effort */ }
   },
 
+  // Admin only: what people open, add and search for, in one read. The function checks the role.
+  async getAdminAnalytics(days = 30) {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try {
+      return await request("/rest/v1/rpc/admin_analytics", { method: "POST", token: session.access_token, body: { p_days: Number(days) || 30 } });
+    } catch { return null; }
+  },
+
   async getMerchantViewStats() {
     const session = await getValidSession();
     if (!session?.access_token) return null;

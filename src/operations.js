@@ -449,6 +449,7 @@ export function renderOperationsView(options = {}) {
           ${renderServicePriceManager(services, canWrite)}
         </section>
       ` : ""}
+      ${role === "admin" ? renderAnalyticsBoard(options.analytics) : ""}
       ${role === "admin" ? renderOfferManager(offers, canWrite) : ""}
       ${role === "admin" ? renderProviderCoverageManager(providers, services, coverage, canWrite) : ""}
       ${renderChangeRequests(changeRequests, orders, canWrite)}
@@ -465,4 +466,49 @@ export function renderOperationsView(options = {}) {
       </section>
     </section>
   `;
+}
+
+// What people actually open, add and search for, in the same place where the offers are written.
+// A zero-result search is the most useful line here: it is a shelf someone wanted and did not find.
+function analyticsList(title, hint, rows, emptyText) {
+  const body = rows.length
+    ? `<div class="an-list">${rows.map((row) => `<div class="an-row"><span class="an-name">${escapeHTML(String(row.name || ""))}</span><b class="an-num">${Number(row.count) || 0}</b></div>`).join("")}</div>`
+    : `<p class="ops-muted">${emptyText}</p>`;
+  return `<div class="an-block"><h3>${escapeHTML(title)}</h3>${hint ? `<p class="an-hint">${escapeHTML(hint)}</p>` : ""}${body}</div>`;
+}
+
+export function renderAnalyticsBoard(analytics) {
+  if (!analytics) {
+    return `<section class="ops-section" id="ops-analytics">
+      <div class="section-heading"><div><span class="eyebrow">الطلب الحقيقي</span><h2>ماذا يفتح الناس</h2></div></div>
+      <p class="ops-muted">القراءة لم تصل بعد. اضغط تحديث.</p>
+    </section>`;
+  }
+  const days = Number(analytics.days) || 30;
+  const num = (value) => new Intl.NumberFormat("en-US").format(Number(value) || 0);
+  const sectors = (analytics.sectors || []).map((row) => ({ name: sectorLabel(row.code) || row.code, count: row.views }));
+  const products = (analytics.products || []).map((row) => ({ name: row.name, count: row.views }));
+  const searches = (analytics.searches || []).map((row) => ({ name: row.q, count: row.count }));
+  const zero = (analytics.zero_results || []).map((row) => ({ name: row.q, count: row.count }));
+  const cartAdds = Number(analytics.cart_adds) || 0;
+  const orders = Number(analytics.orders) || 0;
+  const dropNote = cartAdds > 0
+    ? `من ${num(cartAdds)} إضافة للسلة وصل ${num(orders)} طلب.`
+    : "لسه مفيش إضافات للسلة في الفترة دي.";
+  return `<section class="ops-section" id="ops-analytics">
+    <div class="section-heading"><div><span class="eyebrow">الطلب الحقيقي</span><h2>ماذا يفتح الناس</h2></div><span class="an-period">آخر ${num(days)} يوم</span></div>
+    <p class="ops-muted">أرقام من زوار الموقع، محسوبة مرة لكل زيارة. الأرقام دي هي اللي تبني عليها العروض تحت.</p>
+    <div class="stats-grid">
+      <div class="stat-card"><span>فتح قسم</span><strong>${num((analytics.sectors || []).reduce((sum, row) => sum + (Number(row.views) || 0), 0))}</strong></div>
+      <div class="stat-card"><span>إضافة للسلة</span><strong>${num(cartAdds)}</strong></div>
+      <div class="stat-card"><span>طلب اتعمل</span><strong>${num(orders)}</strong></div>
+    </div>
+    <p class="an-hint">${escapeHTML(dropNote)}</p>
+    <div class="an-grid">
+      ${analyticsList("الأقسام الأكثر فتحًا", "", sectors, "لسه محدش فتح قسم في الفترة دي.")}
+      ${analyticsList("المنتجات الأكثر مشاهدة", "", products, "لسه مفيش مشاهدات للمنتجات.")}
+      ${analyticsList("أكثر ما يُبحث عنه", "", searches, "لسه مفيش بحث متسجل.")}
+      ${analyticsList("بحث بلا نتائج", "لو الكلمة دي بتتكرر، ضيفها كمرادف أو ضيف الصنف اللي بيتدور عليه.", zero, "مفيش بحث رجع فاضي. ده خبر كويس.")}
+    </div>
+  </section>`;
 }
