@@ -598,11 +598,13 @@ function sectorPanels(code) {
   }
 }
 
+function notFoundView() {
+  return `<section class="page-panel store-panel" id="not-found-page"><div class="empty-state"><strong>الرابط ده مش موجود</strong><p>اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
+}
+
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
-  if (!sector) {
-    return `<section class="page-panel store-panel" id="not-found-page"><div class="empty-state"><strong>الرابط ده مش موجود</strong><p>اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
-  }
+  if (!sector) return notFoundView();
   const body = sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
     : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
@@ -3059,6 +3061,7 @@ function render() {
     : state.view === "store" ? storePageView()
     : state.view === "sector" ? sectorView()
     : state.view === "support" ? supportView()
+    : state.view === "notfound" ? notFoundView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : state.view === "verify-phone" && CONFIG.whatsappVerifyEnabled && CONFIG.whatsappNumber ? verifyPhoneView()
     : homeView();
