@@ -1177,7 +1177,7 @@ async function openNotification(nid, kind, ref, orderIdHint) {
   let miss = "العنصر ده مش متاح دلوقتي (اتلغى أو اتقفل).";
   if (NOTIF_PROVIDER_KINDS.includes(kind)) {
     card = document.getElementById(`provider-${ref}`) || document.getElementById("join-requests");
-    if (kind !== "provider_signup" && card?.id === "join-requests") showToast("مقدم الخدمة ده اتعالج خلاص.", "info");
+    if (card?.id === "join-requests") showToast("مقدم الخدمة ده اتعالج خلاص ومفيش طلب مستني.", "info");
   } else if (kind === "provider_new_order") {
     card = document.querySelector(`[data-order-id="${CSS.escape(ref)}"].mo-card`) || document.getElementById(`porder-${ref}`) || document.getElementById("merchant-orders");
   } else if (NOTIF_ORDER_KINDS.includes(kind)) {
