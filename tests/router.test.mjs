@@ -31,6 +31,9 @@ test("state maps back to the same address it was parsed from", () => {
 test("every customer screen has a server fallback so a cold load opens it", () => {
   const rules = readFileSync(new URL("../_redirects", import.meta.url), "utf8");
   assert.match(rules, /^\/sector\/\*\s+\/index\.html\s+200$/m);
-  assert.match(rules, /^\/orders\s+\/index\.html\s+200$/m);
-  assert.match(rules, /^\/support\s+\/index\.html\s+200$/m);
+  assert.match(rules, /^\/orders\/\*\s+\/index\.html\s+200$/m);
+  assert.match(rules, /^\/support\/\*\s+\/index\.html\s+200$/m);
+  // The bare paths rewrite to the slashed form: rewriting them straight to /index.html makes Pages redirect to "/".
+  assert.match(rules, /^\/orders\s+\/orders\/\s+200$/m);
+  assert.match(rules, /^\/support\s+\/support\/\s+200$/m);
 });
