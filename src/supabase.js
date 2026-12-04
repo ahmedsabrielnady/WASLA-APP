@@ -180,7 +180,7 @@ export function signInMessage(error) {
   return "تعذر تسجيل الدخول دلوقتي. جرّب تاني بعد شوية.";
 }
 
-export // The real address on a phone account, returned only when the password matches it.
+// The real address on a phone account, returned only when the password matches it.
 async function recoveryEmailForPhone(identifier, password) {
   try {
     const found = await request("/rest/v1/rpc/wasla_login_email", {
@@ -193,7 +193,7 @@ async function recoveryEmailForPhone(identifier, password) {
   }
 }
 
-const authApi = {
+export const authApi = {
   getSession: getStoredSession,
 
   // Used by the live notification channel, which needs a current token to open its socket.
