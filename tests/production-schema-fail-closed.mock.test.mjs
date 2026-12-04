@@ -57,6 +57,6 @@ test("clinic booking is closed unless the TEST backend is active, and shows an h
   assert.match(config, /clinicBookingEnabled: ON_TEST_ALIAS/);
   const sec = main.slice(main.indexOf("function clinicSection()"), main.indexOf("function sessionModeLabel"));
   assert.ok(sec.indexOf("clinicBookingEnabled") < sec.indexOf('data-form="clinic-book"'));
-  assert.match(sec, /data-capability="clinic-booking-unavailable"/);
+  assert.match(sec, /comingSoonPanel\("حجز العيادات", "clinic-booking-unavailable"\)/);
   assert.match(main, /clinic-book" && !CONFIG\.clinicBookingEnabled/);
 });
