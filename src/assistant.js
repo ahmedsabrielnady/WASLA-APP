@@ -99,6 +99,56 @@ export function budgetPlan(budget, products) {
   return { picked, left };
 }
 
+// The first questions a new customer asks are about the service, not the catalogue.
+// Each answer states only what the platform really does; nothing here invents a fee or an area.
+export function detectServiceTopic(text) {
+  const q = normalizeArabic(text);
+  if (!q) return null;
+  if (/دعم|كلم حد|كلمني حد|اتواصل|التواصل مع|خدمه العملاء|شكوي|اشتكي|مشكله|واتساب|ارقم|رقم الخدمه/.test(q)) return "support";
+  if (/(طلبي|الطلب|الاوردر|اوردري|طلبيتي|الطلبيه).*(فين|وصل|حاله|اتاخر|متاخر|ليه|اتقبل|اتاكد|هيوصل)|(فين|حاله|تتبع|متابعه) .*(طلبي|الطلب|الاوردر|اوردري|طلبيتي|الطلبيه)/.test(q)) return "status";
+  if (/(رسوم|مصاريف|مصروفات|تكلفه|اجره|سعر|بكام|بكم|كام).*(توصيل|دليفري|ديليفري|التوصيل)|(توصيل|دليفري|ديليفري|التوصيل).*(بكام|بكم|كام|رسوم|مصاريف|تكلفه|اجره|ببلاش|مجاني|فري)/.test(q)) return "fee";
+  if (/كاش|نقدا|نقدي|ادفع|الدفع|دفع|فيزا|كارت|اونلاين|عند الاستلام|فودافون كاش|انستا باي/.test(q)) return "cash";
+  if (/توصل|توصيل|توصلوا|دليفري|ديليفري|منطقه|مناطق|بتغطوا|شغالين فين|بتخدموا|بتشتغلوا فين/.test(q)) return "areas";
+  return null;
+}
+
+const PLACE_STOP = new Set(["هل", "بتوصلوا", "توصلوا", "بتوصل", "توصل", "توصيل", "التوصيل", "لحد", "الي", "الى", "لل", "في", "فى", "عندكم", "عندك", "ممكن", "دليفري", "ديليفري", "منطقه", "مناطق", "المنطقه", "انتو", "بتغطوا", "شغالين", "فين", "ايه", "اي", "من", "علي", "على", "و", "ل"]);
+
+function areaAnswer(q, areas) {
+  const names = [...new Set((areas || []).map((a) => String(a?.name || "").trim()).filter(Boolean))];
+  if (!names.length) {
+    return { reply: "مش قدامي قايمة مناطق التوصيل من هنا دلوقتي، فمش هأكدلك منطقة معينة. اضغط «كلم حد من الدعم» تحت واسأل عن منطقتك قبل ما تطلب.", cards: [] };
+  }
+  const nq = normalizeArabic(q);
+  const words = nq.split(" ").filter(Boolean);
+  const hit = names.find((n) => {
+    const nn = normalizeArabic(n).replace(/^ال/, "");
+    return nn && (nq.includes(nn) || nq.includes("ال" + nn));
+  });
+  if (hit) return { reply: `أيوه، «${hit}» من مناطق التوصيل المسجلة. رسوم التوصيل بتظهر لك في السلة قبل ما تأكد الطلب.`, cards: [] };
+  const asked = words.filter((w) => !PLACE_STOP.has(w) && w.length > 2);
+  const list = names.slice(0, 15).join("، ");
+  const tail = names.length > 15 ? " وغيرها." : ".";
+  if (asked.length) {
+    return { reply: `مش لاقي «${asked.join(" ")}» في مناطق التوصيل المسجلة عندي، فمش هأكدلك إننا بنوصلها. المناطق المسجلة: ${list}${tail} لو مكانك مش فيها، اضغط «كلم حد من الدعم» تحت واسأل قبل ما تطلب.`, cards: [] };
+  }
+  return { reply: `مناطق التوصيل المسجلة: ${list}${tail} لو مكانك مش فيها، اضغط «كلم حد من الدعم» تحت واسأل قبل ما تطلب.`, cards: [] };
+}
+
+function serviceAnswer(topic, q, data) {
+  if (topic === "areas") return areaAnswer(q, data?.areas);
+  if (topic === "fee") {
+    return { reply: "رسوم التوصيل بيحددها كل متجر، فمفيش رقم واحد أقوله. الرسوم بتظهر لك في السلة قبل ما تأكد الطلب، وبتدفعها نقدًا للمندوب مع الطلب. لو المتجر مش حاطط رسوم هتلاقيها «بدون رسوم».", cards: [] };
+  }
+  if (topic === "cash") {
+    return { reply: "الدفع عند الاستلام نقدًا للمندوب: سعر الطلب مع رسوم التوصيل. مفيش دفع أونلاين ولا كارت ولا بتدفع حاجة على وصلة قبل ما الطلب يوصلك.", cards: [] };
+  }
+  if (topic === "status") {
+    return { reply: "حالة طلبك بتلاقيها في «طلباتي» من الشريط اللي تحت. لو لسه مش جديد أو اتأخر عن اللي اتوقعته، اضغط «كلم حد من الدعم» تحت وقول رقم الطلب.", cards: [] };
+  }
+  return { reply: "اضغط «كلم حد من الدعم» تحت وهتوصل للدعم مباشرة. لو بخصوص طلب، قول رقم الطلب.", cards: [] };
+}
+
 export function answer(text, data) {
   const products = data?.products || [];
   const services = data?.services || [];
@@ -113,6 +163,9 @@ export function answer(text, data) {
   if (intent === "greeting") {
     return { reply: "أهلاً بيك في وصلة. أقدر أدوّر لك على منتج أو خدمة بسعرها الحقيقي، أو أقولك تجيب إيه بميزانيتك.", cards: [] };
   }
+
+  const serviceTopic = detectServiceTopic(q);
+  if (serviceTopic) return serviceAnswer(serviceTopic, q, data);
 
   if (intent === "coverage") {
     return { reply: "مناطق التوصيل مش متاحة للعرض من هنا دلوقتي، فمش هأدّعي إني أعرفها. اتأكد من صفحة التوصيل أو كلّم الدعم.", cards: [] };
