@@ -90,7 +90,8 @@ export function scoreItem(query, fields) {
         if (sim >= (short >= 4 ? 0.45 : 0.5)) best = Math.max(best, 40);
       }
     }
-    if (best === 0 && hay.includes(token)) best = 50;
+    // A two-letter word must not match inside a longer word: رز must not find كرز.
+    if (best === 0 && token.length >= 3 && hay.includes(token)) best = 50;
     if (best === 0 && token.length >= 3) {
       for (const w of hayWords) {
         const sim = similarity(token, w);
