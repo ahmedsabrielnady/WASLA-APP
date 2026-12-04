@@ -14,9 +14,15 @@ export async function onRequestGet(context) {
   const key = new Request(`https://reverse.invalid/${rlat},${rlng}`);
   const hit = await cache.match(key);
   if (hit) return hit;
+  // A failure is remembered for a minute so a struggling map service is not asked again for every tap.
+  const failed = () => {
+    const r = new Response(JSON.stringify({ road: null, place: null, locality: null }), { status: 502, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" } });
+    context.waitUntil(cache.put(key, r.clone()));
+    return r;
+  };
   try {
-    const res = await fetch(target, { headers: { "User-Agent": "WASLA-shibin-app/1.0 (reverse lookup for address prefill)", "Accept-Language": "ar" }, signal: AbortSignal.timeout(6000) });
-    if (!res.ok) return json({ road: null, place: null, locality: null }, 502);
+    const res = await fetch(target, { headers: { "User-Agent": "WASLA-shibin-app/1.0 (reverse lookup for address prefill)", "Accept-Language": "ar" }, signal: AbortSignal.timeout(3500) });
+    if (!res.ok) return failed();
     const d = await res.json();
     const a = d.address || {};
     const out = {
@@ -28,6 +34,6 @@ export async function onRequestGet(context) {
     context.waitUntil(cache.put(key, response.clone()));
     return response;
   } catch {
-    return json({ road: null, place: null, locality: null }, 502);
+    return failed();
   }
 }
