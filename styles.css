@@ -2935,3 +2935,16 @@ html[data-theme=dark] .hm-tile .hm-soon { background: #2a3a30; color: #cfe3d6; }
 .addr-note { display: block; margin-top: 4px; font-size: var(--t-xs, 12px); line-height: 1.7; font-weight: 600; color: #3f5247; }
 .addr-note[hidden] { display: none; }
 html[data-theme=dark] .addr-note { color: #cfe3d6; }
+
+/* A draft from an earlier visit: one strip above the page, never a window that opens itself. */
+.resume-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--green-soft); border: 1px solid #bfe6d6; }
+.resume-order-txt { display: grid; gap: 2px; min-width: 0; }
+.resume-order-txt strong { font-size: 14px; }
+.resume-order-txt small { color: var(--muted); font-size: 12px; }
+.resume-order-btns { display: flex; gap: 8px; }
+html[data-theme=dark] .resume-order { background: #17342a; border-color: #2b5546; }
+html[data-theme=dark] .resume-order-txt small { color: #9fb6ac; }
+
+/* Reserve space at the end of the page so the floating assistant pill
+   never sits over a control the customer has to tap. */
+.site-footer { padding-bottom: 128px; }

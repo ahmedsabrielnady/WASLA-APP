@@ -286,9 +286,7 @@ const WIDE_SECTORS = new Set(["clinic", "delivery"]);
 
 // A sector with no approved provider says so instead of opening onto an empty list. The mark goes away by itself
 // once a provider is approved: the answer comes from the database, not from a setting.
-const AVAILABILITY_SECTORS = new Set(["food", "delivery", "clinic"]);
 function sectorComingSoon(code) {
-  if (!AVAILABILITY_SECTORS.has(code)) return false;
   if (code === "clinic" && !CONFIG.clinicBookingEnabled) return true;
   return Boolean(state.sectorAvail) && state.sectorAvail[code] === false;
 }
@@ -649,7 +647,7 @@ function notFoundView() {
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
-  const comingSoon = (sector.code === "food" || sector.code === "delivery") && sectorComingSoon(sector.code);
+  const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? comingSoonPanel(sector.title) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
     : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>مفيش مقدمي خدمة معتمدين في القسم ده لسه</strong><p>أول ما يتعتمد مقدم خدمة حقيقي، هتلاقي خدماته هنا.</p></div>');
@@ -3158,12 +3156,89 @@ function applyRoute(route) {
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
+// Closing every overlay goes through one place, so the x button, a tap on the backdrop, Escape and the phone's back
+// button all leave the same state behind: nothing open and no half-finished draft left on the device.
+function closeOverlays() {
+  state.modal = null;
+  state.authNotice = "";
+  state.returnTo = null;
+  if (state.pendingService) {
+    localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
+    state.pendingService = null;
+    state.pendingLocation = null;
+    resetGeoForm();
+    state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
+    state.pendingOrderIdempotencyKey = "";
+  }
+  state.psheet = null;
+  state.menuOpen = false;
+  if (state.assistant?.open) state.assistant = { ...state.assistant, open: false };
+  render();
+}
+
+function overlayIsOpen() {
+  return Boolean(state.modal || state.psheet || state.menuOpen || state.assistant?.open);
+}
+
+// An open overlay owns one history entry, so the phone's back button closes it instead of leaving the site.
+let overlayEntry = 0;
+let swallowPop = 0;
+function syncOverlayHistory() {
+  const open = overlayIsOpen();
+  if (open && !overlayEntry) {
+    try { history.pushState({ ...(history.state || {}), waslaOverlay: 1 }, "", location.href); overlayEntry = 1; } catch { overlayEntry = 0; }
+    return;
+  }
+  if (!open && overlayEntry) {
+    overlayEntry = 0;
+    if (history.state && history.state.waslaOverlay) { swallowPop += 1; try { history.back(); } catch { swallowPop -= 1; } }
+  }
+}
+
 window.addEventListener("popstate", () => {
+  if (swallowPop > 0) { swallowPop -= 1; return; }
+  if (overlayIsOpen()) { overlayEntry = 0; closeOverlays(); return; }
   applyRoute(parseRoute(location.pathname, location.search));
 });
 
+// Escape closes whatever is open, the same way the close button does.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (document.querySelector(".app-dialog-overlay")) return;
+  if (!overlayIsOpen()) return;
+  event.preventDefault();
+  closeOverlays();
+});
+
+// One title per screen: the browser tab and the back stack both say where the customer is.
+const VIEW_TITLES = Object.freeze({
+  home: "الرئيسية",
+  orders: "طلباتي",
+  support: "خدمة العملاء",
+  operations: "التشغيل",
+  crm: "سجل العملاء",
+  provider: "لوحة مقدم الخدمة",
+  roadmap: "خطة المنتج",
+  store: "متجر",
+  "verify-phone": "تأكيد الموبايل",
+  notfound: "الرابط مش موجود"
+});
+function applyPageTitle() {
+  const brand = "وصلة | WASLA";
+  let label = VIEW_TITLES[state.view] || VIEW_TITLES.home;
+  if (state.view === "sector") {
+    const sector = SECTORS.find((entry) => entry.code === state.activeSector);
+    label = sector ? sector.title : VIEW_TITLES.store;
+  }
+  if (state.view === "store" && state.store?.name) label = String(state.store.name);
+  const full = state.view === "home" ? brand + " — كل اللي محتاجه، قريب منك." : label + " · " + brand;
+  if (document.title !== full) document.title = full;
+}
+
 function render() {
   startNotificationWatch();
+  applyPageTitle();
+  syncOverlayHistory();
   const view = state.view === "orders" ? ordersView()
     : state.view === "operations" ? operationsView()
     : state.view === "crm" ? crmView()
@@ -4403,18 +4478,7 @@ root.addEventListener("click", async (event) => {
       showToast("تم حفظ رقم التواصل.", "success");
     }
     else if (action === "close-modal" || action === "backdrop") {
-      state.modal = null;
-      state.authNotice = "";
-      state.returnTo = null;
-      if (state.pendingService) {
-        localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
-        state.pendingService = null;
-        state.pendingLocation = null;
-        resetGeoForm();
-        state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
-        state.pendingOrderIdempotencyKey = "";
-      }
-      render();
+      closeOverlays();
     } else if (action === "switch-auth") {
       state.authMode = state.authMode === "login" ? "register" : "login";
       render();
