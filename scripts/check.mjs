@@ -33,3 +33,11 @@ for (const file of files) {
 
 if (failed) process.exit(1);
 process.stdout.write(`Syntax check passed for ${files.length} JavaScript files.\n`);
+
+// A module that imports a name its target does not export kills the whole page at link time.
+const links = spawnSync(process.execPath, ["scripts/check-imports.mjs"], { encoding: "utf8" });
+if (links.status !== 0) {
+  process.stderr.write(links.stderr || "Import/export link check failed.\n");
+  process.exit(1);
+}
+process.stdout.write(links.stdout);
