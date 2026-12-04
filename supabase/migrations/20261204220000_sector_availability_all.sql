@@ -49,7 +49,7 @@ language sql stable security definer set search_path = '' as $$
   union all
   select 'education', (
     exists (select 1 from public.courses c join live l on l.id = c.teacher_id where c.active)
-    or exists (select 1 from public.sessions s join live l on l.id = s.teacher_id where s.status = 'open'));
+    or exists (select 1 from public.tutor_sessions s join live l on l.id = s.teacher_id where s.status = 'open'));
 $$;
 revoke all on function public.sector_availability() from public;
 grant execute on function public.sector_availability() to anon, authenticated;
