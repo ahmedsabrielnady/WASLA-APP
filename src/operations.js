@@ -474,6 +474,7 @@ export function renderOperationsView(options = {}) {
           ${renderServicePriceManager(services, canWrite)}
         </section>
       ` : ""}
+      ${role === "admin" ? renderPaymentBoard(options.paymentSummary) : ""}
       ${role === "admin" ? renderAnalyticsBoard(options.analytics) : ""}
       ${role === "admin" ? renderOfferManager(offers, canWrite) : ""}
       ${role === "admin" ? renderProviderCoverageManager(providers, services, coverage, canWrite) : ""}
@@ -500,6 +501,34 @@ function analyticsList(title, hint, rows, emptyText) {
     ? `<div class="an-list">${rows.map((row) => `<div class="an-row"><span class="an-name">${escapeHTML(String(row.name || ""))}</span><b class="an-num">${Number(row.count) || 0}</b></div>`).join("")}</div>`
     : `<p class="ops-muted">${emptyText}</p>`;
   return `<div class="an-block"><h3>${escapeHTML(title)}</h3>${hint ? `<p class="an-hint">${escapeHTML(hint)}</p>` : ""}${body}</div>`;
+}
+
+export function renderPaymentBoard(sum) {
+  if (!sum) {
+    return `<section class="ops-section" id="ops-payments">
+      <div class="section-heading"><div><span class="eyebrow">الدفع النقدي</span><h2>تحصيل الطلبات</h2></div></div>
+      <p class="ops-muted">القراءة لم تصل بعد. اضغط تحديث.</p>
+    </section>`;
+  }
+  const t = sum.totals || {};
+  const egp = (v) => escapeHTML(formatEGP(Number(v) || 0));
+  const dayRows = (sum.days_rows || []).map((r) => `<tr><td>${escapeHTML(String(r.day))}</td><td>${Number(r.orders) || 0}</td><td>${egp(r.due_egp)}</td><td>${egp(r.collected_egp)}</td><td>${egp(r.open_egp)}</td></tr>`).join("");
+  const merRows = (sum.merchants || []).map((r) => `<tr><td>${escapeHTML(r.name)}</td><td>${Number(r.orders) || 0}</td><td>${egp(r.due_egp)}</td><td>${egp(r.collected_egp)}</td><td>${egp(r.open_egp)}</td><td>${Number(r.corrected) || 0}</td></tr>`).join("");
+  const head = "<th>الطلبات</th><th>المستحق من العملاء</th><th>اتحصل نقدًا</th><th>لسه مفتوح</th>";
+  return `<section class="ops-section" id="ops-payments">
+    <div class="section-heading"><div><span class="eyebrow">الدفع النقدي</span><h2>تحصيل الطلبات</h2></div><span class="an-period">آخر ${Number(sum.days) || 14} يوم</span></div>
+    <p class="ops-muted">ده اللي العملاء دفعوه للتجار (البضاعة + التوصيل) على الطلب. مش حساب المناديب: اللي المندوب عليه أو سلّمه من أجرة التوصيل ليه جدول لوحده في قسم الكاش.</p>
+    <div class="stats-grid">
+      <div class="stat-card"><span>مستحق من العملاء</span><strong>${egp(t.due_egp)}</strong></div>
+      <div class="stat-card"><span>اتحصل نقدًا</span><strong>${egp(t.collected_egp)}</strong></div>
+      <div class="stat-card"><span>لسه مفتوح</span><strong>${egp(t.open_egp)}</strong></div>
+    </div>
+    <p class="an-hint">${Number(t.corrected_count) || 0} طلب اتعدّل مبلغه يدويًا · ${Number(t.reversed_count) || 0} اتلغى بعد التحصيل ومحتاج مراجعة · ${egp(t.void_egp)} اتلغى قبل الدفع.</p>
+    <h3 class="pay-sub">كل يوم</h3>
+    <div class="pay-table-wrap"><table class="pay-table"><thead><tr><th>اليوم</th>${head}</tr></thead><tbody>${dayRows || '<tr><td colspan="5">لا طلبات.</td></tr>'}</tbody></table></div>
+    <h3 class="pay-sub">كل متجر</h3>
+    <div class="pay-table-wrap"><table class="pay-table"><thead><tr><th>المتجر</th>${head}<th>معدّل</th></tr></thead><tbody>${merRows || '<tr><td colspan="6">لا طلبات.</td></tr>'}</tbody></table></div>
+  </section>`;
 }
 
 export function renderAnalyticsBoard(analytics) {

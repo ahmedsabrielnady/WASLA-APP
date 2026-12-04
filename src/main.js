@@ -105,6 +105,7 @@ const state = {
   operationsCoverage: [],
   operationsOffers: [],
   analytics: null,
+  paymentSummary: null,
   commissionErrors: null,
   activeOffer: null,
   operationsSaving: false,
@@ -753,6 +754,26 @@ function orderCardsGrouped(items) {
 
 function orderIconKey(order) { if (order.sector !== "store") return order.sector || "market"; return /^المطعم/.test(orderItemName(order)) ? "food" : "market"; }
 
+// One honest line per order about the cash. The figure is what the customer hands over (goods plus delivery),
+// never the courier ledger.
+function paymentLine(order) {
+  if (order.payment_due_egp === null || order.payment_due_egp === undefined) return "";
+  const due = Number(order.payment_due_egp);
+  const st = order.payment_status || "due";
+  const got = Number(order.payment_collected_egp) || 0;
+  const text = ({
+    due: `الدفع نقدًا عند الاستلام · المستحق ${formatEGP(due)}`,
+    collected: `تم الدفع نقدًا · ${formatEGP(got)}`,
+    short: `اتدفع ${formatEGP(got)} من ${formatEGP(due)} نقدًا`,
+    unpaid: `لم يتم دفع شيء · كان المستحق ${formatEGP(due)}`,
+    void: "اتلغى قبل أي دفع",
+    reversed: `اتلغى بعد تسجيل الدفع · ${formatEGP(got)} محتاجة مراجعة`
+  })[st] || "";
+  if (!text) return "";
+  const manual = order.payment_auto === false && ["collected", "short", "unpaid"].includes(st) ? " · اتسجل يدويًا" : "";
+  return `<p class="pay-line pay-${escapeHTML(st)}">${escapeHTML(text + manual)}</p>`;
+}
+
 function orderCard(order) {
   const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر يتحدد بالاتفاق") : formatEGP(order.price_egp);
   return `
@@ -760,6 +781,7 @@ function orderCard(order) {
       <div class="oc-head" data-theme="${escapeHTML(orderIconKey(order))}"><span class="oc-ico">${icon(sectorIconSvg(orderIconKey(order)))}</span>
         <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">#${escapeHTML(String(order.ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}</span></div>
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
+      ${paymentLine(order)}
       ${order.sector === "store" && Number(order.delivery_fee_egp) > 0 ? `<p class="order-detail"><b>التوصيل:</b> ${escapeHTML(formatEGP(order.delivery_fee_egp))} نقدًا للمندوب عند الاستلام</p>` : ""}
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
       ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
@@ -2569,6 +2591,7 @@ function operationsView() {
     approvalDrafts: state.approvalDrafts,
     offers: state.operationsOffers,
     analytics: state.analytics,
+    paymentSummary: state.paymentSummary,
     commissionErrors: state.commissionErrors,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
@@ -2630,6 +2653,29 @@ function merchantOrderCard(order) {
   </article>`;
 }
 
+// Cash for the orders accepted today. A delivered order counts as collected on its own; the button is for exceptions.
+function merchantCashSection(accepted) {
+  if (!accepted.length) return "";
+  const collected = accepted.filter((o) => ["collected", "short"].includes(o.payment_status)).reduce((sum, o) => sum + (Number(o.payment_collected_egp) || 0), 0);
+  const open = accepted.filter((o) => o.payment_status === "due").reduce((sum, o) => sum + (Number(o.payment_due_egp) || 0), 0);
+  const corrected = accepted.filter((o) => o.payment_auto === false && ["short", "unpaid", "collected"].includes(o.payment_status)).length;
+  const off = state.providerSaving || CONFIG.isPublicPreview ? "disabled" : "";
+  const rows = accepted.map((o) => `<article class="mo-cash-row">
+      <div class="mo-head"><strong dir="ltr">#${escapeHTML(String(o.ref || "").replace(/^[A-Za-z]+-/, ""))}</strong><span class="mo-when">${escapeHTML(statusLabel(o.status))}</span></div>
+      ${paymentLine(o)}
+      ${o.status === "done" && o.payment_due_egp != null && ["collected", "short", "unpaid"].includes(o.payment_status) ? `<button class="btn btn-outline btn-small" type="button" data-action="order-payment-correct" data-order-id="${escapeHTML(o.id)}" data-due="${escapeHTML(String(o.payment_due_egp))}" ${off}>المبلغ اللي اتحصل مختلف</button>` : ""}
+    </article>`).join("");
+  return `<div class="mo-cash" id="merchant-cash">
+    <h3>الدفع النقدي النهارده</h3>
+    <div class="mb-stats">
+      <div class="mb-stat"><span>نقدًا محصّل</span><strong>${escapeHTML(formatEGP(collected))}</strong><small>${corrected ? `منها ${corrected} اتسجل يدويًا` : "بعد تسليم الطلب"}</small></div>
+      <div class="mb-stat"><span>لسه مستحق</span><strong>${escapeHTML(formatEGP(open))}</strong><small>طلبات لم تُسلّم بعد</small></div>
+    </div>
+    <p class="mo-cash-note">الطلب اللي يتسلّم بيتسجل إنه اتدفع كامل لوحده. لو العميل دفع أقل، اضغط على الزرار. المبلغ هنا هو كل اللي العميل بيدفعه (البضاعة + التوصيل)، مش حساب المندوب.</p>
+    ${rows}
+  </div>`;
+}
+
 function merchantOrderBoard() {
   if (state.profile?.role !== "merchant") return "";
   const all = (state.providerOrders || []).filter((order) => order.sector === "store");
@@ -2645,6 +2691,7 @@ function merchantOrderBoard() {
     </div>
     ${pushSection()}
     ${fresh.length ? `<div class="mo-list">${fresh.map((order) => merchantOrderCard(order)).join("")}</div>` : '<p class="tracking-empty">مفيش طلبات جديدة دلوقتي.</p>'}
+    ${merchantCashSection(accepted)}
   </section>`;
 }
 
@@ -3444,6 +3491,7 @@ async function refreshOperations() {
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
     try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
     try { state.analytics = state.profile?.role === "admin" ? await dataApi.getAdminAnalytics(30) : null; } catch { state.analytics = null; }
+    try { state.paymentSummary = state.profile?.role === "admin" ? await dataApi.getAdminPaymentSummary(14) : null; } catch { state.paymentSummary = null; }
     try { state.deliveryQueue = await dataApi.getDeliveryQueue(); } catch { state.deliveryQueue = null; }
     await loadCash();
     try { state.promoStatus = state.profile?.role === "admin" ? await dataApi.getDeliveryPromoStatus() : null; } catch { state.promoStatus = null; }
@@ -4843,6 +4891,24 @@ root.addEventListener("click", async (event) => {
       state.carts[category] = [];
       persistCart(category);
       render();
+    } else if (action === "order-payment-correct") {
+      if (CONFIG.isPublicPreview) throw new Error("التسجيل متوقف في نسخة المعاينة.");
+      const due = Number(button.dataset.due) || 0;
+      const answer = window.prompt(`كام اتحصل فعلًا من ${due} جنيه؟ اكتب رقم (0 لو مفيش حاجة اتدفعت).`, String(due));
+      if (answer === null) return;
+      const amount = Number(String(answer).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).trim());
+      if (!Number.isFinite(amount) || amount < 0 || amount > due) { showToast("اكتب رقم من صفر لحد المبلغ المستحق.", "error"); return; }
+      const why = amount < due ? (window.prompt("سبب الفرق (اختياري)", "") || "") : "";
+      state.providerSaving = true;
+      render();
+      try {
+        await dataApi.setOrderPayment(button.dataset.orderId, amount, why);
+        showToast("اتسجل المبلغ المحصّل.", "success");
+        await refreshProvider();
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
     } else if (action === "store-respond") {
       if (CONFIG.isPublicPreview) throw new Error("الرد متوقف في نسخة المعاينة.");
       if (state.profile?.role !== "merchant") throw new Error("غير مصرح بالرد على الطلب.");
@@ -6087,6 +6153,7 @@ async function init() {
       try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.analytics = state.profile?.role === "admin" ? await dataApi.getAdminAnalytics(30) : null; } catch { state.analytics = null; }
+    try { state.paymentSummary = state.profile?.role === "admin" ? await dataApi.getAdminPaymentSummary(14) : null; } catch { state.paymentSummary = null; }
       try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
       if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     } catch (error) {

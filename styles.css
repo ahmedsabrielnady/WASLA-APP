@@ -2897,3 +2897,18 @@ html[data-theme=dark] .hdr-assist { color: #7ee0b0; background: #142329; border-
 .an-num { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--ds-brand-d, #0e7a4a); }
 html[data-theme=dark] .an-block { background: #101b20; border-color: #242a2e; }
 html[data-theme=dark] .an-num { color: #7ee0b0; }
+
+/* cash payment record */
+.pay-line { margin: 6px 0 0; padding: 7px 10px; border-radius: 10px; background: #f4f1ea; font-size: 0.88rem; line-height: 1.5; }
+.pay-line.pay-collected { background: #e6f3ea; color: #1d5a33; }
+.pay-line.pay-short, .pay-line.pay-unpaid, .pay-line.pay-reversed { background: #fdf0dc; color: #7a4a05; }
+.pay-line.pay-void { background: #eee; color: #666; }
+.mo-cash { margin-top: 16px; border-top: 1px solid rgba(0,0,0,0.08); padding-top: 12px; }
+.mo-cash h3 { margin: 0 0 8px; font-size: 1rem; }
+.mo-cash-note { font-size: 0.82rem; color: #666; margin: 8px 0; }
+.mo-cash-row { padding: 10px 0; border-top: 1px dashed rgba(0,0,0,0.08); }
+.mo-cash-row .btn { margin-top: 8px; }
+.pay-sub { margin: 14px 0 6px; font-size: 0.95rem; }
+.pay-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pay-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 420px; }
+.pay-table th, .pay-table td { padding: 6px 8px; text-align: start; border-bottom: 1px solid rgba(0,0,0,0.08); white-space: nowrap; }
