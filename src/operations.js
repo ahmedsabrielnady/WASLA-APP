@@ -335,6 +335,53 @@ function renderAccountResetManager(canWrite) {
   `;
 }
 
+// WhatsApp to customers: off by default, and the console says plainly whether a message would go out.
+function renderWhatsappManager(wa, canWrite) {
+  const status = wa && wa.status ? wa.status : null;
+  const recent = wa && Array.isArray(wa.recent) ? wa.recent : [];
+  const enabled = status ? status.enabled === true : false;
+  const ready = enabled && status.has_token === true && status.phone_number_id_set === true;
+  const line = !status
+    ? "تعذر قراءة حالة واتساب دلوقتي."
+    : ready
+      ? "واتساب مفعّل وجاهز: أي طلب يتأكد أو يخرج للتوصيل بيتبعت للعميل تلقائيًا."
+      : enabled
+        ? "واتساب مفعّل لكن الإعداد ناقص (التوكن أو رقم الهاتف). مفيش رسائل بتوصل للعملاء."
+        : "واتساب متوقف. مفيش أي رسالة بتتبعت للعملاء لحد ما يتفتح.";
+  const tpl = status && status.templates ? status.templates : {};
+  const log = recent.length
+    ? '<div class="commission-list">' + recent.map(function (r) {
+        const ok = String(r.status) === "sent";
+        const detail = String(r.error || (r.http_status ? "http " + r.http_status : "") || "");
+        return '<article class="commission-row' + (ok ? "" : " is-cancelled") + '">' +
+          '<div class="commission-main"><strong dir="ltr">' + escapeHTML(String(r.to_phone || "")) + '</strong>' +
+          '<span class="status-pill">' + escapeHTML(String(r.status || "")) + '</span>' +
+          '<small dir="ltr">' + escapeHTML(String(r.template || "")) + '</small></div>' +
+          '<div class="commission-figures"><small dir="ltr">' + escapeHTML(detail) + '</small></div>' +
+          '</article>';
+      }).join("") + '</div>'
+    : '<p class="ops-muted">مفيش محاولات إرسال مسجلة.</p>';
+  return `
+    <section class="ops-section">
+      <div class="section-heading"><div><span class="eyebrow">رسائل العملاء</span><h2>واتساب</h2></div></div>
+      <p class="ops-muted">${escapeHTML(line)}</p>
+      <p class="ops-muted">القوالب: <bdi dir="ltr">${escapeHTML(String(tpl.confirmed || ""))}</bdi> · <bdi dir="ltr">${escapeHTML(String(tpl.on_the_way || ""))}</bdi> — تصنيف Utility، لغة ar.</p>
+      <form class="ops-action-form" data-form="operations-whatsapp-test">
+        <label>رقم الموبايل<input name="phone" required inputmode="numeric" autocomplete="off" placeholder="01xxxxxxxxx"></label>
+        <label>القالب
+          <select name="template">
+            <option value="confirmed">طلبك اتأكد</option>
+            <option value="on_the_way">طلبك في الطريق</option>
+          </select>
+        </label>
+        <button class="btn btn-primary btn-small" type="submit" ${canWrite ? "" : "disabled"}>إرسال رسالة تجريبية</button>
+      </form>
+      <p class="ops-muted">الرسالة التجريبية بتتبعت بنفس القالب الحقيقي ببيانات تجريبية (متجر وصلة، TEST-…، 100 جنيه).</p>
+      ${log}
+    </section>
+  `;
+}
+
 function renderProviderCoverageManager(providers, services, coverage, canWrite) {
   const eligibleProviders = providers.filter((provider) =>
     provider.approved && provider.active && !provider.is_test
@@ -497,6 +544,7 @@ export function renderOperationsView(options = {}) {
       ${renderNursingCredentialManager(providers, canWrite)}
       ${renderProviderInviteManager(latestInviteCode, canWrite)}
       ${renderAccountResetManager(canWrite)}
+      ${renderWhatsappManager(options.whatsapp, canWrite)}
       <section class="ops-section">
         <div class="section-heading"><div><span class="eyebrow">إدارة الطلبات</span><h2>الطلبات الواردة</h2></div></div>
         ${renderOrderFilter(options.orderFilter || {}, orders.length, filtered.length)}

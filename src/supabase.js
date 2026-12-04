@@ -2703,6 +2703,29 @@ export const dataApi = {
     });
   },
 
+  async whatsappStatus() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    return request("/rest/v1/rpc/whatsapp_status", { method: "POST", token: session.access_token, body: {} });
+  },
+
+  async whatsappRecent(limit) {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    return request("/rest/v1/rpc/whatsapp_recent", { method: "POST", token: session.access_token, body: { p_limit: limit || 20 } });
+  },
+
+  async whatsappTestSend(phone, template) {
+    assertLiveWritesAllowed("إرسال واتساب");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/whatsapp_test_send", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_to: phone, p_template: template || "confirmed" }
+    });
+  },
+
   async telegramStatus() {
     const session = await getValidSession();
     if (!session?.access_token) return false;

@@ -114,6 +114,8 @@ const state = {
   authNotice: "",
   commissionErrors: null,
   commissionStatement: null,
+  whatsappStatus: null,
+  whatsappRecent: [],
   telegramLinked: false,
   telegramLink: "",
   activeOffer: null,
@@ -2669,6 +2671,7 @@ function operationsView() {
     analytics: state.analytics,
     paymentSummary: state.paymentSummary,
     commissionErrors: state.commissionErrors,
+    whatsapp: { status: state.whatsappStatus, recent: state.whatsappRecent },
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
   }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview, (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test)) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
@@ -3665,6 +3668,8 @@ async function refreshOperations() {
     state.operationsServices = Array.isArray(services) ? services : [];
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
+    try { state.whatsappStatus = await dataApi.whatsappStatus(); } catch { state.whatsappStatus = null; }
+    try { state.whatsappRecent = await dataApi.whatsappRecent(8); } catch { state.whatsappRecent = []; }
     try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
     try { state.analytics = state.profile?.role === "admin" ? await dataApi.getAdminAnalytics(30) : null; } catch { state.analytics = null; }
     try { state.paymentSummary = state.profile?.role === "admin" ? await dataApi.getAdminPaymentSummary(14) : null; } catch { state.paymentSummary = null; }
@@ -6042,6 +6047,26 @@ root.addEventListener("submit", async (event) => {
       await dataApi.adminSetProviderServiceCoverage(values.provider_id, values.service_item_id, true);
       await Promise.all([refreshOperations(), loadCatalog()]);
       showToast("تم ربط مقدم الخدمة بالخدمة بعد التحقق من التخصص.", "success");
+    }
+    if (form.dataset.form === "operations-whatsapp-test") {
+      if (CONFIG.isPublicPreview) throw new Error("إرسال واتساب متوقف في نسخة المعاينة.");
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بإرسال رسائل واتساب.");
+      const values = Object.fromEntries(new FormData(form).entries());
+      const phone = String(values.phone || "").replace(/[\s-]/g, "");
+      if (!/^01[0-25][0-9]{8}$/.test(phone)) throw new Error("اكتب رقم موبايل مصري صحيح.");
+      const template = String(values.template || "confirmed");
+      state.operationsSaving = true;
+      render();
+      try {
+        await dataApi.whatsappTestSend(phone, template);
+        try { state.whatsappStatus = await dataApi.whatsappStatus(); } catch { /* keep last known */ }
+        try { state.whatsappRecent = await dataApi.whatsappRecent(8); } catch { /* keep last known */ }
+        showToast("اتسجلت محاولة الإرسال. شوف نتيجتها في السجل تحت.", "success");
+      } finally {
+        state.operationsSaving = false;
+        render();
+      }
+      return;
     }
     if (form.dataset.form === "operations-reset-password") {
       if (CONFIG.isPublicPreview) throw new Error("تغيير الأرقام السرية متوقف في نسخة المعاينة.");
