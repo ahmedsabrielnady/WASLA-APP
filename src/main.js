@@ -42,6 +42,7 @@ const state = {
   googleAuthEnabled: false,
   phoneAuthReady: false,
   pendingService: null,
+  pendingResume: null,
   pendingLocation: null,
   activeSector: initialRoute.sector || "",
   approvalDrafts: {},
@@ -284,13 +285,14 @@ const SECTOR_BLURB = Object.freeze({
 
 const WIDE_SECTORS = new Set(["clinic", "delivery"]);
 
-// A sector with no approved provider says so instead of opening onto an empty list. The mark goes away by itself
-// once a provider is approved: the answer comes from the database, not from a setting.
-const AVAILABILITY_SECTORS = new Set(["food", "delivery", "clinic"]);
+// A sector with no approved provider says so instead of opening onto an empty list. Which sectors exist and whether
+// each one is open both come from sector_availability(), so a sector added there is covered without touching this
+// file, and the mark goes away by itself the moment one provider is approved.
 function sectorComingSoon(code) {
-  if (!AVAILABILITY_SECTORS.has(code)) return false;
   if (code === "clinic" && !CONFIG.clinicBookingEnabled) return true;
-  return Boolean(state.sectorAvail) && state.sectorAvail[code] === false;
+  const avail = state.sectorAvail;
+  if (!avail || !Object.prototype.hasOwnProperty.call(avail, code)) return false;
+  return avail[code] === false;
 }
 
 function comingSoonPanel(title, capability = "coming-soon") {
@@ -621,10 +623,20 @@ function notFoundView() {
   return `<section class="page-panel store-panel" id="not-found-page"><div class="empty-state"><strong>الرابط ده مش موجود</strong><p>اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
 }
 
+// A draft from an earlier visit is offered once, in a strip above the page. It never opens a window on its own.
+function resumeOrderBar() {
+  const item = state.pendingResume;
+  if (!item || state.modal) return "";
+  return `<section class="resume-order" role="note" aria-label="طلب لم يكتمل">
+    <div class="resume-order-txt"><strong>عندك طلب خدمة لسه مكمّلتوش</strong><small>${escapeHTML(item.name)} · ${escapeHTML(formatEGP(item.price_egp))}</small></div>
+    <div class="resume-order-btns"><button type="button" class="btn btn-primary btn-small" data-action="resume-order">كمّل الطلب</button><button type="button" class="btn btn-outline btn-small" data-action="drop-resume">امسحه</button></div>
+  </section>`;
+}
+
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
-  const comingSoon = (sector.code === "food" || sector.code === "delivery") && sectorComingSoon(sector.code);
+  const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? comingSoonPanel(sector.title) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
     : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
@@ -2955,7 +2967,6 @@ function supportView() {
       </form>
       <h2 class="support-h">أسئلة شائعة</h2>
       <div class="support-faq">${faq.map((f) => `<details><summary>${escapeHTML(f[0])}</summary><p>${escapeHTML(f[1])}</p></details>`).join("")}</div>
-      <div class="support-links"><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></div>
     </section>`;
 }
 
@@ -3025,8 +3036,59 @@ function applyRoute(route) {
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
+// Closing every overlay goes through one place, so the × button, a tap on the backdrop, Escape and the phone's back
+// button all leave the same state behind: nothing open and no half-finished draft left on the device.
+function closeOverlays() {
+  state.modal = null;
+  state.authNotice = "";
+  state.returnTo = null;
+  if (state.pendingService) {
+    localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
+    state.pendingService = null;
+    state.pendingLocation = null;
+    resetGeoForm();
+    state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
+    state.pendingOrderIdempotencyKey = "";
+  }
+  state.psheet = null;
+  state.menuOpen = false;
+  if (state.assistant?.open) state.assistant = { ...state.assistant, open: false };
+  render();
+}
+
+function overlayIsOpen() {
+  return Boolean(state.modal || state.psheet || state.menuOpen || state.assistant?.open);
+}
+
+// An open overlay owns one history entry, so the phone's back button closes it instead of leaving the site.
+let overlayEntry = 0;
+let swallowPop = 0;
+function syncOverlayHistory() {
+  const open = overlayIsOpen();
+  if (open && !overlayEntry) {
+    try { history.pushState({ ...(history.state || {}), waslaOverlay: 1 }, "", location.href); overlayEntry = 1; } catch { overlayEntry = 0; }
+    return;
+  }
+  if (!open && overlayEntry) {
+    overlayEntry = 0;
+    // Only our own entry is popped: a route change has already put a new one on top.
+    if (history.state && history.state.waslaOverlay) { swallowPop += 1; try { history.back(); } catch { swallowPop -= 1; } }
+  }
+}
+
 window.addEventListener("popstate", () => {
+  if (swallowPop > 0) { swallowPop -= 1; return; }
+  if (overlayIsOpen()) { overlayEntry = 0; closeOverlays(); return; }
   applyRoute(parseRoute(location.pathname, location.search));
+});
+
+// Escape closes whatever is open, the same way the × does. The in-page dialog handles its own Escape while it is up.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (document.querySelector(".app-dialog-overlay")) return;
+  if (!overlayIsOpen()) return;
+  event.preventDefault();
+  closeOverlays();
 });
 
 // مساعد وصلة: سطح محادثة صغير، بيجاوب من نفس بيانات الصفحة (منتجات، خدمات، عروض).
@@ -3084,8 +3146,35 @@ async function runAssistant(text) {
   if (lastBot) lastBot.scrollIntoView({ block: "start" });
 }
 
+// One title per screen: the browser tab and the back stack both say where the customer is, instead of every
+// address carrying the home page title.
+const VIEW_TITLES = Object.freeze({
+  home: "الرئيسية",
+  orders: "طلباتي",
+  support: "خدمة العملاء",
+  operations: "التشغيل",
+  crm: "سجل العملاء",
+  provider: "لوحة مقدم الخدمة",
+  roadmap: "خطة المنتج",
+  store: "متجر",
+  "verify-phone": "تأكيد الموبايل",
+  notfound: "الرابط مش موجود"
+});
+function applyPageTitle() {
+  const brand = "وصلة | WASLA";
+  let label = VIEW_TITLES[state.view] || "الرئيسية";
+  if (state.view === "sector") {
+    const sector = SECTORS.find((entry) => entry.code === state.activeSector);
+    label = sector ? sector.title : "قسم";
+  }
+  if (state.view === "store" && state.store?.name) label = String(state.store.name);
+  const full = state.view === "home" ? `${brand} — كل اللي محتاجه، قريب منك.` : `${label} · ${brand}`;
+  if (document.title !== full) document.title = full;
+}
+
 function render() {
   startNotificationWatch();
+  applyPageTitle();
   const view = state.view === "orders" ? ordersView()
     : state.view === "operations" ? operationsView()
     : state.view === "crm" ? crmView()
@@ -3101,7 +3190,7 @@ function render() {
   root.innerHTML = `
     ${header()}
     ${CONFIG.isTestBackend ? `<div class="preview-banner" role="note">بيئة اختبار: بيانات تجريبية فقط، ولا تدخل أي بيانات حقيقية. ${CONFIG.isPublicPreview ? "الكتابة متوقفة من هذا العنوان." : "الدخول بحسابات الاختبار فقط."}</div>` : CONFIG.isPublicPreview ? '<div class="preview-banner" role="note">نسخة معاينة — يمكنك تصفح الخدمات وتسجيل الدخول للقراءة، لكن إنشاء الحسابات والطلبات وحفظ الموافقات متوقف لحماية قاعدة البيانات الحية.</div>' : ""}
-    <main class="app-main">${view}</main>
+    <main class="app-main">${resumeOrderBar()}${view}</main>
     <footer class="site-footer">
       <div class="footer-brand">${BRAND_SVG}</div>
       <nav class="footer-policy-links" aria-label="السياسات"><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
@@ -3116,6 +3205,7 @@ function render() {
   restoreDrafts(root);
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
   syncUrl();
+  syncOverlayHistory();
   document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view]);
@@ -3257,6 +3347,7 @@ function openOrder(item) {
   state.pendingLocation = null;
   state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
   state.pendingService = item;
+  state.pendingResume = null;
   localStorage.setItem(PENDING_ORDER_SERVICE_KEY, String(item.id));
   if (!state.user) {
     showToast("سجّل دخولك عشان تطلب الخدمة.", "info");
@@ -4274,17 +4365,14 @@ root.addEventListener("click", async (event) => {
       showToast("تم حفظ رقم التواصل.", "success");
     }
     else if (action === "close-modal" || action === "backdrop") {
-      state.modal = null;
-      state.authNotice = "";
-      state.returnTo = null;
-      if (state.pendingService) {
-        localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
-        state.pendingService = null;
-        state.pendingLocation = null;
-        resetGeoForm();
-        state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = "";
-        state.pendingOrderIdempotencyKey = "";
-      }
+      closeOverlays();
+    } else if (action === "resume-order") {
+      const item = state.pendingResume;
+      if (!item) { render(); return; }
+      openOrder(item);
+    } else if (action === "drop-resume") {
+      state.pendingResume = null;
+      localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
       render();
     } else if (action === "switch-auth") {
       state.authMode = state.authMode === "login" ? "register" : "login";
@@ -6180,13 +6268,9 @@ async function init() {
       .find((service) => String(service.id) === pendingServiceId);
     if (!pendingService) {
       localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
-    } else if (state.profile?.role === "customer") {
-      state.pendingService = pendingService;
-      state.modal = "order";
-    } else if (!state.user) {
-      state.pendingService = pendingService;
-      state.authMode = "register";
-      state.modal = "auth";
+    } else if (!state.user || state.profile?.role === "customer") {
+      // A draft never reopens itself: the customer is asked once, above the page, and can drop it there.
+      state.pendingResume = pendingService;
     } else {
       localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
     }

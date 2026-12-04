@@ -169,6 +169,19 @@ async function authRequest(path, body) {
   return request(path, { method: "POST", body });
 }
 
+// A wrong password, an account that does not exist and an address that was never confirmed all come back as
+// English auth codes. One Arabic line covers the three, so the screen never says whether an account exists.
+export const SIGN_IN_DENIED = "الرقم أو البريد الإلكتروني أو كلمة المرور مش صح. راجع البيانات وجرّب تاني.";
+
+export function signInMessage(error) {
+  const text = String(error?.message || "");
+  if (/invalid login credentials|invalid_credentials|invalid_grant|user not found|email not confirmed|email_not_confirmed|انتهت جلسة/i.test(text)) return SIGN_IN_DENIED;
+  if (/captcha/i.test(text)) return "التحقق الأمني مش مكتمل. أكمله وجرّب تاني.";
+  if (/rate limit|too many requests|over_email_send_rate_limit|over_request_rate_limit/i.test(text)) return "محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.";
+  if (/[\u0600-\u06FF]/.test(text)) return text;
+  return "تعذر تسجيل الدخول دلوقتي. جرّب تاني بعد شوية.";
+}
+
 export const authApi = {
   getSession: getStoredSession,
 
@@ -199,11 +212,16 @@ export const authApi = {
     if (!resolved) throw new Error("أدخل رقم موبايل مصري صحيحًا أو بريدًا إلكترونيًا صحيحًا.");
     const email = toWaslaAuthEmail(identifier);
     if (!email) throw new Error("بيانات الدخول غير صحيحة.");
-    const result = await authRequest("/auth/v1/token?grant_type=password", {
-      email,
-      password,
-      ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {})
-    });
+    let result;
+    try {
+      result = await authRequest("/auth/v1/token?grant_type=password", {
+        email,
+        password,
+        ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {})
+      });
+    } catch (error) {
+      throw new Error(signInMessage(error));
+    }
     saveSession(result);
     return result;
   },

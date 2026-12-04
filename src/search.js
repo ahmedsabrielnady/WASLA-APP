@@ -5,11 +5,14 @@ const DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 const TATWEEL = /\u0640/g;
 
 // Letter folding: أ إ آ ا -> ا, ة -> ه, ى -> ي, ؤ -> و, ئ -> ي, and the Persian forms.
+// Digits fold the other way: ٠١٢ and ۰۱۲ both become 012, so typing "12" finds "١٢".
 export function normalizeArabic(input) {
   let s = String(input ?? "");
   s = s.replace(DIACRITICS, "").replace(TATWEEL, "");
   s = s.replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/[ىي]/g, "ي");
   s = s.replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ک/g, "ك").replace(/ی/g, "ي");
+  s = s.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  s = s.replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
   s = s.replace(/[\u200c-\u200f]/g, "");
   s = s.toLowerCase();
   s = s.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
@@ -46,6 +49,14 @@ export function similarity(a, b) {
   return (2 * hits) / (x.length + y.length);
 }
 
+// A trailing plural or feminine ending is optional: حلة and حلل, زيتونة and زيتون, should meet in the middle.
+// Only words long enough to survive it are trimmed, so a short word never collapses into a single letter.
+function lightStem(word) {
+  if (word.length < 4) return word;
+  const cut = word.replace(/(ات|ون|ين|ان|ها|هم|ه)$/u, "");
+  return cut.length >= 3 ? cut : word;
+}
+
 // Score one item against the typed words. Higher is better; 0 means no match at all.
 // Tiers: exact word 100, prefix 70, substring 50, synonym/keyword 40, typo 25 and below.
 export function scoreItem(query, fields) {
@@ -68,7 +79,14 @@ export function scoreItem(query, fields) {
       if (w.startsWith(token)) { best = Math.max(best, 70); continue; }
       // The typed word can also be longer than the shelf word: "زيتو" should reach "زيت".
       if (w.length >= 3 && token.startsWith(w)) { best = Math.max(best, 60); continue; }
-      if (token.length >= 3 && w.includes(token)) { best = Math.max(best, 50); }
+      if (token.length >= 3 && w.includes(token)) { best = Math.max(best, 50); continue; }
+      // A singular against a plural, or one letter missing: حلة -> حلل, ستانليس -> ستانلس.
+      if (lightStem(w) === lightStem(token)) { best = Math.max(best, 45); continue; }
+      const short = Math.min(w.length, token.length);
+      if (short >= 3) {
+        const sim = similarity(token, w);
+        if (sim >= (short >= 4 ? 0.45 : 0.5)) best = Math.max(best, 40);
+      }
     }
     if (best === 0 && hay.includes(token)) best = 50;
     if (best === 0 && token.length >= 3) {
