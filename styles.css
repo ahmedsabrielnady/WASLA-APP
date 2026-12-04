@@ -2859,5 +2859,6 @@ html[data-theme=dark] .cart-bar small { color: #c3ded1; opacity: 1; }
   .cart-bar span { flex: 1 1 auto; min-width: 0; }
   .cart-bar b, .cart-bar small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cart-bar strong { flex: 0 0 auto; white-space: nowrap; }
-  body:has(.cart-bar:not(.is-hidden)) .assist-fab { opacity: 0; pointer-events: none; transform: translateY(10px); }
+  /* the pill steps up over the cart bar instead of disappearing with it */
+  body:has(.cart-bar:not(.is-hidden)) .assist-fab { bottom: calc(152px + env(safe-area-inset-bottom, 0px)); }
 }
