@@ -65,3 +65,21 @@ begin
 end $function$;
 revoke all on function public.admin_analytics(integer) from public, anon;
 grant execute on function public.admin_analytics(integer) to authenticated;
+
+-- Privacy: only an admin reads the raw search terms (admin_analytics is the path), and old rows are removed.
+drop policy if exists "staff read searches" on public.search_queries;
+create policy "admin read searches" on public.search_queries for select to authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'));
+
+-- The two view tables are only ever touched by security definer functions.
+alter table public.view_daily enable row level security;
+alter table public.view_session_hits enable row level security;
+revoke all on public.view_daily, public.view_session_hits from anon, authenticated;
+
+create or replace function public.purge_analytics()
+ returns void language sql security definer set search_path to 'public' as $$
+  delete from search_queries where created_at < now() - interval '30 days';
+  delete from view_session_hits where day < (now() at time zone 'Africa/Cairo')::date - 1;
+$$;
+revoke all on function public.purge_analytics() from public, anon, authenticated;
+-- Needs pg_cron: select cron.schedule('purge-analytics', '15 2 * * *', 'select public.purge_analytics()');

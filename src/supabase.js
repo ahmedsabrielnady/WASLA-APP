@@ -2107,8 +2107,12 @@ export const dataApi = {
 
   // A zero-result query is the raw material for the synonym list, so it is logged once per search.
   async logSearch({ q, scope, results }) {
-    const term = String(q || "").trim().slice(0, 120);
+    const term = String(q || "").trim().replace(/\s+/g, " ").slice(0, 60);
     if (!term) return;
+    // Nothing that looks like a person is kept: a long digit run (phone, id), an email, or a sentence.
+    const latin = term.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) & 15));
+    if (latin.replace(/\D/g, "").length >= 7) return;
+    if (/@/.test(term) || term.split(" ").length > 5) return;
     try {
       await request("/rest/v1/search_queries", {
         method: "POST",
