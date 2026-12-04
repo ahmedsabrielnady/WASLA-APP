@@ -1920,9 +1920,9 @@ export const dataApi = {
   },
 
   async getDeliveryAreas() {
+    // The list of areas is public: signed-out visitors read it with the publishable key alone.
     const session = await getValidSession();
-    if (!session?.access_token) return [];
-    const rows = await request("/rest/v1/rpc/delivery_areas_public", { method: "POST", token: session.access_token, body: {} });
+    const rows = await request("/rest/v1/rpc/delivery_areas_public", { method: "POST", token: session?.access_token || null, body: {} });
     return Array.isArray(rows) ? rows.map((r) => ({ name: r.out_name, zone: r.out_zone || "inside" })) : [];
   },
 

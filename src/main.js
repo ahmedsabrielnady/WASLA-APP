@@ -3082,7 +3082,7 @@ async function runAssistant(text) {
   if (!Array.isArray(state.products)) {
     try { await ensureProducts(); } catch { /* the answer says what is missing instead of guessing */ }
   }
-  if (state.user && !(state.deliveryAreas || []).length) {
+  if (!(state.deliveryAreas || []).length) {
     try { state.deliveryAreas = await dataApi.getDeliveryAreas(); } catch { /* the answer says the list is missing */ }
   }
   const result = assistantAnswer(question, {
