@@ -3547,10 +3547,21 @@ function clinicLocationInfo(doctorId) {
     <div class="geo-actions"><a class="btn btn-outline btn-small" href="${escapeHTML(links.google)}" target="_blank" rel="noopener">الاتجاهات في Google Maps</a><a class="btn btn-outline btn-small" href="${escapeHTML(links.osm)}" target="_blank" rel="noopener">OpenStreetMap</a></div></div>`;
 }
 
-// Turnstile renders explicitly: the widget div is mounted by the register modal, after the API script has already scanned the page.
+// Turnstile renders explicitly: the widget div is mounted by the register modal. The API script
+// loads only when that widget is actually on screen, so it never costs the first paint.
+function ensureTurnstileScript() {
+  if (globalThis.turnstile || document.querySelector('script[data-turnstile="1"]')) return;
+  const s = document.createElement("script");
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+  s.async = true;
+  s.defer = true;
+  s.dataset.turnstile = "1";
+  document.head.appendChild(s);
+}
 function mountTurnstile(attempt = 0) {
   const el = document.querySelector(".cf-turnstile");
   if (!el || !CONFIG.turnstileSiteKey || el.dataset.rendered === "1") return;
+  ensureTurnstileScript();
   const api = globalThis.turnstile;
   if (!api?.render) {
     if (attempt < 20) setTimeout(() => mountTurnstile(attempt + 1), 300);
