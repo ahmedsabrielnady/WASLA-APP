@@ -51,8 +51,13 @@ export async function onRequest(context) {
   const lastSegment = clean.slice(clean.lastIndexOf("/") + 1);
   if (PLAIN_PAGES.has(clean) || clean.startsWith("/api/") || lastSegment.includes(".")) return context.next();
   if (LEGAL_PAGES.has(clean)) {
-    const asset = new URL(clean + ".html", url.origin);
-    return context.env.ASSETS.fetch(new Request(asset.toString(), context.request));
+    // The asset server answers the clean address with the real page; when it redirects instead, follow it once here
+    // rather than sending the browser back into this worker.
+    const direct = await context.env.ASSETS.fetch(new Request(url.toString(), { method: "GET", redirect: "manual" }));
+    if (direct.status === 200) return direct;
+    const file = await context.env.ASSETS.fetch(new Request(new URL(clean + ".html", url.origin).toString(), { method: "GET", redirect: "follow" }));
+    if (file.status === 200) return file;
+    return notFound();
   }
   const sector = clean.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
   if (sector && SECTOR_CODES.has(sector[1].toLowerCase())) return context.next();
