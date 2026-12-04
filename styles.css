@@ -208,6 +208,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .modal-card input:focus, .modal-card textarea:focus { border-color: #8bd2b5; box-shadow: 0 0 0 3px rgba(15,155,112,.09); }
 .check-row { display: flex; align-items: flex-start; gap: 9px; color: #56666e; font-size: 12px; }
 .check-row input { margin-top: 5px; accent-color: var(--green); }
+/* The box must stay a box: a full-width input pushes the label onto its own line in RTL. */
+.check-row input[type=checkbox], .check-row input[type=radio] { width: 18px; height: 18px; min-height: 0; flex: 0 0 auto; margin: 3px 0 0; padding: 0; }
+.check-row span { flex: 1 1 auto; min-width: 0; }
+.check-row a { display: inline; }
 .consent-panel { border: 1px solid var(--line); background: #f9fbfa; border-radius: 13px; padding: 11px; display: grid; gap: 8px; }
 .form-footnote { color: #7a898e; font-size: 12px; margin: 0; }
 .switch-auth { width: 100%; border: 0; background: transparent; color: var(--green-dark); margin-top: 15px; font-size: 12px; font-weight: 800; }
@@ -2825,3 +2829,35 @@ html[data-theme=dark] .ps-photo { background: #101b20; }
 .store-panel .pcrow .pc-tile:has(.pc-img),
 .pcv2 .pc-tile:has(.pc-img) { flex: 0 0 76px; width: 76px; height: 76px; min-height: 76px; aspect-ratio: auto; overflow: hidden; border-radius: 16px; background: #eef3f0; }
 .pc-tile:has(.pc-img) .pc-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+
+/* ---------- dark mode: overlays that were left on white ---------- */
+html[data-theme=dark] .search-suggest { background: #101a20; border-color: #22343c; box-shadow: 0 14px 30px rgba(0,0,0,.55); }
+html[data-theme=dark] .sug-group + .sug-group { border-top-color: #22343c; }
+html[data-theme=dark] .sug-row { color: #e4edf1; }
+html[data-theme=dark] .sug-row:hover, html[data-theme=dark] .sug-row:focus-visible { background: #17262e; }
+html[data-theme=dark] .sug-txt small { color: #9db0b8; }
+html[data-theme=dark] .assist-panel { background: #0d171c; border-color: #22343c; }
+html[data-theme=dark] .assist-head { background: #142329; border-bottom-color: #22343c; color: #e6eef2; }
+html[data-theme=dark] .assist-head strong, html[data-theme=dark] .assist-head span { color: #e6eef2; }
+html[data-theme=dark] .assist-close { color: #cfe0e6; }
+html[data-theme=dark] .assist-msg.assist-bot { background: #16242b; color: #e4edf1; }
+html[data-theme=dark] .assist-msg.assist-user { background: #1f4a3a; color: #eaf6f0; }
+html[data-theme=dark] .assist-card { background: #17262e; border-color: #22343c; color: #e4edf1; }
+html[data-theme=dark] .assist-card span { color: #5fd39b; }
+html[data-theme=dark] .assist-card small { color: #9db0b8; }
+html[data-theme=dark] .assist-form { border-top-color: #22343c; background: #0d171c; }
+html[data-theme=dark] .assist-form input { background: #101a20; border-color: #2a3d46; color: #e4edf1; }
+html[data-theme=dark] .assist-support { color: #8f7dff; }
+html[data-theme=dark] .cart-bar { background: #0b3b2c; color: #fff; }
+html[data-theme=dark] .cart-bar small { color: #c3ded1; opacity: 1; }
+
+/* ---------- 390px: the cart bar, the bottom nav and the assistant pill were stacking ---------- */
+@media (max-width: 560px) {
+  body.has-bnav .cart-bar { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  .cart-bar { inset-inline: 12px; max-width: none; gap: 8px; padding: 8px 14px; }
+  .cart-bar span { flex: 1 1 auto; min-width: 0; }
+  .cart-bar b, .cart-bar small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cart-bar strong { flex: 0 0 auto; white-space: nowrap; }
+  body:has(.cart-bar:not(.is-hidden)) .assist-fab { opacity: 0; pointer-events: none; transform: translateY(10px); }
+}

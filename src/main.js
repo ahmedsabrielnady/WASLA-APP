@@ -298,7 +298,7 @@ function synonymsFor(sector) {
 function searchSuggestionsHtml(term) {
   const q = String(term || "").trim();
   if (q.length < 2) return "";
-  const cats = rankItems(q, SECTORS, (sec) => [sec.title, SECTOR_BLURB[sec.code] || "", synonymsFor(sec.code)], { limit: 3, fuzzy: false });
+  const cats = rankItems(q, SECTORS, (sec) => [sec.title, SECTOR_BLURB[sec.code] || "", synonymsFor(sec.code)], { limit: 3, fuzzy: true });
   const svc = rankItems(q, filterOrderableServices(state.services), (item) => [item.name, sectorLabel(item.sector), item.keywords || []], { limit: 4, fuzzy: false });
   const prods = rankItems(q, state.products || [], (prod) => [prod.name, prod.keywords || []], { limit: 4, fuzzy: false });
   // The assistant row is the escape hatch, so it appears even when nothing matched yet.
@@ -309,7 +309,7 @@ function searchSuggestionsHtml(term) {
   const svcHtml = svc.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-service" data-item-id="${Number(item.id)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(sectorLabel(item.sector))}</small></span></button>`).join("");
   const prodHtml = prods.map(({ item }) => `<button type="button" class="sug-row" role="option" data-action="suggest-term" data-term="${escapeHTML(item.name)}"><span class="sug-txt"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(formatEGP(item.price_egp))}</small></span></button>`).join("");
   const askRow = `<div class="sug-group" role="group" aria-label="مساعد وصلة"><button type="button" class="sug-row sug-ask" role="option" data-action="assist-ask" data-term="${escapeHTML(q)}"><span class="sug-txt"><strong>اسأل مساعد وصلة: ${escapeHTML(q)}</strong><small>ميزانية، عرض، أو سعر</small></span></button></div>`;
-  return `<div class="sug-group" role="group" aria-label="أقسام">${catHtml}</div>${svcHtml || prodHtml ? `<div class="sug-group" role="group" aria-label="خدمات ومنتجات">${svcHtml}${prodHtml}</div>` : ""}${askRow}`;
+  return `<div class="sug-group" role="group" aria-label="أقسام">${catHtml}</div>${svcHtml || prodHtml ? `<div class="sug-group" role="group" aria-label="خدمات ومنتجات">${svcHtml}${prodHtml}</div>` : ""}`;
 }
 
 let suggestTimer = null;
@@ -599,7 +599,7 @@ function sectorView() {
   if (!sector) return homeView();
   const body = sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>لا يوجد مقدمو خدمة معتمدون في هذا القسم الآن</strong><p>سيظهر محتوى القسم هنا عند اعتماد مقدمي خدمة حقيقيين.</p></div>');
+    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>مفيش مقدمي خدمة معتمدين في القسم ده لسه</strong><p>أول ما يتعتمد مقدم خدمة حقيقي، هتلاقي خدماته هنا.</p></div>');
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
@@ -913,7 +913,7 @@ function doctorCards() {
         </div>
       </article>`;
   }).join("");
-  return `<div class="section-heading"><div><h2>دكاترة شبين</h2></div><span class="section-aside">${shown.length} من ${docs.length}</span></div>${chips}<div class="doctor-list">${cards || '<div class="empty-state"><strong>لا يوجد أطباء في هذا التخصص</strong></div>'}</div>`;
+  return `<div class="section-heading"><div><h2>دكاترة شبين</h2></div><span class="section-aside">${shown.length} من ${docs.length}</span></div>${chips}<div class="doctor-list">${cards || '<div class="empty-state"><strong>مفيش دكاترة في التخصص ده لسه</strong></div>'}</div>`;
 }
 
 function clinicSection() {
@@ -1000,7 +1000,7 @@ function educationSection() {
       <div class="section-heading"><div><span class="eyebrow">التعليم</span><h2>حصص ودروس</h2></div></div>
       <p>التسجيل يتطلب موافقتك على الشروط والخصوصية. الإلغاء متاح قبل الحصة بساعتين على الأقل.</p>
       ${mine ? `<h3>تسجيلاتي</h3><div class="orders-list">${mine}</div>` : ""}
-      ${open ? `<h3>حصص متاحة</h3><div class="orders-list">${open}</div>` : '<p class="tracking-empty">لا توجد حصص متاحة الآن.</p>'}
+      ${open ? `<h3>حصص متاحة</h3><div class="orders-list">${open}</div>` : '<p class="tracking-empty">مفيش حصص متاحة دلوقتي.</p>'}
     </section>`;
 }
 
@@ -1165,10 +1165,10 @@ function doctorPatientFilesHTML(targets, disabled) {
       <div class="order-card-top"><strong>ملف المريض #${escapeHTML(String(f.patientId).slice(0, 4).toUpperCase())}</strong><button class="btn btn-outline btn-small" data-action="close-patient-file">إغلاق</button></div>
       <p class="deposit-note">فتح الملف بيتسجل في سجل الوصول. تظهر لك حالاتك وملاحظاتك أنت فقط.</p>
       <h3>الحالات</h3>
-      ${ordersPage.items.map((o) => `<div class="order-meta"><span>${escapeHTML(o.ref || "")} · ${escapeHTML(formatDate(o.created_at))}</span></div>`).join("") || '<p class="tracking-empty">لا توجد حالات.</p>'}
+      ${ordersPage.items.map((o) => `<div class="order-meta"><span>${escapeHTML(o.ref || "")} · ${escapeHTML(formatDate(o.created_at))}</span></div>`).join("") || '<p class="tracking-empty">مفيش حالات.</p>'}
       ${ordersPage.remaining ? `<button class="btn btn-outline btn-small" data-action="more-patient-file">عرض ${ordersPage.remaining} حالة أخرى</button>` : ""}
       <h3>الملاحظات</h3>
-      ${notesPage.items.map((n) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(n.note)}</strong></div><div class="order-meta"><span>${escapeHTML(formatDate(n.created_at))}</span></div></article>`).join("") || '<p class="tracking-empty">لا توجد ملاحظات.</p>'}
+      ${notesPage.items.map((n) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(n.note)}</strong></div><div class="order-meta"><span>${escapeHTML(formatDate(n.created_at))}</span></div></article>`).join("") || '<p class="tracking-empty">مفيش ملاحظات.</p>'}
       ${notesPage.remaining ? `<button class="btn btn-outline btn-small" data-action="more-patient-file">عرض ${notesPage.remaining} ملاحظة أخرى</button>` : ""}
     </div>` : "";
   return `${buttons ? `<div class="order-card-actions">${buttons}</div>` : ""}${file}`;
@@ -1192,7 +1192,7 @@ function medicalNotesSection() {
         <label>الحالة<select name="order" required>${options}</select></label>
         <label>الملاحظة<textarea name="note" rows="3" maxlength="2000" required></textarea></label>
         <button class="btn btn-primary btn-small" type="submit" ${disabled}>حفظ الملاحظة</button>
-      </form>` : '<p class="tracking-empty">لا توجد حالات مؤكدة لإضافة ملاحظات عليها.</p>'}
+      </form>` : '<p class="tracking-empty">مفيش حالات مؤكدة تضيف عليها ملاحظات.</p>'}
       ${doctorPatientFilesHTML(data.targets || [], disabled)}
     </section>`;
   }
@@ -1303,7 +1303,7 @@ function teacherCatalogueSection() {
         <label>عدد المقاعد<input type="number" name="seats" min="1" max="200" value="20"></label>
         <button class="btn btn-primary btn-small" type="submit" ${disabled}>أضف الدورة</button>
       </form>
-      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">لا توجد دورات بعد.</p>'}
+      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">مفيش دورات لسه.</p>'}
     </section>`;
 }
 
@@ -1463,7 +1463,7 @@ function merchantProductsSection() {
         <button class="btn btn-primary" type="submit" ${disabled}>أضف المنتج</button>
       </form>
       ${merchantGroupBar(state.merchantProducts)}
-      ${rows ? `<div class="orders-list">${rows}</div>` : '<p class="tracking-empty">لا توجد منتجات بعد.</p>'}
+      ${rows ? `<div class="orders-list">${rows}</div>` : '<p class="tracking-empty">مفيش منتجات لسه.</p>'}
     </section>`;
 }
 
@@ -1492,7 +1492,7 @@ function healthProviderSection() {
     <section class="page-panel health-panel" id="pharmacy-work">
       <div class="section-heading"><div><span class="eyebrow">الصيدلية</span><h2>طلبات الأدوية الموجهة لك</h2></div></div>
       <p class="deposit-note">تظهر لك فقط الطلبات التي اختارك العميل لها. لا تشارك أي بيانات من الروشتة خارج هذا الرد. السعر والدفع بينك وبين العميل مباشرة.</p>
-      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">لا توجد طلبات موجهة لك الآن.</p>'}
+      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">مفيش طلبات موجهة لك دلوقتي.</p>'}
     </section>`;
   }
   const kindLabel = work.kind === "radiology" ? "الأشعة" : "التحاليل";
@@ -1510,7 +1510,7 @@ function healthProviderSection() {
         <label>السعر بالجنيه<input type="number" name="price" min="1" max="20000" required></label>
         <button class="btn btn-primary" type="submit" ${disabled}>أضف أو حدّث السعر</button>
       </form>
-      ${rows ? `<div class="orders-list">${rows}</div>` : '<p class="tracking-empty">لا توجد أسعار بعد.</p>'}
+      ${rows ? `<div class="orders-list">${rows}</div>` : '<p class="tracking-empty">مفيش أسعار لسه.</p>'}
     </section>
     ${labIncomingSection()}`;
 }
@@ -1607,7 +1607,7 @@ function prescriptionSection() {
     <article class="order-card" id="rx-${escapeHTML(r.id)}">
       <div class="order-card-top"><strong>${escapeHTML(r.note)}</strong><span class="status-pill">${escapeHTML(prescriptionStatusLabel(r.status))}</span></div>
       ${r.attachment_path ? '<div class="order-meta"><span>مرفق: صورة الروشتة</span></div>' : ""}
-      ${quotes || '<p class="tracking-empty">لا توجد ردود بعد.</p>'}
+      ${quotes || '<p class="tracking-empty">مفيش ردود لسه.</p>'}
       <div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="close-prescription" data-request-id="${escapeHTML(r.id)}" ${disabled}>إغلاق الطلب وسحب المشاركة</button></div>
     </article>`;
   }).join("");
@@ -1623,7 +1623,7 @@ function prescriptionSection() {
         <fieldset><legend>الصيدليات التي سترى طلبك (حتى 5)</legend>${choices}</fieldset>
         <label class="check-row"><input type="checkbox" name="consent" value="yes"> أوافق على مشاركة هذا الطلب والمرفق مع الصيدليات التي اخترتها فقط. الصيدلية قد ترى معلومات صحية تظهر في الروشتة.</label>
         <button class="btn btn-primary" type="submit" ${disabled}>أرسل الطلب</button>
-      </form>` : '<p class="tracking-empty">لا توجد صيدليات متاحة الآن.</p>'}
+      </form>` : '<p class="tracking-empty">مفيش صيدليات متاحة دلوقتي.</p>'}
       ${cards ? `<h3>طلباتي</h3><div class="orders-list">${cards}</div>` : ""}
     </section>`;
 }
@@ -1656,14 +1656,14 @@ function teacherSection() {
         ${courseOptions ? `<label>الدورة (اختياري)<select name="course"><option value="">حصة مستقلة</option>${courseOptions}</select></label>` : ""}
         <button class="btn btn-primary" type="submit" ${disabled}>أضف الحصة</button>
       </form>
-      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">لا توجد حصص بعد.</p>'}
+      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">مفيش حصص لسه.</p>'}
     </section>`;
 }
 
 // One cart per section. Market, food and medical supplies never share a cart, a checkout or a storage key.
 const CART_CATEGORIES = ["market", "food", "supplies"];
 const CART_STORAGE_PREFIX = "wasla.cart.v2:";
-function cartKey(category) { return state.user?.id && CART_CATEGORIES.includes(category) ? `${CART_STORAGE_PREFIX}${state.user.id}:${category}` : null; }
+function cartKey(category) { return CART_CATEGORIES.includes(category) ? `${CART_STORAGE_PREFIX}${state.user?.id || "guest"}:${category}` : null; }
 function persistCart(category) {
   const key = cartKey(category);
   if (!key) return;
@@ -1734,7 +1734,29 @@ async function runStoreSearch(key, reset, over = {}) {
 
 function restoreCarts() {
   state.carts = { market: [], food: [], supplies: [] };
-  if (!state.user?.id || !Array.isArray(state.products)) return;
+  if (!Array.isArray(state.products)) return;
+  // A cart built before signing in belongs to the same person: carry it into the account, then drop the guest copy.
+  if (state.user?.id) {
+    for (const category of CART_CATEGORIES) {
+      try {
+        const guestKey = `${CART_STORAGE_PREFIX}guest:${category}`;
+        const guestLines = JSON.parse(localStorage.getItem(guestKey) || "[]");
+        if (Array.isArray(guestLines) && guestLines.length) {
+          const userKey = `${CART_STORAGE_PREFIX}${state.user.id}:${category}`;
+          const ownRaw = JSON.parse(localStorage.getItem(userKey) || "[]");
+          const merged = Array.isArray(ownRaw) ? ownRaw.slice() : [];
+          for (const line of guestLines) {
+            if (!line || !line.id) continue;
+            const twin = merged.find((entry) => Number(entry.id) === Number(line.id) && JSON.stringify(entry.opts || {}) === JSON.stringify(line.opts || {}));
+            if (twin) twin.qty = Math.min(20, Number(twin.qty || 1) + Number(line.qty || 1));
+            else if (merged.length < 10) merged.push(line);
+          }
+          localStorage.setItem(userKey, JSON.stringify(merged));
+        }
+        localStorage.removeItem(guestKey);
+      } catch { /* a locked-down browser keeps the cart in memory only */ }
+    }
+  }
   try { localStorage.removeItem("wasla.cart.v1:" + state.user.id); } catch { /* old mixed cart format is dropped */ }
   for (const category of CART_CATEGORIES) {
     const key = cartKey(category);
@@ -2131,7 +2153,7 @@ function deliverySection() {
         <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية (مسودة)</a>.</span></label>
         <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إرسال طلب التوصيل</button>
       </form>
-      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">لا توجد طلبات توصيل بعد.</p>'}
+      ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">مفيش طلبات توصيل لسه.</p>'}
     </section>`;
 }
 
@@ -2169,7 +2191,7 @@ function ordersView() {
       ${notificationsSection()}
       ${state.myOrders.length
         ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${orderCardsGrouped(page.items)}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
-        : '<div class="empty-state"><strong>لا توجد طلبات بعد</strong><p>عندما ترسل أول طلب ستظهر حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'}
+        : '<div class="empty-state"><strong>مفيش طلبات لسه</strong><p>أول ما تعمل طلب، هتلاقي حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'}
     </section>
     ${clinicSection()}
     ${educationSection()}
@@ -2264,7 +2286,7 @@ function staffDeliveryTools() {
     <section class="page-panel" id="clinic-fees-admin"><div class="section-heading"><div><span class="eyebrow">العيادات</span><h2>سعر الكشف لكل طبيب</h2></div></div>
       ${doctors.map((p) => `<form data-form="clinic-fee" data-provider-id="${escapeHTML(p.id)}"><label>${escapeHTML(p.display_name)}${p.is_test ? " (تجريبي)" : ""}<input name="fee" type="number" min="1" max="100000" value="${num(state.clinicFees[p.id])}" placeholder="غير محدد"></label><button class="btn btn-outline btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ السعر</button></form>`).join("")}
     </section>`;
-  return promoPanel + loyaltyPanel + supportPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">لا توجد طلبات متجر مؤكدة تنتظر مندوبًا.</p>'}</section>` + feePanel;
+  return promoPanel + loyaltyPanel + supportPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">مفيش طلبات متجر مؤكدة مستنية مندوب.</p>'}</section>` + feePanel;
 }
 
 function clinicIntakeSection() {
@@ -2347,7 +2369,7 @@ function deliveryQueueCards(role) {
     const couriers = (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test);
     let action = "";
     if (role === "staff" && item.status === "new") {
-      action = `<form data-form="delivery-assign" data-request-id="${escapeHTML(item.id)}"><label>المندوب<select name="courier_id" required><option value="">اختر مندوبًا</option>${couriers.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.display_name)}</option>`).join("")}</select></label><button class="btn btn-primary btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>تعيين</button></form>${couriers.length ? "" : '<p class="tracking-empty">لا يوجد مندوب معتمد ونشط.</p>'}`;
+      action = `<form data-form="delivery-assign" data-request-id="${escapeHTML(item.id)}"><label>المندوب<select name="courier_id" required><option value="">اختر مندوبًا</option>${couriers.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.display_name)}</option>`).join("")}</select></label><button class="btn btn-primary btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>تعيين</button></form>${couriers.length ? "" : '<p class="tracking-empty">مفيش مندوب معتمد ونشط.</p>'}`;
     }
     if (role === "courier" && item.status === "assigned") {
       action = `<button class="btn btn-primary btn-small" data-action="courier-delivery" data-to="picked_up" data-request-id="${escapeHTML(item.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>تم الاستلام من المرسل</button>`;
@@ -2373,7 +2395,7 @@ function deliveryQueueCards(role) {
 function deliveryQueueSection(role) {
   if (!Array.isArray(state.deliveryQueue)) return "";
   const cards = deliveryQueueCards(role);
-  return `<section class="page-panel delivery-panel"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>${role === "staff" ? "طلبات التوصيل" : "توصيلاتي"}</h2></div></div>${cashSummaryHtml(role)}${cards || '<p class="tracking-empty">لا توجد طلبات توصيل.</p>'}</section>`;
+  return `<section class="page-panel delivery-panel"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>${role === "staff" ? "طلبات التوصيل" : "توصيلاتي"}</h2></div></div>${cashSummaryHtml(role)}${cards || '<p class="tracking-empty">مفيش طلبات توصيل.</p>'}</section>`;
 }
 
 function operationsView() {
@@ -4145,8 +4167,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "cart-step") {
       try {
         if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-        if (!state.user?.id) { showToast("سجّل دخولك الأول عشان تطلب.", "info"); openAuth("login"); return; }
-        if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
+        if (state.user?.id && state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
         const category = button.dataset.category;
         if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
         const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
@@ -5114,7 +5135,7 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "cart-add") {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-      if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
+      if (state.user?.id && state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
       const category = form.dataset.category;
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
       const values = Object.fromEntries(new FormData(form).entries());
@@ -5140,6 +5161,7 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "cart-checkout") {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
+      if (!state.user?.id) { showToast("سجّل دخولك عشان تكمّل الطلب. سلة الطلب محفوظة.", "info"); openAuth("login"); return; }
       if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
       if (values.terms !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");

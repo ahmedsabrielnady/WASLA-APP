@@ -119,8 +119,15 @@ export function answer(text, data) {
   }
 
   if (intent === "offers") {
-    const live = offers.filter((o) => o && o.text && o.active !== false);
-    if (!live.length) return { reply: "مفيش عروض منشورة على وصلة دلوقتي. أول ما ينزل عرض هيظهر هنا.", cards: [] };
+    // An offer only counts when something orderable is behind it: a published product or a service
+    // with an approved provider. A slogan or an announcement is not an offer.
+    const named = [
+      ...products.filter((p) => p && p.name).map((p) => String(p.name)),
+      ...services.filter((s) => s && s.name).map((s) => String(s.name))
+    ].filter((name) => name.trim().length >= 3);
+    const backed = (text) => { const t = String(text); return named.some((name) => t.includes(name)); };
+    const live = offers.filter((o) => o && o.text && o.active !== false && backed(o.text));
+    if (!live.length) return { reply: "مفيش عروض بسعرها متاحة على وصلة دلوقتي. اللي بينزل عرض وراه صنف أو خدمة متاحة بيظهر هنا.", cards: [] };
     return {
       reply: "دي العروض المنشورة حالياً. مش كلها فيها خصم بسعر، فمش هأحسب لك رقم من عندي:",
       cards: live.map((o) => ({ name: String(o.text).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "").trim(), meta: "عرض منشور", price: null }))

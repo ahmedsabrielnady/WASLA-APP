@@ -24,5 +24,5 @@ test("order sections list only their own services", () => {
 test("section pages have a way back and an honest empty state", () => {
   const view = main.slice(main.indexOf("function sectorView"), main.indexOf("function orderTrackingPanel"));
   assert.match(view, /data-action="home"/);
-  assert.match(view, /لا يوجد مقدمو خدمة معتمدون/);
+  assert.match(view, /مفيش مقدمي خدمة معتمدين/);
 });
