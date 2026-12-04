@@ -775,6 +775,12 @@ export const dataApi = {
     return request("/rest/v1/rpc/mark_notifications_read", { method: "POST", token: session.access_token, body: {} });
   },
 
+  async markNotificationRead(id) {
+    const session = await getValidSession();
+    if (!session?.access_token || !id) return 0;
+    return request("/rest/v1/rpc/mark_notification_read", { method: "POST", token: session.access_token, body: { p_id: String(id) } });
+  },
+
   async getMyChangeRequests() {
     const session = await getValidSession();
     if (!session?.access_token) return [];

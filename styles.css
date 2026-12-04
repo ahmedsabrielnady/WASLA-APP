@@ -2870,3 +2870,8 @@ html[data-theme=dark] .cart-bar small { color: #c3ded1; opacity: 1; }
 /* the assistant lives in the header now, so it never sits on top of a page */
 .hdr-assist { color: var(--ds-brand-d, #0e7a4a); }
 html[data-theme=dark] .hdr-assist { color: #7ee0b0; background: #142329; border-color: #22343c; }
+
+.hm-picked .picked-strip > .product-card { position: relative; flex-direction: column; align-items: stretch; }
+.hm-picked .picked-strip .pc-ctl { position: static; inset: auto; margin: 6px 0 0; align-self: flex-end; }
+.hm-picked .picked-strip .pc-ctl:empty { display: none; }
+.nc[role="button"] { cursor: pointer; }

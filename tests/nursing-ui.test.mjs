@@ -154,8 +154,8 @@ test("notifications: shown above the orders list with order ref and a working op
   const view = main.slice(main.indexOf("function ordersView"), main.indexOf("${clinicSection()}"));
   assert.ok(view.indexOf("notificationsSection()") > 0 && view.indexOf("notificationsSection()") < view.indexOf("orderCardsGrouped("));
   assert.match(main, /id="order-\$\{escapeHTML\(order\.id\)\}"/);
-  assert.match(main, /data-action="open-notification-order"/);
-  assert.match(main, /action === "open-notification-order"/);
+  assert.match(main, /data-action="notif-open"/);
+  assert.match(main, /action === "notif-open"/);
   assert.match(main, /getElementById\(`order-\$\{orderId\}`\)/);
   assert.match(main, /getOrder\(orderId\)/, "a notification fetches its order by id when the list has not loaded it");
   assert.match(main, /return_update: "return"/, "a return update is a notification target");

@@ -101,7 +101,7 @@ function renderOrderCard(order, providers, canWrite) {
   const address = order.sector === "clinic" ? "داخل العيادة" : (order.address || "لم يسجل عنوان");
 
   return `
-    <article class="ops-order-card">
+    <article class="ops-order-card" id="ops-order-${escapeHTML(order.id)}">
       <div class="ops-order-head">
         <div><strong>${escapeHTML(order.ref || "طلب")}</strong><p>${escapeHTML(sectorLabel(order.sector))}</p></div>
         <span class="status-pill">${escapeHTML(statusLabel(order.status))}</span>
@@ -204,7 +204,7 @@ function renderGuidedApproval(provider, canWrite, draft = {}) {
 function renderPendingProvider(provider, canWrite, role = "staff", draft = {}) {
   if (role === "admin") {
     return `
-    <article class="ops-provider-card approval-card">
+    <article class="ops-provider-card approval-card" id="provider-${escapeHTML(provider.id)}">
       <div><strong>${escapeHTML(provider.display_name)}</strong>
         <span>${escapeHTML(kindLabel(provider.kind))}</span>
         <small>${escapeHTML(provider.specialty || provider.area || "بيانات مهنية لم تكتمل")}</small>
@@ -213,7 +213,7 @@ function renderPendingProvider(provider, canWrite, role = "staff", draft = {}) {
     </article>`;
   }
   return `
-    <article class="ops-provider-card">
+    <article class="ops-provider-card" id="provider-${escapeHTML(provider.id)}">
       <div><strong>${escapeHTML(provider.display_name)}</strong>
         <span>${escapeHTML(kindLabel(provider.kind))}</span>
         <small>${escapeHTML(provider.specialty || provider.area || "بيانات مهنية لم تكتمل")}</small>
@@ -461,7 +461,7 @@ export function renderOperationsView(options = {}) {
         <div class="stat-card"><span>طلبات اعتماد جديدة</span><strong>${pendingProviders.length}</strong></div>
       </div>
       ${preview ? '<p class="roadmap-lock-note">هذه نسخة معاينة للقراءة فقط. أدوات تغيير الحالات والأسعار والتعيين والاعتماد متوقفة لحماية قاعدة الإنتاج.</p>' : ""}
-      <section class="ops-section">
+      <section class="ops-section" id="join-requests">
         <div class="section-heading"><div><span class="eyebrow">مراجعة مقدمي الخدمة</span><h2>طلبات الانضمام</h2></div></div>
         ${pendingProviders.length
           ? `<div class="ops-provider-list">${pendingProviders.map((provider) => renderPendingProvider(provider, canWrite, role, approvalDrafts[provider.id] || {})).join("")}</div>`

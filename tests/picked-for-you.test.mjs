@@ -36,3 +36,10 @@ test("the home page loads the catalogue itself instead of waiting for a store vi
   assert.match(main, /state\.view === "home" && !Array\.isArray\(state\.products\) && !state\.productsBoot/);
   assert.match(main, /ensureProducts\(\)\.then\(\(\) => \{ if \(state\.view === "home"\) render\(\); \}\)/);
 });
+
+test("notifications open their item and admins see no dead add controls", () => {
+  assert.match(main, /data-action="notif-open"/);
+  assert.match(main, /action === "notif-open"/);
+  assert.match(main, /const cantBuy = Boolean\(state\.user\?\.id\) && state\.profile\?\.role !== "customer"/);
+  assert.match(css, /\.hm-picked \.picked-strip \.pc-ctl \{ position: static/);
+});

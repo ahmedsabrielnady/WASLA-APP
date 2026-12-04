@@ -126,7 +126,7 @@ export function renderProviderView(options = {}) {
       ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>لم تُنفّذ إجراءات إضافية</button>'
       : "";
 
-    return '<article class="provider-order-card">' +
+    return '<article class="provider-order-card" id="porder-' + e(order.id) + '">' +
       '<div class="provider-order-head"><div><strong>' + e(order.ref || "طلب وصلة") + '</strong><small>' + e(sectorLabel(order.sector)) + '</small>' + (order.product_id != null ? '<small class="provider-order-product">' + e(order.product_name || "منتج") + ' × ' + e(String(Number(order.quantity) || 1)) + '</small>' : "") + '</div>' +
       '<span class="status-pill">' + e(statusLabel(order.status)) + '</span></div>' +
       '<div class="provider-order-meta">' +

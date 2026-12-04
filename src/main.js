@@ -1132,6 +1132,68 @@ function orderStatusNotificationText(order) {
   }
 }
 
+// Where each notification kind opens, by the role that receives it.
+const NOTIF_ORDER_KINDS = ["order_status", "order_scheduled", "change_request_applied", "change_request_declined", "doctor_note", "return_update"];
+const NOTIF_PROVIDER_KINDS = ["provider_signup", "provider_approved", "provider_rejected"];
+
+function flashCard(card) {
+  card.style.scrollMarginTop = "110px";
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+  card.classList.add("notification-target");
+  setTimeout(() => card.classList.remove("notification-target"), 2500);
+}
+
+async function openOrderCard(orderId) {
+  let card = document.getElementById(`order-${orderId}`);
+  if (!card && orderId) {
+    const fetched = await dataApi.getOrder(orderId);
+    if (fetched && !(state.myOrders || []).some((o) => o.id === fetched.id)) state.myOrders = [fetched, ...(state.myOrders || [])];
+    if (fetched) {
+      const need = (state.myOrders || []).findIndex((o) => o.id === orderId) + 1;
+      if (need > (state.ordersLimit || ORDERS_PAGE_SIZE)) state.ordersLimit = need;
+      render();
+      await new Promise((r) => setTimeout(r, 60));
+      card = document.getElementById(`order-${orderId}`);
+    }
+  }
+  if (!card) throw new Error("الطلب مش ظاهر في القائمة.");
+  flashCard(card);
+}
+
+async function openNotification(nid, kind, ref, orderIdHint) {
+  const n = (state.notifications || []).find((x) => x.id === nid);
+  if (n && !n.read_at) {
+    n.read_at = new Date().toISOString();
+    try { await dataApi.markNotificationRead(nid); } catch { /* the tap still opens the item; the dot clears on the next full read */ }
+  }
+  const role = state.profile?.role;
+  const staffRole = ["staff", "admin"].includes(role);
+  const providerRole = ["doctor", "technician", "teacher", "courier", "merchant"].includes(role);
+  state.menuOpen = false;
+  state.view = role === "customer" ? "orders" : staffRole ? "operations" : providerRole ? "provider" : state.view;
+  if (role === "customer") { try { await refreshMyOrders(); } catch { render(); } } else render();
+  await new Promise((r) => setTimeout(r, 80));
+  let card = null;
+  let miss = "العنصر ده مش متاح دلوقتي (اتلغى أو اتقفل).";
+  if (NOTIF_PROVIDER_KINDS.includes(kind)) {
+    card = document.getElementById(`provider-${ref}`) || document.getElementById("join-requests");
+    if (kind !== "provider_signup" && card?.id === "join-requests") showToast("مقدم الخدمة ده اتعالج خلاص.", "info");
+  } else if (kind === "provider_new_order") {
+    card = document.querySelector(`[data-order-id="${CSS.escape(ref)}"].mo-card`) || document.getElementById(`porder-${ref}`) || document.getElementById("merchant-orders");
+  } else if (NOTIF_ORDER_KINDS.includes(kind)) {
+    const ret = kind === "return_update" ? (state.returns || []).find((r) => r.id === ref) : null;
+    const oid = orderIdHint || ret?.order_id || ref;
+    if (role === "customer") { await openOrderCard(oid); return; }
+    card = document.getElementById(`ops-order-${oid}`) || document.getElementById(`porder-${oid}`) || document.getElementById(`order-${oid}`);
+  } else if (NOTIFICATION_TARGET[kind]) {
+    card = document.getElementById(`${NOTIFICATION_TARGET[kind]}-${ref}`);
+    if (kind === "session_cancelled") miss = "الحصة دي اتلغت ومش ظاهرة في تسجيلاتك.";
+    if (kind === "course_changed") miss = "الدورة دي مش ظاهرة دلوقتي (اتخفت أو اتقفلت).";
+  }
+  if (!card) { render(); throw new Error(miss); }
+  flashCard(card);
+}
+
 function notificationItem(n) {
   const order = (state.myOrders || []).find((o) => o.id === n.ref_id);
   const targetType = NOTIFICATION_TARGET[n.kind];
@@ -1144,8 +1206,8 @@ function notificationItem(n) {
   // open-order handler fetches that order by id when the list has not loaded it.
   const ret = n.kind === "return_update" ? (state.returns || []).find((r) => r.id === n.ref_id) : null;
   const orderId = order?.id || ret?.order_id || "";
-  const acts = `${orderId ? `<button class="nc-link" data-action="open-notification-order" data-order-id="${escapeHTML(orderId)}">فتح الطلب</button>` : ""}${targetType && targetType !== "return" ? `<button class="nc-link" data-action="open-notification-target" data-target-type="${targetType}" data-target-id="${escapeHTML(n.ref_id)}" data-kind="${escapeHTML(n.kind)}">فتح</button>` : ""}`;
-  return `<article class="order-card nc${n.read_at ? "" : " notification-unread"}"><span class="nc-dot" aria-hidden="true"></span><div class="nc-body"><strong>${escapeHTML(title)}</strong><span class="nc-when">${escapeHTML(shortWhen(n.created_at))}</span></div>${acts}</article>`;
+  const attrs = `data-action="notif-open" data-nid="${escapeHTML(n.id)}" data-kind="${escapeHTML(n.kind)}" data-ref="${escapeHTML(n.ref_id || "")}" data-order-id="${escapeHTML(orderId)}"`;
+  return `<article class="order-card nc${n.read_at ? "" : " notification-unread"}" ${attrs} role="button" tabindex="0"><span class="nc-dot" aria-hidden="true"></span><div class="nc-body"><strong>${escapeHTML(title)}</strong><span class="nc-when">${escapeHTML(shortWhen(n.created_at))}</span></div><span class="nc-link" aria-hidden="true">فتح ›</span></article>`;
 }
 
 // Opt-in device alerts. Hidden unless a VAPID public key is configured and the browser supports push, so today it renders nothing.
@@ -1946,7 +2008,8 @@ function productCard(p, category, sectorKey = "", opts = {}) {
   const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
   const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
   const cleanName = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
-  const ctrl = sheetProduct
+  const cantBuy = Boolean(state.user?.id) && state.profile?.role !== "customer";
+  const ctrl = cantBuy ? "" : sheetProduct
     ? `<button type="button" class="add-btn" aria-label="اختر ${escapeHTML(cleanName)} وأضفه للسلة" data-action="ps-open" data-category="${category}" data-product="${escapeHTML(p.id)}">${inCart ? escapeHTML(String(inCart)) : "+"}</button>`
     : inCart
     ? `<div class="stepper ${String(state.popProduct) === String(p.id) ? "pop" : ""}"><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="1">+</button><b>${inCart}</b><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(p.id)}" data-delta="-1">−</button></div>`
@@ -4047,6 +4110,8 @@ root.addEventListener("click", async (event) => {
       if ((action === "orders" || action === "open-cart") && state.user?.id && state.profile?.role === "customer") state.view = "orders";
       await refreshMyOrders();
       if (action === "open-cart") window.scrollTo({ top: 0 });
+    } else if (action === "notif-open") {
+      await openNotification(button.dataset.nid, button.dataset.kind, button.dataset.ref, button.dataset.orderId);
     } else if (action === "open-notification-order") {
       const orderId = button.dataset.orderId;
       let card = document.getElementById(`order-${orderId}`);
