@@ -223,7 +223,7 @@ export function customerReturnPanel(order, returns, busy = false) {
     const qtyField = max > 1 ? `<label>الكمية المرجعة<input name="qty" type="number" inputmode="numeric" min="1" max="${max}" value="1" required></label>` : `<input type="hidden" name="qty" value="1">`;
     html += `<details class="ret-request"><summary>طلب مرتجع</summary>
       <form class="ret-form" data-form="return-request" data-order-id="${escapeHTML(order.id)}">
-        <p class="muted">مسودة سياسة تحت المراجعة القانونية. المرتجع للسلع بس. الفلوس بترجع كاش من التاجر وانت بتأكد استلامها.</p>
+        <p class="muted">المرتجع للسلع بس. الفلوس بترجع كاش من التاجر وانت بتأكد استلامها.</p>
         <p class="muted ret-note">لو المنتج فيه عيب أو مش اللي طلبته: وصلة بتتحمل الإرجاع، ورسوم التوصيل الأصلية بترجع لك، ومش بتدفع حاجة. لو غيّرت رأيك والمنتج حالته سليمة ويقدر يتباع تاني: تكلفة الإرجاع تتقسم بالنص بينك وبين وصلة. ده مش بيلغي أي حق ليك قانونًا.</p>
         ${qtyField}
         <fieldset><legend>السبب</legend>

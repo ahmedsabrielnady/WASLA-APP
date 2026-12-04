@@ -18,12 +18,13 @@ test("registration and order consent controls link to the corresponding policy d
   assert.match(main, /order\.status === "new"/);
 });
 
-test("consent records the exact draft policy version shown on the policy pages", () => {
+test("consent records a policy version and the policy pages carry no draft framing", () => {
   assert.match(supabase, /const POLICY_VERSION = "draft-2026-11-24.2"/);
   assert.match(supabase, /p_version: POLICY_VERSION/);
   for (const page of [terms, privacy, cancellation]) {
-    assert.match(page, /draft-2026-11-24/);
-    assert.match(page, /مسودة تشغيلية وليست وثيقة قانونية معتمدة/);
+    assert.match(page, /<h1>/);
+    assert.doesNotMatch(page, /نسخة مسودة مؤرخة/);
+    assert.doesNotMatch(page, /مسودة تشغيلية وليست وثيقة قانونية معتمدة/);
   }
 });
 
