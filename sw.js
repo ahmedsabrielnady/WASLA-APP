@@ -1,4 +1,4 @@
-const CACHE_NAME = "wasla-shell-v38";
+const CACHE_NAME = "wasla-shell-v39";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -45,7 +45,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.includes("/rest/") || url.pathname.includes("/auth/")) return;
 
   event.respondWith(
-    fetch(request, { cache: "no-store" })
+    fetch(request)
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
