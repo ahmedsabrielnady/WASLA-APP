@@ -1200,7 +1200,7 @@ function orderStatusNotificationText(order) {
   switch (order?.status) {
     case "confirmed": return isStore ? "التاجر قبل طلبك." : "تم تأكيد طلبك.";
     case "cancelled":
-      if (order.cancelled_by === "customer") return "ألغيت طلبك.";
+      if (order.cancelled_by === "customer") return "تم إلغاء طلبك بناءً على طلبك.";
       if (isStore && order.cancelled_by === "provider") return "التاجر اعتذر عن الطلب.";
       return "تم إلغاء طلبك.";
     case "in_progress": return "طلبك قيد التنفيذ.";
