@@ -320,6 +320,21 @@ function renderProviderInviteManager(latestInviteCode, canWrite) {
   `;
 }
 
+// The reset that always works, for a customer who cannot open any email or has none on file.
+function renderAccountResetManager(canWrite) {
+  return `
+    <section class="ops-section">
+      <div class="section-heading"><div><span class="eyebrow">حسابات العملاء</span><h2>إعادة تعيين رقم سري</h2></div></div>
+      <p class="ops-muted">لما العميل ما يقدرش يستقبل رابط الاستعادة، اكتب رقمه والرقم السري الجديد وبلّغه بيه بنفسك.</p>
+      <form class="ops-action-form" data-form="operations-reset-password">
+        <label>رقم موبايل العميل<input name="phone" required inputmode="numeric" autocomplete="off" placeholder="01xxxxxxxxx"></label>
+        <label>الرقم السري الجديد<input name="new_password" required minlength="8" autocomplete="new-password" placeholder="8 أحرف على الأقل"></label>
+        <button class="btn btn-primary btn-small" type="submit" ${canWrite ? "" : "disabled"}>تغيير الرقم السري</button>
+      </form>
+    </section>
+  `;
+}
+
 function renderProviderCoverageManager(providers, services, coverage, canWrite) {
   const eligibleProviders = providers.filter((provider) =>
     provider.approved && provider.active && !provider.is_test
@@ -481,6 +496,7 @@ export function renderOperationsView(options = {}) {
       ${renderChangeRequests(changeRequests, orders, canWrite)}
       ${renderNursingCredentialManager(providers, canWrite)}
       ${renderProviderInviteManager(latestInviteCode, canWrite)}
+      ${renderAccountResetManager(canWrite)}
       <section class="ops-section">
         <div class="section-heading"><div><span class="eyebrow">إدارة الطلبات</span><h2>الطلبات الواردة</h2></div></div>
         ${renderOrderFilter(options.orderFilter || {}, orders.length, filtered.length)}

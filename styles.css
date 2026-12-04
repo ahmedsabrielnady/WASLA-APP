@@ -2959,3 +2959,5 @@ html[data-theme=dark] .resume-order-txt small { color: #9fb6ac; }
 /* Reserve space at the end of the page so the floating assistant pill
    never sits over a control the customer has to tap. */
 .site-footer { padding-bottom: 128px; }
+
+.field-hint { display: block; margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--muted, #5b6470); }

@@ -2818,6 +2818,12 @@ function authModal() {
           </label>
           <label>كلمة المرور<input name="password" type="password" required minlength="8" autocomplete="${register ? "new-password" : "current-password"}" placeholder="8 أحرف على الأقل"></label>
           ${register ? `
+            <label>بريد إلكتروني للاستعادة (اختياري)
+              <input name="recovery_email" type="email" autocomplete="email" placeholder="name@gmail.com">
+              <span class="field-hint">لو سجلت برقم الموبايل، البريد ده هو الطريق الوحيد اللي تقدر ترجّع بيه كلمة السر بنفسك.</span>
+            </label>
+          ` : ""}
+          ${register ? `
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
             <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
           ` : ""}
@@ -2826,7 +2832,7 @@ function authModal() {
         ${!register && !signupClosed ? '<button class="switch-auth" data-action="forgot-password">استعادة حساب البريد الإلكتروني</button>' : ""}
         ${shouldShowGoogleButton({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, register }) ? '<button class="btn btn-outline btn-block" type="button" data-action="google-auth">المتابعة باستخدام Google</button>' : ""}
         ${!register ? recoverySupportLine() : ""}
-        ${signupClosed ? "" : `<p class="form-footnote">${state.phoneAuthReady ? "الدخول وإنشاء الحساب برقم الهاتف وكلمة مرور دون SMS. مش بنقدر نرجّع الحساب بالرقم لوحده من غير وسيلة موثقة." : "تقدر تدخل برقم الموبايل للحسابات الموجودة من غير SMS. تسجيل حساب جديد برقم الهاتف يحتاج إعدادًا إضافيًا؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل."}</p>`}
+        ${signupClosed ? "" : `<p class="form-footnote">${state.phoneAuthReady ? "الدخول وإنشاء الحساب برقم الهاتف وكلمة مرور دون SMS. اكتب بريدك الإلكتروني في الخانة الاختيارية عشان تقدر ترجّع كلمة السر بنفسك." : "تقدر تدخل برقم الموبايل للحسابات الموجودة من غير SMS. تسجيل حساب جديد برقم الهاتف يحتاج إعدادًا إضافيًا؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل."}</p>`}
         ${signupClosed
           ? `<p class="form-footnote preview-auth-note">${CONFIG.isPublicPreview ? "إنشاء الحسابات متوقف في نسخة المعاينة لحماية قاعدة البيانات الحية." : "إنشاء الحسابات متوقف في بيئة الاختبار. الدخول بحسابات الاختبار فقط."}</p>`
           : `<button class="switch-auth" data-action="switch-auth">${register ? "لديك حساب بالفعل؟ تسجيل الدخول" : "ليس لديك حساب؟ إنشاء حساب جديد"}</button>`}
@@ -3843,7 +3849,14 @@ async function submitAuth(form) {
   if (!identifier || !password) throw new Error("أدخل رقم الموبايل أو البريد الإلكتروني وكلمة المرور.");
   const resolvedIdentifier = resolveAuthIdentifier(identifier);
   if (!resolvedIdentifier) throw new Error("أدخل رقم موبايل مصري صحيحًا أو بريدًا إلكترونيًا صحيحًا.");
-  if (register && resolvedIdentifier.type === "phone" && !state.phoneAuthReady) {
+  // A phone signup that gives a real email is created as an email account, so recovery mail reaches
+  // an inbox he owns. The phone stays on the profile and phone sign-in still works.
+  const recoveryEmail = register ? String(values.recovery_email ?? "").trim() : "";
+  if (recoveryEmail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(recoveryEmail)) {
+    throw new Error("البريد الإلكتروني للاستعادة غير صحيح.");
+  }
+  const signupByEmail = register && resolvedIdentifier.type === "phone" && Boolean(recoveryEmail);
+  if (register && resolvedIdentifier.type === "phone" && !signupByEmail && !state.phoneAuthReady) {
     throw new Error("الدخول برقم الهاتف متاح للحسابات الموجودة دون SMS. إنشاء حساب جديد برقم الهاتف متوقف حتى تفعيل التأكيد التلقائي للبريد في Supabase؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل دلوقتي.");
   }
 
@@ -3869,7 +3882,13 @@ async function submitAuth(form) {
     }
 
     dataApi.markConsentPending();
-    const result = await authApi.signUp({ identifier, password, fullName });
+    const result = await authApi.signUp({
+      identifier: signupByEmail ? recoveryEmail : identifier,
+      password,
+      fullName,
+      phone: resolvedIdentifier.type === "phone" ? identifier : "",
+      contactEmail: recoveryEmail
+    });
 
     if (result?.access_token) {
       await afterLogin();
@@ -6009,6 +6028,26 @@ root.addEventListener("submit", async (event) => {
       await dataApi.adminSetProviderServiceCoverage(values.provider_id, values.service_item_id, true);
       await Promise.all([refreshOperations(), loadCatalog()]);
       showToast("تم ربط مقدم الخدمة بالخدمة بعد التحقق من التخصص.", "success");
+    }
+    if (form.dataset.form === "operations-reset-password") {
+      if (CONFIG.isPublicPreview) throw new Error("تغيير الأرقام السرية متوقف في نسخة المعاينة.");
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بتغيير الأرقام السرية.");
+      const values = Object.fromEntries(new FormData(form).entries());
+      const phone = String(values.phone || "").replace(/[\s-]/g, "");
+      const newPassword = String(values.new_password || "");
+      if (!/^01[0-25][0-9]{8}$/.test(phone)) throw new Error("اكتب رقم موبايل مصري صحيح.");
+      if (newPassword.length < 8) throw new Error("الرقم السري الجديد لازم 8 أحرف على الأقل.");
+      state.operationsSaving = true;
+      render();
+      try {
+        await dataApi.resetUserPassword(phone, newPassword);
+        form.reset();
+        showToast("تم تغيير الرقم السري. بلّغ العميل بالرقم الجديد.", "success");
+      } finally {
+        state.operationsSaving = false;
+        render();
+      }
+      return;
     }
     if (form.dataset.form === "operations-invite") {
       if (CONFIG.isPublicPreview) throw new Error("إنشاء الدعوات متوقف في نسخة المعاينة.");

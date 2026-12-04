@@ -180,7 +180,20 @@ export function signInMessage(error) {
   return "تعذر تسجيل الدخول دلوقتي. جرّب تاني بعد شوية.";
 }
 
-export const authApi = {
+export // The real address on a phone account, returned only when the password matches it.
+async function recoveryEmailForPhone(identifier, password) {
+  try {
+    const found = await request("/rest/v1/rpc/wasla_login_email", {
+      method: "POST",
+      body: { p_phone: identifier, p_password: password }
+    });
+    return typeof found === "string" && found.includes("@") ? found : null;
+  } catch {
+    return null;
+  }
+}
+
+const authApi = {
   getSession: getStoredSession,
 
   // Used by the live notification channel, which needs a current token to open its socket.
@@ -217,13 +230,23 @@ export const authApi = {
         password
       });
     } catch (error) {
-      throw new Error(signInMessage(error));
+      // An account that signed up by phone and gave a real email signs in with that email.
+      const realEmail = resolved.type === "phone" ? await recoveryEmailForPhone(identifier, password) : null;
+      if (!realEmail) throw new Error(signInMessage(error));
+      try {
+        result = await authRequest("/auth/v1/token?grant_type=password", {
+          email: realEmail,
+          password
+        });
+      } catch (retryError) {
+        throw new Error(signInMessage(retryError));
+      }
     }
     saveSession(result);
     return result;
   },
 
-  async signUp({ identifier, email, password, fullName, phone }) {
+  async signUp({ identifier, email, password, fullName, phone, contactEmail }) {
     assertLiveWritesAllowed("إنشاء الحسابات");
     // Keep the previous email + phone signup contract working for callers and existing tests.
     const signupIdentifier = identifier ?? email;
@@ -233,9 +256,14 @@ export const authApi = {
     const normalizedPhone = phoneInput ? normalizeEgyptianPhone(phoneInput) : null;
     if (phoneInput && !normalizedPhone) throw new Error("رقم الموبايل يجب أن يكون رقمًا مصريًا صحيحًا.");
     const localPhone = normalizedPhone ? `0${normalizedPhone.slice(3)}` : "";
+    const recoveryEmail = String(contactEmail ?? (resolved.type === "email" ? signupIdentifier : "") ?? "").trim().toLowerCase();
+    if (recoveryEmail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(recoveryEmail)) {
+      throw new Error("البريد الإلكتروني للاستعادة غير صحيح.");
+    }
     const data = {
       full_name: String(fullName).trim(),
       ...(localPhone ? { phone: localPhone } : {}),
+      ...(recoveryEmail ? { contact_email: recoveryEmail } : {}),
       terms_version: POLICY_VERSION,
       privacy_version: POLICY_VERSION,
       consent_accepted_at: new Date().toISOString()
@@ -2672,6 +2700,18 @@ export const dataApi = {
       method: "POST",
       token: session.access_token,
       body: { p_order: orderId, p_provider: providerId }
+    });
+  },
+
+  // The console reset that always works: finds the customer by phone, no email needed.
+  async resetUserPassword(phone, newPassword) {
+    assertLiveWritesAllowed("تغيير الأرقام السرية");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/admin_reset_user_password", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_phone: phone, p_new_password: newPassword }
     });
   },
 
