@@ -8,10 +8,11 @@ test("a sector link parses into the sector screen with its search term", () => {
   assert.deepEqual(parseRoute("/sector/market", "?q=%D9%84%D8%A8%D9%86"), { view: "sector", sector: "market", search: "لبن" });
 });
 
-test("unknown paths fall back to the home screen instead of a blank page", () => {
+test("unknown paths open the not-found screen, never the home screen under a wrong address", () => {
   assert.deepEqual(parseRoute("/", ""), { view: "home" });
-  assert.deepEqual(parseRoute("/nope/deeper", ""), { view: "home" });
-  assert.deepEqual(parseRoute("/sector/", ""), { view: "home" });
+  assert.deepEqual(parseRoute("/nope/deeper", ""), { view: "notfound" });
+  assert.deepEqual(parseRoute("/sector/", ""), { view: "notfound" });
+  assert.deepEqual(parseRoute("/sector/market/extra", ""), { view: "notfound" });
 });
 
 test("admin views stay on their query route", () => {

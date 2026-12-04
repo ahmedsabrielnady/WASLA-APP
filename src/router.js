@@ -16,6 +16,7 @@ export function routeForState(state) {
   }
   if (state.view === "orders") return "/orders";
   if (state.view === "support") return "/support";
+  if (state.view === "notfound" && typeof location !== "undefined") return location.pathname + location.search;
   return "/";
 }
 
@@ -36,7 +37,9 @@ export function parseRoute(pathname, search) {
   }
   if (path === "/orders") return { view: "orders" };
   if (path === "/support") return { view: "support" };
-  return { view: "home" };
+  if (path === "/") return { view: "home" };
+  // Any other address is one nobody built: say so instead of showing the home page under a wrong URL.
+  return { view: "notfound" };
 }
 
 export function isAdminView(view) {
