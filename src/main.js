@@ -372,7 +372,7 @@ function updateSuggestions(target) {
 
 function serviceCards(onlySector = null) {
   if (!state.catalogLoaded) {
-    return '<div class="skeleton-list" role="status" aria-label="جارٍ تحميل الخدمات"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
+    return '<div class="skeleton-list" role="status" aria-label="بنجهّز الخدمات"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
   }
 
   const search = state.search.trim();
@@ -392,7 +392,7 @@ function serviceCards(onlySector = null) {
   }
 
   if (state.loadError) {
-    return `<div class="empty-state"><strong>تعذر تحميل الخدمات</strong><p>${escapeHTML(state.loadError)}</p><button class="btn btn-outline" data-action="reload">إعادة المحاولة</button></div>`;
+    return `<div class="empty-state"><strong>مش قادرين نحمّل الخدمات</strong><p>${escapeHTML(state.loadError)}</p><button class="btn btn-outline" data-action="reload">جرّب تاني</button></div>`;
   }
 
   if (!filtered.length) {
@@ -467,7 +467,7 @@ const ACTIVE_ORDER_PHRASE = Object.freeze({
   accepted: "اتأكد وجارٍ التجهيز",
   confirmed: "اتأكد وجارٍ التجهيز",
   pending: "قيد المراجعة",
-  in_progress: "جارٍ التنفيذ",
+  in_progress: "بيتنفّذ",
   preparing: "بيتجهز",
   assigned: "المندوب في الطريق",
   picked_up: "مع المندوب"
@@ -505,7 +505,7 @@ function homeActiveBar() {
   const prep = String(order.notes || "").match(/وقت التجهيز:\s*(\d+)\s*دقيقة/);
   const eta = prep ? ` · متوقع ${prep[1]} دقيقة` : "";
   const noun = order.sector === "clinic" ? "حجزك" : "طلبك";
-  const phrase = ACTIVE_ORDER_PHRASE[order.status] || "جارٍ التنفيذ";
+  const phrase = ACTIVE_ORDER_PHRASE[order.status] || "بيتنفّذ";
   const line = `${noun} ${phrase}`;
   return `<section class="hm-live" aria-label="طلب جاري">
       <div class="hm-live-txt"><strong>${escapeHTML(line)}${escapeHTML(eta)}</strong><small>${escapeHTML(order.ref || "")} · ${escapeHTML(statusLabel(order.status))}</small></div>
@@ -650,7 +650,7 @@ function sectorView() {
   const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? comingSoonPanel(sector.title) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>مفيش مقدمي خدمة معتمدين في القسم ده لسه</strong><p>أول ما يتعتمد مقدم خدمة حقيقي، هتلاقي خدماته هنا.</p></div>');
+    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : '<div class="empty-state"><strong>مفيش مقدمي خدمة معتمدين في القسم ده لسه</strong><p>أول ما يتعتمد مقدم خدمة حقيقي، هتلاقي خدماته هنا.</p></div>');
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
@@ -725,11 +725,11 @@ function storeTrackCard(order, tracking, events) {
 function orderTrackingPanel(order) {
   if (state.trackingOrderId !== order.id) return "";
   if (state.trackingLoadingId === order.id) {
-    return '<div class="order-tracking-panel" role="status" aria-label="جارٍ تحميل سجل الطلب"><div class="sk-line"></div><div class="sk-line short"></div></div>';
+    return '<div class="order-tracking-panel" role="status" aria-label="بنجهّز سجل الطلب"><div class="sk-line"></div><div class="sk-line short"></div></div>';
   }
   const tracking = state.orderTracking;
   if (!tracking) {
-    return '<div class="order-tracking-panel">تعذر تحميل تفاصيل المتابعة. حاول مرة أخرى.</div>';
+    return '<div class="order-tracking-panel">مش قادرين نحمّل تفاصيل المتابعة. جرّب تاني.</div>';
   }
   const events = Array.isArray(tracking.events) ? tracking.events : [];
   const queue = tracking.sector === "clinic" && tracking.scheduled_at && Number.isFinite(Number(tracking.queue_position))
@@ -830,7 +830,7 @@ function paymentLine(order) {
     due: `الدفع نقدًا عند الاستلام · المستحق ${formatEGP(due)}`,
     collected: `تم الدفع نقدًا · ${formatEGP(got)}`,
     short: `اتدفع ${formatEGP(got)} من ${formatEGP(due)} نقدًا`,
-    unpaid: `لم يتم دفع شيء · كان المستحق ${formatEGP(due)}`,
+    unpaid: `مدفعتش حاجة · كان المستحق ${formatEGP(due)}`,
     void: "اتلغى قبل أي دفع",
     reversed: `اتلغى بعد تسجيل الدفع · ${formatEGP(got)} محتاجة مراجعة`
   })[st] || "";
@@ -854,7 +854,7 @@ function orderCard(order) {
       ${order.vehicle_fault ? `<p class="order-detail"><b>وصف العطل:</b> ${escapeHTML(String(order.vehicle_fault).slice(0, 200))}</p>` : ""}
       ${order.scheduled_at ? `<div class="order-meta"><span>${order.status === "new" ? `الموعد المطلوب: ${escapeHTML(formatAppointment(order.scheduled_at))}` : `الموعد المؤكد: ${escapeHTML(formatAppointment(order.scheduled_at))}`}</span></div>` : ""}
       ${order.preferred_at && !order.scheduled_at ? `<div class="order-meta"><span>الموعد المقترح منك: ${escapeHTML(formatAppointment(order.preferred_at))} (مقترح فقط، لسه متأكدش)</span></div>` : ""}
-      ${order.status === "quoted" ? `<div class="quote-box"><strong>عرض سعر: ${escapeHTML(formatEGP(order.quote_price_egp))}</strong><p>هذا السعر المقترح من فريق وصلة. لن يبدأ التنفيذ ولن يُسجل أي التزام إلا بعد موافقتك. لا يتم تحصيل أي مبلغ داخل وصلة.</p><div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="respond-quote" data-decision="accept" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أوافق على السعر</button><button class="btn btn-outline btn-small" data-action="respond-quote" data-decision="decline" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أرفض وألغي الطلب</button></div></div>` : ""}
+      ${order.status === "quoted" ? `<div class="quote-box"><strong>عرض سعر: ${escapeHTML(formatEGP(order.quote_price_egp))}</strong><p>هذا السعر المقترح من فريق وصلة. لن يبدأ التنفيذ ولن يُسجل أي التزام إلا بعد موافقتك. مفيش أي دفع جوه وصلة.</p><div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="respond-quote" data-decision="accept" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أوافق على السعر</button><button class="btn btn-outline btn-small" data-action="respond-quote" data-decision="decline" data-order-id="${escapeHTML(order.id)}" data-version="${escapeHTML(order.quote_version)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>أرفض وألغي الطلب</button></div></div>` : ""}
       ${Number(order.deposit_egp) > 0 ? `<p class="deposit-note">عربون مسجل: ${escapeHTML(formatEGP(order.deposit_egp))} · ${order.deposit_paid ? "مدفوع" : "غير مسدد"}</p>` : ""}
       ${state.locatedOrderIds.includes(order.id) ? `<p class="location-note">${ICON_SVG.pin} تم تسجيل موقع التنفيذ</p>` : ""}
       ${["confirmed", "in_progress"].includes(order.status) ? `<button class="btn btn-outline btn-small" data-action="provider-contact" data-order-id="${escapeHTML(order.id)}">بيانات التواصل مع مقدم الخدمة</button>${geoCardMarkup(state.geoCards[`c-${order.id}`])}` : ""}
@@ -1021,7 +1021,7 @@ function doctorCards() {
           <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}</p>
           <div class="doctor-row">
             <strong class="price">${bookable ? escapeHTML(formatEGP(d.clinic_fee_egp)) : "السعر يتحدد بالاتفاق"}</strong>
-            <button class="btn btn-primary btn-small" data-action="clinic-choose" data-doctor-id="${escapeHTML(d.id)}" ${bookable ? "" : "disabled"}>${bookable ? "احجز ميعادك" : "الحجز غير متاح حاليًا"}</button>
+            <button class="btn btn-primary btn-small" data-action="clinic-choose" data-doctor-id="${escapeHTML(d.id)}" ${bookable ? "" : "disabled"}>${bookable ? "احجز ميعادك" : "الحجز مش متاح دلوقتي"}</button>
           </div>
         </div>
       </article>`;
@@ -1044,13 +1044,13 @@ function clinicSection() {
       ${clinicHero()}
       ${doctorCards()}
       <div class="section-heading" id="clinic-form"><div><span class="eyebrow">العيادات</span><h2>احجز موعد كشف</h2></div></div>
-      <p>اختر الطبيب واليوم ثم الموعد. الطبيب يؤكد الموعد، ولا يتم تحصيل أي مبلغ داخل وصلة. لا تكتب بيانات صحية حساسة في الملاحظات.</p>
+      <p>اختر الطبيب واليوم ثم الموعد. الطبيب يؤكد الموعد، ومفيش أي دفع جوه وصلة. لا تكتب بيانات صحية حساسة في الملاحظات.</p>
       <form data-form="clinic-book" novalidate>
         <label>الطبيب<select name="doctor" data-clinic-pick="doctor" required>
           <option value="">اختر الطبيب</option>
           ${state.doctors.map((d) => `<option value="${escapeHTML(d.id)}" ${d.id === state.clinicDoctorId ? "selected" : ""}>${escapeHTML(d.display_name)}${d.specialty ? " - " + escapeHTML(d.specialty) : ""}${d.clinic_fee_egp ? " - " + escapeHTML(formatEGP(d.clinic_fee_egp)) : ""}</option>`).join("")}
         </select></label>
-        ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))} (الدفع في العيادة).</p>` : '<p class="geo-hint" data-clinic-fee>سعر الكشف لم يُحدد بعد لهذا الطبيب، والحجز غير متاح حاليًا.</p>'; })()}
+        ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))} (الدفع في العيادة).</p>` : '<p class="geo-hint" data-clinic-fee>سعر الكشف لم يُحدد بعد لهذا الطبيب، والحجز مش متاح دلوقتي.</p>'; })()}
         ${state.clinicDoctorId ? clinicLocationInfo(state.clinicDoctorId) : ""}
         <label>اليوم<input type="date" name="day" data-clinic-pick="day" value="${escapeHTML(state.clinicDay)}" min="${cairoDay(0)}" max="${cairoDay(30)}" required></label>
         <label>الموعد<select name="slot" required>
@@ -1093,7 +1093,7 @@ function educationSection() {
       <div class="order-name">${escapeHTML(item.subject)} · ${escapeHTML(item.teacher?.display_name || "مدرس")}</div>
       ${item.course_id ? `<p class="deposit-note">ضمن الدورة: ${escapeHTML(item.course?.title || "")}. الحجز لمن سجل في الدورة فقط.</p>` : ""}
       <div class="order-meta"><span>${escapeHTML(formatAppointment(item.starts_at))} · ${escapeHTML(item.duration_min)} دقيقة</span>${item.course_id ? "" : `<strong>${escapeHTML(formatEGP(item.price_egp))}</strong>`}</div>
-      ${item.course_id ? "" : '<p class="deposit-note">يُدفع للمدرس مباشرة. لا يتم تحصيل أي مبلغ داخل وصلة.</p>'}
+      ${item.course_id ? "" : '<p class="deposit-note">بتدفع للمدرس على طول. مفيش أي دفع جوه وصلة.</p>'}
       <div class="order-card-actions">${enrolledIds.has(item.id)
         ? '<span class="status-pill">أنت مسجل</span>'
         : `<button class="btn btn-primary btn-small" data-action="enroll-session" data-session-id="${escapeHTML(item.id)}" ${disabled}>سجل في الحصة</button>`}</div>
@@ -1430,7 +1430,7 @@ function courseCatalogueSection() {
       <div class="edu-hero">
         <span class="edu-kicker">التعليم · شبين القناطر</span>
         <h2>اتعلم من مدرسين قريبين منك</h2>
-        <p>دورات وحصص حضوري وأونلاين. الاتفاق والدفع مع المدرس مباشرة، ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
+        <p>دورات وحصص حضوري وأونلاين. الاتفاق والدفع مع المدرس مباشرة، ومفيش أي دفع جوه وصلة.</p>
         <div class="edu-ctas"><a class="btn btn-primary" href="#course-list" data-action="edu-jump">تصفح الدورات</a><a class="btn btn-outline" href="#education" data-action="edu-jump">حصصي والحصص القادمة</a></div>
       </div>
       ${mineCourses}
@@ -1620,7 +1620,7 @@ function merchantProductsSection() {
   return `
     <section class="page-panel health-panel" id="merchant-products">
       <div class="section-heading"><div><span class="eyebrow">التاجر</span><h2>منتجاتي</h2></div></div>
-      <p class="deposit-note">أنت تحدد الاسم والسعر والمخزون. الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة.</p>
+      <p class="deposit-note">إنت اللي بتحدد الاسم والسعر والمخزون. الدفع عند الاستلام ومفيش أي دفع جوه وصلة.</p>
       ${merchantViewsCard()}
       ${storeLinkCard()}
       <form class="delivery-fee-form" data-form="merchant-delivery-fee" novalidate>
@@ -1762,7 +1762,7 @@ function labPriceSection() {
   return `
     <section class="page-panel health-panel" id="lab-prices">
       <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>أسعار التحاليل والأشعة</h2></div></div>
-      <p class="deposit-note">الأسعار يحددها كل معمل أو مركز. لا يتم تحصيل أي مبلغ داخل وصلة.</p>
+      <p class="deposit-note">الأسعار يحددها كل معمل أو مركز. مفيش أي دفع جوه وصلة.</p>
       <div class="orders-list">${rows}</div>
     </section>`;
 }
@@ -1791,7 +1791,7 @@ function prescriptionSection() {
   return `
     <section class="page-panel health-panel" id="prescriptions">
       <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>اطلب أدويتك من الصيدليات</h2></div></div>
-      <p>اكتب أسماء الأدوية أو ارفع صورة الروشتة، واختر الصيدليات التي تريد أن ترد عليك. لا تراها أي صيدلية غير التي تختارها، ويمكنك إغلاق الطلب وسحب المشاركة في أي وقت. الدفع للصيدلية مباشرة.</p>
+      <p>اكتب أسماء الأدوية أو ارفع صورة الروشتة، واختر الصيدليات التي تريد أن ترد عليك. مش هتشوفها أي صيدلية غير اللي تختارها، وتقدر تقفل الطلب وتسحب المشاركة في أي وقت. الدفع للصيدلية مباشرة.</p>
       ${pharmacies.length ? `<form data-form="prescription" novalidate>
         <label>الأدوية المطلوبة<textarea name="note" rows="3" maxlength="500" required></textarea></label>
         <label>صورة الروشتة (اختياري، JPG أو PNG أو WebP أو PDF حتى 5 ميجا)<input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
@@ -1902,7 +1902,7 @@ async function runStoreSearch(key, reset, over = {}) {
     const ids = (reset ? [] : prev.ids || []).concat(rows.map((p) => Number(p.id)));
     state.storeSearch[key] = { q, aisle, seller, ids, offset: offset + rows.length, more, loading: false, fuzzy };
   } catch (error) {
-    state.storeSearch[key] = { ...prev, q, aisle, loading: false, error: "تعذر البحث. جرّب تاني." };
+    state.storeSearch[key] = { ...prev, q, aisle, loading: false, error: "البحث مش شغال دلوقتي. جرّب تاني." };
   }
   render();
 }
@@ -2194,7 +2194,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
     <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
       ${group || category === "market" ? "" : storeHero(category, title, intro, sectorKey)}
       ${category === "market" ? storeHeadCard(def?.title || "سوبر ماركت") : ""}
-      ${group ? "" : '<p class="store-note">الدفع عند الاستلام ولا يتم تحصيل أي مبلغ داخل وصلة. رسوم التوصيل تُدفع نقدًا للمندوب، والسعر النهائي يحسبه النظام.</p>'}
+      ${group ? "" : '<p class="store-note">الدفع عند الاستلام ومفيش أي دفع جوه وصلة. رسوم التوصيل بتتدفع كاش للمندوب، والسعر النهائي بيحسبه النظام.</p>'}
       ${head2}
       ${searchBox}
       ${groupChips}
@@ -2265,11 +2265,11 @@ async function loadStore(slug) {
 function storePageView() {
   const s = state.store;
   if (!s || s.loading) {
-    return '<section class="sector-page"><div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div></section>';
+    return '<section class="sector-page"><div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div></section>';
   }
   if (s.error || !s.merchant) {
     const missing = s.error === "notfound";
-    return `<section class="page-panel store-panel" id="store-page"><div class="empty-state"><strong>${missing ? "الرابط ده مش موجود" : "تعذر فتح المتجر"}</strong><p>${missing ? "اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه." : "الاتصال ضعيف أو مقطوع. جرّب تحديث الصفحة."}</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
+    return `<section class="page-panel store-panel" id="store-page"><div class="empty-state"><strong>${missing ? "الرابط ده مش موجود" : "مش قادرين نفتح المتجر"}</strong><p>${missing ? "اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه." : "الاتصال ضعيف أو مقطوع. جرّب تحديث الصفحة."}</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
   }
   const m = s.merchant;
   // The owner reads his own store page too, so an empty shelf must speak to him, not about him.
@@ -2313,7 +2313,7 @@ function nursingSection() {
   return `
     <section class="page-panel health-panel" id="nursing">
       <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>تمريض منزلي</h2></div></div>
-      <p class="deposit-note">الطلب يُراجع من فريق وصلة ويُسند لمقدم خدمة معتمد للتمريض فقط. المواعيد والإلغاء بيتم تأكيدها معاك مباشرة بعد التعيين. الدفع عند الزيارة.</p>
+      <p class="deposit-note">الطلب بيراجعه فريق وصلة وبيتسند لممرض معتمد بس. المواعيد والإلغاء بنأكدها معاك على طول بعد التعيين. الدفع عند الزيارة.</p>
       ${state.nursingTimeRetry ? `<div class="deposit-note" role="alert"><strong>طلبك ${escapeHTML(state.nursingTimeRetry.ref || "")} اتسجل، لكن الموعد المقترح ما اتحفظش.</strong> متبعتش الطلب تاني. اختار الموعد من هنا، أو اتخطاه وفريق وصلة هيتواصل معاك.
         <form data-form="nursing-time-retry" novalidate><label>الموعد المقترح (مقترح فقط)<input type="datetime-local" name="preferred_at" required></label>
         <button class="btn btn-primary" type="submit" ${disabled}>احفظ الموعد المقترح</button> <button class="btn btn-outline" type="button" data-action="nursing-time-skip">تخطي</button></form></div>` : ""}
@@ -2357,10 +2357,10 @@ function deliveryPromoBanner() {
   const fee = p && Number.isFinite(Number(p.out_list_fee)) ? Number(p.out_list_fee) : null;
   if (p && p.out_open) {
     const until = p.out_ends_at ? ` حتى ${escapeHTML(formatDate(p.out_ends_at))}` : "";
-    return `<p class="delivery-promo" data-delivery-promo="open"><strong>خصم على التوصيل لفترة محدودة${until}.</strong> السعر المعتاد ${escapeHTML(formatEGP(fee ?? 20))}. العرض لعدد محدود من الطلبات.</p><p>لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب توفر مندوب.</p>`;
+    return `<p class="delivery-promo" data-delivery-promo="open"><strong>خصم على التوصيل لفترة محدودة${until}.</strong> السعر المعتاد ${escapeHTML(formatEGP(fee ?? 20))}. العرض لعدد محدود من الطلبات.</p><p>مفيش أي دفع جوه وصلة، والتنفيذ حسب توفر مندوب.</p>`;
   }
-  if (fee !== null) return `<p class="delivery-promo" data-delivery-promo="closed">رسوم التوصيل ${escapeHTML(formatEGP(fee))}. لا يتم تحصيل أي مبلغ داخل وصلة، وطريقة الدفع يحددها فريق وصلة قبل التنفيذ.</p>`;
-  return "<p>رسوم التوصيل تُدفع نقدًا للمندوب. لا يتم تحصيل أي مبلغ داخل وصلة، والتنفيذ حسب الاتفاق مع المتجر.</p>";
+  if (fee !== null) return `<p class="delivery-promo" data-delivery-promo="closed">رسوم التوصيل ${escapeHTML(formatEGP(fee))}. مفيش أي دفع جوه وصلة، وطريقة الدفع يحددها فريق وصلة قبل التنفيذ.</p>`;
+  return "<p>رسوم التوصيل بتتدفع كاش للمندوب. مفيش أي دفع جوه وصلة، والتنفيذ حسب الاتفاق مع المتجر.</p>";
 }
 
 const WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -2817,12 +2817,12 @@ function authModal() {
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
             <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
           ` : ""}
-          <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ التنفيذ..." : (register ? "إنشاء الحساب" : "تسجيل الدخول")}</button>
+          <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "بيتنفّذ..." : (register ? "إنشاء الحساب" : "تسجيل الدخول")}</button>
         </form>
         ${!register && !signupClosed ? '<button class="switch-auth" data-action="forgot-password">استعادة حساب البريد الإلكتروني</button>' : ""}
         ${shouldShowGoogleButton({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, register }) ? '<button class="btn btn-outline btn-block" type="button" data-action="google-auth">المتابعة باستخدام Google</button>' : ""}
         ${!register ? recoverySupportLine() : ""}
-        ${signupClosed ? "" : `<p class="form-footnote">${state.phoneAuthReady ? "الدخول وإنشاء الحساب برقم الهاتف وكلمة مرور دون SMS. لا يمكن استعادة الحساب عبر الرقم وحده دون وسيلة موثقة." : "يمكنك الدخول برقم الهاتف للحسابات الموجودة دون SMS. تسجيل حساب جديد برقم الهاتف يحتاج إعدادًا إضافيًا؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل."}</p>`}
+        ${signupClosed ? "" : `<p class="form-footnote">${state.phoneAuthReady ? "الدخول وإنشاء الحساب برقم الهاتف وكلمة مرور دون SMS. مش بنقدر نرجّع الحساب بالرقم لوحده من غير وسيلة موثقة." : "تقدر تدخل برقم الموبايل للحسابات الموجودة من غير SMS. تسجيل حساب جديد برقم الهاتف يحتاج إعدادًا إضافيًا؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل."}</p>`}
         ${signupClosed
           ? `<p class="form-footnote preview-auth-note">${CONFIG.isPublicPreview ? "إنشاء الحسابات متوقف في نسخة المعاينة لحماية قاعدة البيانات الحية." : "إنشاء الحسابات متوقف في بيئة الاختبار. الدخول بحسابات الاختبار فقط."}</p>`
           : `<button class="switch-auth" data-action="switch-auth">${register ? "لديك حساب بالفعل؟ تسجيل الدخول" : "ليس لديك حساب؟ إنشاء حساب جديد"}</button>`}
@@ -2886,7 +2886,7 @@ function providerInviteModal() {
           <label>الاسم الذي سيظهر للعملاء<input name="display_name" required minlength="2" maxlength="100" placeholder="الاسم أو اسم النشاط"></label>
           <label>التخصص أو نوع الخدمة<input name="specialty" required minlength="2" maxlength="120" placeholder="سباكة، كهرباء، باطنة..."></label>
           <label>منطقة التغطية<input name="area" required minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة"></label>
-          <button class="btn btn-primary btn-block" type="submit" ${state.providerInviteSaving || CONFIG.isPublicPreview ? "disabled" : ""}>${state.providerInviteSaving ? "جارٍ إرسال الطلب..." : "إرسال طلب الانضمام"}</button>
+          <button class="btn btn-primary btn-block" type="submit" ${state.providerInviteSaving || CONFIG.isPublicPreview ? "disabled" : ""}>${state.providerInviteSaving ? "بنبعت الطلب..." : "إرسال طلب الانضمام"}</button>
         </form>
         ${CONFIG.isPublicPreview ? '<p class="form-footnote preview-auth-note">تفعيل الحسابات متوقف في نسخة المعاينة.</p>' : ""}
       </section>
@@ -2940,9 +2940,9 @@ function orderModal() {
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
             <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
           </div>
-          <p class="form-footnote">إرسال الطلب طلب مبدئي؛ الإدارة تؤكد توافر الفني والموعد والتكلفة معك قبل التنفيذ. لا يتم تحصيل أي مبالغ داخل وصلة حاليًا.</p>
+          <p class="form-footnote">الطلب بيتبعت كطلب مبدئي، وفريق وصلة بيتفق معاك على الفني والميعاد والتكلفة قبل التنفيذ. مفيش أي دفع جوه وصلة دلوقتي.</p>
           ${CONFIG.isPublicPreview ? '<p class="form-footnote preview-auth-note">هذه نسخة معاينة متصلة بقاعدة بيانات حية؛ إرسال الطلبات الفعلية متوقف هنا.</p>' : ""}
-          <button class="btn btn-primary btn-block" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>${CONFIG.isPublicPreview ? "الإرسال متوقف في المعاينة" : (state.busy ? "جارٍ إرسال الطلب..." : "تأكيد إرسال الطلب")}</button>
+          <button class="btn btn-primary btn-block" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>${CONFIG.isPublicPreview ? "الإرسال متوقف في المعاينة" : (state.busy ? "بنبعت الطلب..." : "تأكيد إرسال الطلب")}</button>
         </form>
       </section>
     </div>
@@ -3294,7 +3294,7 @@ async function loadCatalog() {
     state.services = Array.isArray(servicesResult.value) ? servicesResult.value : [];
   } else {
     state.services = [];
-    state.loadError = servicesResult.reason?.message || "تعذر تحميل الخدمات.";
+    state.loadError = servicesResult.reason?.message || "مش قادرين نحمّل الخدمات.";
   }
 
   if (offersResult.status === "fulfilled") {
@@ -3384,7 +3384,7 @@ async function loadAccount() {
     try {
       await dataApi.completePendingConsent(state.user);
     } catch (error) {
-      showToast("تم تسجيل الدخول، لكن تعذر مزامنة موافقات السياسات. ستُعاد المحاولة لاحقًا.", "error");
+      showToast("دخلت، بس مش قادرين نزامن موافقات السياسات. هنحاول تاني بعد شوية.", "error");
     }
     // A cart filled before signing in is this customer's cart: take it with them.
     restoreCarts();
@@ -3633,7 +3633,7 @@ async function refreshMyOrders() {
 
 async function refreshOperations() {
   if (!["staff", "admin"].includes(state.profile?.role)) {
-    showToast("هذه الصفحة غير متاحة لهذا الحساب.", "error");
+    showToast("الصفحة دي مش متاحة للحساب ده.", "error");
     return;
   }
   try {
@@ -3782,7 +3782,7 @@ async function afterLogin() {
   try {
     await dataApi.completePendingConsent(state.user);
   } catch (error) {
-    showToast("تم تسجيل الدخول، لكن تعذر مزامنة موافقات السياسات. ستُعاد المحاولة لاحقًا.", "error");
+    showToast("دخلت، بس مش قادرين نزامن موافقات السياسات. هنحاول تاني بعد شوية.", "error");
   }
   if (state.profile?.role === "admin") await loadRoadmapAudit();
 
@@ -3840,7 +3840,7 @@ async function submitAuth(form) {
   const resolvedIdentifier = resolveAuthIdentifier(identifier);
   if (!resolvedIdentifier) throw new Error("أدخل رقم موبايل مصري صحيحًا أو بريدًا إلكترونيًا صحيحًا.");
   if (register && resolvedIdentifier.type === "phone" && !state.phoneAuthReady) {
-    throw new Error("الدخول برقم الهاتف متاح للحسابات الموجودة دون SMS. إنشاء حساب جديد برقم الهاتف متوقف حتى تفعيل التأكيد التلقائي للبريد في Supabase؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل حاليًا.");
+    throw new Error("الدخول برقم الهاتف متاح للحسابات الموجودة دون SMS. إنشاء حساب جديد برقم الهاتف متوقف حتى تفعيل التأكيد التلقائي للبريد في Supabase؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل دلوقتي.");
   }
 
   let fullName = "";
@@ -5469,7 +5469,7 @@ root.addEventListener("submit", async (event) => {
       });
       render();
     }
-    if (form.dataset.form === "clinic-book" && !CONFIG.clinicBookingEnabled) { showToast("حجز العيادات غير متاح حاليًا.", "error"); return; }
+    if (form.dataset.form === "clinic-book" && !CONFIG.clinicBookingEnabled) { showToast("حجز العيادات غير متاح دلوقتي.", "error"); return; }
     if (form.dataset.form === "clinic-book") {
       if (CONFIG.isPublicPreview) throw new Error("الحجز متوقف في نسخة المعاينة.");
       if (state.profile?.role !== "customer") throw new Error("الحجز متاح لحسابات العملاء فقط.");

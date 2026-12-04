@@ -79,13 +79,13 @@ language sql stable as $f$
         ) then 1.00::real else 0 end,
         case when c.name = t.tok then 1.00::real else 0 end,
         case when c.name like t.tok || '%' then 0.92::real else 0 end,
-        case when c.name like '%' || t.tok || '%' then 0.82::real else 0 end,
+        case when length(t.tok) >= 3 and c.name like '%' || t.tok || '%' then 0.82::real else 0 end,
         coalesce((
           select max(case
             when w = t.tok then 1.00
             when w like t.tok || '%' then 0.90
             when length(w) >= 3 and t.tok like w || '%' then 0.86
-            when length(w) >= 3 and t.tok like '%' || w || '%' then 0.80
+            when length(w) >= 3 and length(t.tok) >= 3 and t.tok like '%' || w || '%' then 0.80
             when length(w) >= 3 and length(t.tok) >= 3 and left(w, length(w) - 1) = left(t.tok, length(t.tok) - 1) then 0.74
             when length(w) >= 4 and length(t.tok) >= 4 and similarity(w, t.tok) >= 0.6 then 0.60 + 0.15 * similarity(w, t.tok)
             else 0 end)
