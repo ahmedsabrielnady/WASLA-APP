@@ -1565,7 +1565,7 @@ html[data-theme=dark] .aisle-tile.is-active { background: var(--ds-brand); borde
 /* Checkout and back link polish */
 .back-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--ds-brand-d); font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
 .sector-back { margin: 2px 0 6px; }
-.app-main { padding-bottom: 148px; }
+.app-main { padding-bottom: 96px; }
 .geo-box label { font-size: var(--t-sm); font-weight: 600; gap: 6px; }
 .geo-box input:not([type="checkbox"]) { font-size: var(--t-md); min-height: 46px; }
 .geo-box .location-help { font-size: var(--t-xs); line-height: 1.7; margin: 0; color: var(--ds-muted); }
@@ -2001,7 +2001,7 @@ label[hidden]{display:none !important}
 .bnav-tab:active .bnav-ico { transform: scale(.92); }
 .bnav-badge { position: absolute; top: -3px; inset-inline-start: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 800; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px #fff; }
 body.has-bnav .app-main { padding-bottom: 8px; }
-body.has-bnav .site-footer { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+body.has-bnav .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 body.has-bnav .cart-bar { bottom: calc(74px + env(safe-area-inset-bottom)); }
 body.has-bnav #toast { bottom: calc(142px + env(safe-area-inset-bottom)); }
 body.bnav-off .bnav, body.kb-open .bnav { transform: translateY(110%); opacity: 0; pointer-events: none; }
@@ -2737,10 +2737,6 @@ html[data-theme=dark] .hm-cta-secondary { background: #2b1d15; border-color: #45
   cursor: pointer;
 }
 .assist-fab[hidden] { display: none; }
-/* The pill never sits on top of something the customer has to tap: it steps out of the way while a window is open
-   or a field has focus, and every page keeps a clear strip at the bottom for it to float over. */
-body.bnav-off .assist-fab, body:has(.app-dialog-overlay) .assist-fab { display: none; }
-body:has(input:focus, textarea:focus, select:focus) .assist-fab { opacity: 0; pointer-events: none; }
 .assist-panel {
   position: fixed;
   inset-inline: 12px;
