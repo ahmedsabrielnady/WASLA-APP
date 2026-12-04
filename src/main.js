@@ -106,6 +106,8 @@ const state = {
   operationsOffers: [],
   analytics: null,
   paymentSummary: null,
+  returnTo: null,
+  authNotice: "",
   commissionErrors: null,
   activeOffer: null,
   operationsSaving: false,
@@ -623,7 +625,9 @@ function sectorPanels(code) {
 
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
-  if (!sector) return homeView();
+  if (!sector) {
+    return `<section class="page-panel store-panel" id="not-found-page"><div class="empty-state"><strong>الرابط ده مش موجود</strong><p>اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
+  }
   const body = sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
     : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="جارٍ التحميل"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>تعذر تحميل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">إعادة المحاولة</button></div>` : '<div class="empty-state"><strong>مفيش مقدمي خدمة معتمدين في القسم ده لسه</strong><p>أول ما يتعتمد مقدم خدمة حقيقي، هتلاقي خدماته هنا.</p></div>');
@@ -753,6 +757,47 @@ function orderCardsGrouped(items) {
 }
 
 function orderIconKey(order) { if (order.sector !== "store") return order.sector || "market"; return /^المطعم/.test(orderItemName(order)) ? "food" : "market"; }
+
+// In-app dialogs. A native confirm or prompt is blocked by the in-app browsers of Facebook and Instagram,
+// and then the button does nothing with no message. These render inside the page instead.
+function askDialog({ message, input = false, defaultValue = "", okLabel = "تأكيد", cancelLabel = "رجوع" }) {
+  return new Promise((resolve) => {
+    const previous = document.activeElement;
+    const overlay = document.createElement("div");
+    overlay.className = "app-dialog-overlay";
+    overlay.innerHTML = `<div class="app-dialog" role="dialog" aria-modal="true" aria-label="${escapeHTML(String(message).slice(0, 80))}">
+      <p class="app-dialog-msg"></p>
+      ${input ? '<input class="app-dialog-input" type="text" inputmode="decimal" autocomplete="off">' : ""}
+      <div class="app-dialog-actions"><button type="button" class="btn btn-primary" data-dlg="ok"></button><button type="button" class="btn btn-outline" data-dlg="cancel"></button></div>
+    </div>`;
+    overlay.querySelector(".app-dialog-msg").textContent = String(message);
+    overlay.querySelector('[data-dlg="ok"]').textContent = okLabel;
+    overlay.querySelector('[data-dlg="cancel"]').textContent = cancelLabel;
+    const field = overlay.querySelector(".app-dialog-input");
+    if (field) field.value = String(defaultValue ?? "");
+    const done = (value) => {
+      document.removeEventListener("keydown", onKey, true);
+      overlay.remove();
+      if (previous && typeof previous.focus === "function") { try { previous.focus(); } catch { /* the page may have re-rendered */ } }
+      resolve(value);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); done(input ? null : false); }
+      else if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); done(input ? field.value : true); }
+    };
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) { done(input ? null : false); return; }
+      const which = event.target instanceof Element ? event.target.closest("[data-dlg]")?.dataset.dlg : null;
+      if (which === "ok") done(input ? field.value : true);
+      else if (which === "cancel") done(input ? null : false);
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(overlay);
+    (field || overlay.querySelector('[data-dlg="ok"]')).focus();
+  });
+}
+function askConfirm(message) { return askDialog({ message }); }
+function askPrompt(message, defaultValue = "") { return askDialog({ message, input: true, defaultValue, okLabel: "حفظ" }); }
 
 // One honest line per order about the cash. The figure is what the customer hands over (goods plus delivery),
 // never the courier ledger.
@@ -2738,6 +2783,7 @@ function authModal() {
         <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
         <span class="eyebrow">حساب وصلة</span>
         <h2 id="auth-title">${register ? "إنشاء حساب جديد" : "مرحبًا بعودتك"}</h2>
+        ${state.authNotice ? `<p class="auth-notice" role="status">${escapeHTML(state.authNotice)}</p>` : ""}
         <p class="modal-subtitle">${register ? "استخدم رقم موبايلك أو بريدك الإلكتروني لإنشاء الحساب." : signupClosed ? "الدخول متاح بحسابات الاختبار فقط في هذه النسخة." : "ادخل برقم الموبايل أو البريد الإلكتروني وكلمة المرور."}</p>
         <form data-form="auth" novalidate>
           ${register ? `
@@ -3631,6 +3677,7 @@ async function afterLogin() {
   if (state.profile?.role === "admin") await loadRoadmapAudit();
 
   state.modal = null;
+  state.authNotice = "";
   if (state.pendingService && state.profile?.role === "customer") {
     state.modal = "order";
     render();
@@ -3649,6 +3696,12 @@ async function afterLogin() {
     }
   } else if (["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) {
     await refreshProvider();
+  } else if (state.returnTo === "orders" && state.profile?.role === "customer") {
+    state.returnTo = null;
+    state.authNotice = "";
+    state.view = "orders";
+    render();
+    try { await refreshMyOrders(); } catch { /* the orders screen shows its own error */ }
   } else {
     state.view = "home";
     render();
@@ -4194,6 +4247,8 @@ root.addEventListener("click", async (event) => {
     }
     else if (action === "close-modal" || action === "backdrop") {
       state.modal = null;
+      state.authNotice = "";
+      state.returnTo = null;
       if (state.pendingService) {
         localStorage.removeItem(PENDING_ORDER_SERVICE_KEY);
         state.pendingService = null;
@@ -4364,7 +4419,7 @@ root.addEventListener("click", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("الرد على عروض الأسعار متوقف في نسخة المعاينة.");
       const accept = button.dataset.decision === "accept";
       const orderId = button.dataset.orderId;
-      if (!window.confirm(accept ? "هل توافق على السعر المعروض؟ سيتم تأكيد الطلب بهذا السعر." : "هل ترفض السعر؟ سيتم إلغاء الطلب.")) return;
+      if (!(await askConfirm(accept ? "هل توافق على السعر المعروض؟ سيتم تأكيد الطلب بهذا السعر." : "هل ترفض السعر؟ سيتم إلغاء الطلب."))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.respondToQuote(orderId, button.dataset.version, accept);
@@ -4376,7 +4431,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "enroll-session") {
       if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الحصة.", "info"); openAuth("login"); return; }
       if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
-      if (!window.confirm("تأكيد التسجيل في الحصة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية.")) return;
+      if (!(await askConfirm("تأكيد التسجيل في الحصة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية."))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
@@ -4390,7 +4445,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "enroll-course") {
       if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الدورة.", "info"); openAuth("login"); return; }
       if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
-      if (!window.confirm("تأكيد التسجيل في الدورة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية. الدفع للمدرس مباشرة.")) return;
+      if (!(await askConfirm("تأكيد التسجيل في الدورة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية. الدفع للمدرس مباشرة."))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
@@ -4400,7 +4455,7 @@ root.addEventListener("click", async (event) => {
       });
       render();
     } else if (action === "cancel-course-enrollment") {
-      if (!window.confirm("إلغاء التسجيل في الدورة؟")) return;
+      if (!(await askConfirm("إلغاء التسجيل في الدورة؟"))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.cancelCourseEnrollment(button.dataset.enrollmentId);
@@ -4668,7 +4723,7 @@ root.addEventListener("click", async (event) => {
       window.open(url, "_blank", "noopener");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } else if (action === "close-prescription") {
-      if (!window.confirm("إغلاق الطلب؟ لن تتمكن أي صيدلية من رؤيته بعد ذلك.")) return;
+      if (!(await askConfirm("إغلاق الطلب؟ لن تتمكن أي صيدلية من رؤيته بعد ذلك."))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.closePrescription(button.dataset.requestId);
@@ -4688,7 +4743,7 @@ root.addEventListener("click", async (event) => {
       render();
     } else if (action === "teacher-cancel-session") {
       if (state.profile?.role !== "teacher") throw new Error("هذه العملية للمدرس فقط.");
-      if (!window.confirm("إلغاء الحصة سيلغي تسجيل كل الطلاب. متابعة؟")) return;
+      if (!(await askConfirm("إلغاء الحصة سيلغي تسجيل كل الطلاب. متابعة؟"))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.teacherCancelSession(button.dataset.sessionId);
@@ -4739,7 +4794,7 @@ root.addEventListener("click", async (event) => {
       render();
     } else if (action === "customer-cancel-delivery") {
       if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
-      if (!window.confirm("هل تريد إلغاء طلب التوصيل؟ يمكن الإلغاء قبل التعيين فقط.")) return;
+      if (!(await askConfirm("هل تريد إلغاء طلب التوصيل؟ يمكن الإلغاء قبل التعيين فقط."))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.cancelDelivery(button.dataset.requestId);
@@ -4770,18 +4825,18 @@ root.addEventListener("click", async (event) => {
         render();
       });
     } else if (action === "return-dispute") {
-      if (!window.confirm("هتعترض على رفض التاجر؟ الطلب هيروح لدعم وصلة.")) return;
+      if (!(await askConfirm("هتعترض على رفض التاجر؟ الطلب هيروح لدعم وصلة."))) return;
       await runReturnAction(() => dataApi.disputeReturn(button.dataset.returnId), "اتبعت اعتراضك لدعم وصلة.", `return-dispute:${button.dataset.returnId}`);
     } else if (action === "return-cancel") {
-      if (!window.confirm("تلغي طلب المرتجع؟")) return;
+      if (!(await askConfirm("تلغي طلب المرتجع؟"))) return;
       await runReturnAction(() => dataApi.cancelReturn(button.dataset.returnId), "اتلغى طلب المرتجع.", `return-cancel:${button.dataset.returnId}`);
     } else if (action === "return-confirm") {
       const received = button.dataset.received === "yes";
-      if (!window.confirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل لما يتأكد كل اللي مستحق ليك." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة.")) return;
+      if (!(await askConfirm(received ? "تأكد إنك استلمت المبلغ كاش. المرتجع هيتقفل لما يتأكد كل اللي مستحق ليك." : "هتبلّغ إنك ما استلمتش المبلغ؟ الطلب هيروح لدعم وصلة."))) return;
       await runReturnAction(() => dataApi.confirmReturnRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام المبلغ." : "اتبلغ دعم وصلة إنك ما استلمتش المبلغ.", `return-confirm:${button.dataset.returnId}`);
     } else if (action === "return-fee-confirm") {
       const received = button.dataset.received === "yes";
-      if (!window.confirm(received ? "تأكد إنك استلمت رد رسوم التوصيل من وصلة." : "هتبلّغ إنك ما استلمتش رد رسوم التوصيل؟ دعم وصلة هيراجعه.")) return;
+      if (!(await askConfirm(received ? "تأكد إنك استلمت رد رسوم التوصيل من وصلة." : "هتبلّغ إنك ما استلمتش رد رسوم التوصيل؟ دعم وصلة هيراجعه."))) return;
       await runReturnAction(() => dataApi.confirmFeeRefund(button.dataset.returnId, received), received ? "تم تأكيد استلام رد رسوم التوصيل." : "اتبلغ دعم وصلة إنك ما استلمتش رد الرسوم.", `return-fee-confirm:${button.dataset.returnId}:${received ? "yes" : "no"}`);
     } else if (action === "return-photos") {
       const box = button.closest(".ret-card")?.querySelector(".ret-photos");
@@ -4792,20 +4847,20 @@ root.addEventListener("click", async (event) => {
         if (!box.childElementCount) showToast("تعذر فتح الصور.", "error");
       }
     } else if (action === "return-other-amount") {
-      const note = window.prompt("اكتب المبلغ أو السبب اللي شايف إنه لسه مستحق (مثلًا رسوم التوصيل). المرتجع هيفضل مفتوح عند دعم وصلة.");
+      const note = await askPrompt("اكتب المبلغ أو السبب اللي شايف إنه لسه مستحق (مثلًا رسوم التوصيل). المرتجع هيفضل مفتوح عند دعم وصلة.");
       if (note === null) return;
       await runReturnAction(() => dataApi.flagReturnOtherAmount(button.dataset.returnId, note), "اتبعت للدعم إن فيه مبلغ تاني مستحق، والمرتجع لسه مفتوح.", `return-other-amount:${button.dataset.returnId}`);
     } else if (action === "return-start-review") {
       await runReturnAction(() => dataApi.startReturnReview(button.dataset.returnId), "اتسجلت بداية المراجعة.", `return-start-review:${button.dataset.returnId}`);
     } else if (action === "return-received") {
-      if (!window.confirm("تأكد إنك استلمت المنتج المرجع.")) return;
+      if (!(await askConfirm("تأكد إنك استلمت المنتج المرجع."))) return;
       await runReturnAction(() => dataApi.markReturnReceived(button.dataset.returnId), "اتسجل استلام المنتج.", `return-received:${button.dataset.returnId}`);
     } else if (action === "customer-cancel-order") {
       if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
       if (CONFIG.isPublicPreview) throw new Error("إلغاء الطلبات متوقف في نسخة المعاينة.");
       const orderId = button.dataset.orderId;
       if (!orderId) throw new Error("الطلب غير محدد.");
-      if (!window.confirm("هل تريد إلغاء الطلب؟ يمكن الإلغاء قبل تأكيده فقط.")) return;
+      if (!(await askConfirm("هل تريد إلغاء الطلب؟ يمكن الإلغاء قبل تأكيده فقط."))) return;
       await runWithBusyState(state, async () => {
         render();
         await dataApi.customerCancelOrder(orderId, "إلغاء بطلب العميل من صفحة طلباتي");
@@ -4871,7 +4926,7 @@ root.addEventListener("click", async (event) => {
       const orderId = button.dataset.orderId;
       const nextStatus = button.dataset.status;
       const labels = { confirmed:"تأكيد الطلب", in_progress:"بدء التنفيذ", done:"إنهاء الطلب", cancelled:"إلغاء الطلب" };
-      if (!window.confirm(`هل تريد ${labels[nextStatus] || "تغيير الحالة"}؟`)) return;
+      if (!(await askConfirm(`هل تريد ${labels[nextStatus] || "تغيير الحالة"}؟`))) return;
       state.operationsSaving = true;
       render();
       try {
@@ -4897,11 +4952,11 @@ root.addEventListener("click", async (event) => {
     } else if (action === "order-payment-correct") {
       if (CONFIG.isPublicPreview) throw new Error("التسجيل متوقف في نسخة المعاينة.");
       const due = Number(button.dataset.due) || 0;
-      const answer = window.prompt(`كام اتحصل فعلًا من ${due} جنيه؟ اكتب رقم (0 لو مفيش حاجة اتدفعت).`, String(due));
+      const answer = await askPrompt(`كام اتحصل فعلًا من ${due} جنيه؟ اكتب رقم (0 لو مفيش حاجة اتدفعت).`, String(due));
       if (answer === null) return;
       const amount = Number(String(answer).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).trim());
       if (!Number.isFinite(amount) || amount < 0 || amount > due) { showToast("اكتب رقم من صفر لحد المبلغ المستحق.", "error"); return; }
-      const why = amount < due ? (window.prompt("سبب الفرق (اختياري)", "") || "") : "";
+      const why = amount < due ? (await askPrompt("سبب الفرق (اختياري)", "") || "") : "";
       state.providerSaving = true;
       render();
       try {
@@ -4916,7 +4971,7 @@ root.addEventListener("click", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("الرد متوقف في نسخة المعاينة.");
       if (state.profile?.role !== "merchant") throw new Error("غير مصرح بالرد على الطلب.");
       const accept = button.dataset.accept === "yes";
-      if (!window.confirm(accept ? "هل تريد قبول الطلب؟" : "هل تريد رفض الطلب؟ سيعود المخزون تلقائيًا.")) return;
+      if (!(await askConfirm(accept ? "هل تريد قبول الطلب؟" : "هل تريد رفض الطلب؟ سيعود المخزون تلقائيًا."))) return;
       const picked = Number(state.prepPick?.[button.dataset.orderId]);
       const note = accept && Number.isFinite(picked) && picked > 0 ? `وقت التجهيز: ${picked} دقيقة` : null;
       state.providerSaving = true;
@@ -4942,7 +4997,7 @@ root.addEventListener("click", async (event) => {
       const orderId = button.dataset.orderId;
       const nextStatus = button.dataset.status;
       const label = nextStatus === "done" ? "تأكيد إتمام الخدمة" : nextStatus === "confirmed" ? "تأكيد الموعد" : "بدء التنفيذ";
-      if (!window.confirm("هل تريد " + label + "؟")) return;
+      if (!(await askConfirm("هل تريد " + label + "؟"))) return;
       state.providerSaving = true;
       render();
       try {
@@ -4993,7 +5048,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "doctor-record-visit-outcome") {
       if (state.profile?.role !== "doctor") throw new Error("غير مصرح بتسجيل إجراءات الزيارة.");
       const orderId = button.dataset.orderId;
-      if (!window.confirm("تأكيد إن الزيارة دي ما اتعملش فيها أي إجراء إضافي غير الكشف؟ الإقرار ده هيتسجل في سجل الزيارة باسمك.")) return;
+      if (!(await askConfirm("تأكيد إن الزيارة دي ما اتعملش فيها أي إجراء إضافي غير الكشف؟ الإقرار ده هيتسجل في سجل الزيارة باسمك."))) return;
       state.providerSaving = true;
       render();
       try {
@@ -5007,7 +5062,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "approve-provider") {
       if (CONFIG.isPublicPreview) throw new Error("الاعتماد متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح باعتماد مقدم الخدمة.");
-      if (!window.confirm("هل راجعت بيانات مقدم الخدمة وتريد اعتماده؟")) return;
+      if (!(await askConfirm("هل راجعت بيانات مقدم الخدمة وتريد اعتماده؟"))) return;
       state.operationsSaving = true;
       render();
       try {
@@ -5026,7 +5081,7 @@ root.addEventListener("click", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("الاعتماد متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح باعتماد التمريض.");
       const grant = button.dataset.verified === "yes";
-      if (!window.confirm(grant ? "هل راجعت ترخيص مقدم الخدمة للتمريض وتريد اعتماده؟" : "سحب اعتماد التمريض؟")) return;
+      if (!(await askConfirm(grant ? "هل راجعت ترخيص مقدم الخدمة للتمريض وتريد اعتماده؟" : "سحب اعتماد التمريض؟"))) return;
       await dataApi.setNursingCredential(button.dataset.providerId, grant);
       await refreshOperations();
       showToast(grant ? "تم اعتماد مقدم الخدمة للتمريض." : "تم سحب اعتماد التمريض.", "success");
@@ -5701,7 +5756,7 @@ root.addEventListener("submit", async (event) => {
       const price = Number(values.price);
       if (!values.sector || !values.specialty) throw new Error("اختر القسم ثم التخصص.");
       if (!Number.isInteger(price) || price < 0) throw new Error("اكتب سعرًا صحيحًا بالجنيه.");
-      if (!window.confirm(`اعتماد ${values.display_name} في ${values.specialty} بسعر ${price} ج.م؟`)) return;
+      if (!(await askConfirm(`اعتماد ${values.display_name} في ${values.specialty} بسعر ${price} ج.م؟`))) return;
       state.operationsSaving = true;
       render();
       try {
@@ -6137,6 +6192,13 @@ async function init() {
     }
     try { await ensureGuestSectorData(code); } catch { /* the screen stays browsable */ }
     render();
+  } else if (state.view === "orders" && !state.user) {
+    // A link to the orders opened by someone who is not signed in: ask them to sign in, then bring them back.
+    state.view = "home";
+    state.returnTo = "orders";
+    state.authNotice = "سجّل دخولك عشان تشوف طلباتك.";
+    state.authMode = "login";
+    state.modal = "auth";
   } else if (state.view === "orders" && state.profile?.role !== "customer") {
     state.view = "home";
   }
