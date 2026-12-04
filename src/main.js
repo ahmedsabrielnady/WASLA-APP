@@ -227,7 +227,7 @@ function header() {
   const unread = unreadNotifCount();
   return `
     <header class="hdr hdr-v2">
-      <a class="hdr-brand hm-brand" href="./" data-action="home" aria-label="وصلة، الرئيسية">
+      <a class="hdr-brand hm-brand" href="/" data-action="home" aria-label="وصلة، الرئيسية">
         <span class="wl" aria-hidden="true"><span class="wl-ar">وصلة</span><span class="wl-en">WASLA</span></span>
       </a>
       <div class="hdr-end">
@@ -979,8 +979,8 @@ function clinicSection() {
           <p class="geo-hint" data-intake-count>الصور بتتصغر تلقائيًا قبل الرفع.</p>
           <label class="check-row"><input type="checkbox" name="intake_consent"><span>أوافق إن الدكتور اللي حجزت عنده يشوف الشكوى والصور دي، وتتحذف بعد 30 يوم من انتهاء الحجز.</span></label>
         </fieldset>
-        <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
-        <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
+        <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
+        <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
         <button class="btn btn-primary" type="submit" ${disabled}>احجز الموعد</button>
       </form>
     </section>`;
@@ -1917,7 +1917,7 @@ function cartPanel(category) {
       <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة"></label>
       <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
       ${locationFields("مكان التسليم", "المندوب")}
-      <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="./privacy.html" target="_blank" rel="noopener">الخصوصية</a>.</span></label>
+      <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="/privacy.html" target="_blank" rel="noopener">الخصوصية</a>.</span></label>
       <button class="btn btn-primary btn-cta" type="submit" ${disabled}>تأكيد طلب السلة</button>
       <button class="cart-clear-link" type="button" data-action="cart-clear" data-category="${category}">إفراغ السلة</button>
     </form></div>`;
@@ -2075,6 +2075,10 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const head2 = group ? `<div class="grp-head"><button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">› ${escapeHTML(def.back)}</button><h3>${escapeHTML(group.label)}</h3></div>` : "";
   const moreBtn = ss?.more && !ss.loading ? `<button class="btn btn-outline btn-small" type="button" data-action="store-more" data-category="${sectorKey}">عرض المزيد</button>` : "";
   const showList = !showTiles;
+  // A shelf that opens on group tiles alone reads as empty. The first products sit under the tiles, so the section is never a blank list.
+  const starter = showTiles && all.length
+    ? `<div class="grp-head"><h3>منتجات متاحة</h3></div><div class="product-grid">${all.slice(0, 12).map((p) => productCard(p, category, sectorKey)).join("")}</div>`
+    : "";
   {
     return `
     <section class="page-panel store-panel" data-theme="${category === "supplies" ? "clinic" : sectorKey}" id="${category === "food" ? "food" : category === "supplies" ? "supplies" : "store"}">
@@ -2087,6 +2091,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
       ${aisleChips}
       ${sellerBar}
       ${tiles}
+      ${starter}
       ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
       <div class="product-grid">${items.map((p) => productCard(p, category, sectorKey)).join("")}</div>
       ${moreBtn}` : ""}
@@ -2208,7 +2213,7 @@ function nursingSection() {
         ${locationFields("مكان الزيارة", "الممرض")}
         <label>ملاحظات (اختياري)<input name="notes" maxlength="300"></label>
         <label>الموعد المفضل (اختياري، مقترح فقط ولا يتأكد إلا من فريق وصلة)<input type="datetime-local" name="preferred_at"></label>
-        <label class="check-row"><input type="checkbox" name="terms" value="yes"><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام</a> و<a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
+        <label class="check-row"><input type="checkbox" name="terms" value="yes"><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a> و<a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
         <label class="check-row"><input type="checkbox" name="consent" value="yes"><span>أوافق على استخدام بياناتي الصحية لتنفيذ هذا الطلب فقط.</span></label>
         <button class="btn btn-primary" type="submit" ${disabled}>أرسل طلب التمريض</button>
       </form>
@@ -2278,8 +2283,8 @@ function deliverySection() {
           <span class="geo-label">الاستلام</span><div class="geo-map geo-picker" data-delivery-picker="pickup"></div>
           <span class="geo-label">التسليم</span><div class="geo-map geo-picker" data-delivery-picker="dropoff"></div>` : ""}
         </fieldset>
-        <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
-        <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
+        <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
+        <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
         <button class="btn btn-primary" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إرسال طلب التوصيل</button>
       </form>
       ${cards ? `<div class="orders-list">${cards}</div>` : '<p class="tracking-empty">مفيش طلبات توصيل لسه.</p>'}
@@ -2670,8 +2675,8 @@ function authModal() {
           </label>
           <label>كلمة المرور<input name="password" type="password" required minlength="8" autocomplete="${register ? "new-password" : "current-password"}" placeholder="8 أحرف على الأقل"></label>
           ${register ? `
-            <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
-            <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
+            <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
+            <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
           ` : ""}
           <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ التنفيذ..." : (register ? "إنشاء الحساب" : "تسجيل الدخول")}</button>
         </form>
@@ -2784,8 +2789,8 @@ function orderModal() {
           <label>عنوان تنفيذ الخدمة<input name="address" required minlength="4" maxlength="255" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع والمنطقة ورقم العقار"></label>
           <label>ملاحظات إضافية<textarea name="notes" maxlength="500" rows="3" placeholder="تفاصيل تساعد مقدم الخدمة"></textarea></label>
           <div class="consent-panel">
-            <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
-            <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
+            <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
+            <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
           </div>
           <p class="form-footnote">إرسال الطلب طلب مبدئي؛ الإدارة تؤكد توافر الفني والموعد والتكلفة معك قبل التنفيذ. لا يتم تحصيل أي مبالغ داخل وصلة حاليًا.</p>
           ${CONFIG.isPublicPreview ? '<p class="form-footnote preview-auth-note">هذه نسخة معاينة متصلة بقاعدة بيانات حية؛ إرسال الطلبات الفعلية متوقف هنا.</p>' : ""}
@@ -2881,7 +2886,7 @@ function supportView() {
       ${supportContactCard()}
       <h2 class="support-h">أسئلة شائعة</h2>
       <div class="support-faq">${faq.map((f) => `<details><summary>${escapeHTML(f[0])}</summary><p>${escapeHTML(f[1])}</p></details>`).join("")}</div>
-      <div class="support-links"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></div>
+      <div class="support-links"><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></div>
     </section>`;
 }
 
@@ -3021,7 +3026,7 @@ function render() {
     <main class="app-main">${view}</main>
     <footer class="site-footer">
       <div class="footer-brand">${BRAND_SVG}</div>
-      <nav class="footer-policy-links" aria-label="السياسات"><a href="./terms.html">الشروط</a><a href="./privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
+      <nav class="footer-policy-links" aria-label="السياسات"><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
       <small>وصلة · شبين القناطر</small>
     </footer>
     ${bottomNav()}
@@ -3908,7 +3913,15 @@ async function submitOrder(form) {
 }
 
 for (const type of ["pointerdown", "touchstart", "mouseover"]) {
-  root.addEventListener(type, (event) => { if (event.target.closest?.('[data-action="sector"]')) prefetchCustomerData(); }, { passive: true });
+  root.addEventListener(type, (event) => {
+    const tile = event.target.closest?.('[data-action="sector"]');
+    if (!tile) return;
+    prefetchCustomerData();
+    // Warm the shelf while the finger is still on the tile, so the section opens with its products.
+    if (["market", "shop", "food"].includes(tile.dataset.sector) && !Array.isArray(state.products)) {
+      ensureProducts().then(renderIfIdle).catch(() => {});
+    }
+  }, { passive: true });
 }
 
 root.addEventListener("click", async (event) => {
@@ -6016,6 +6029,15 @@ async function init() {
   // A cold load of a shared link has to land on that screen with its data.
   if (state.view === "sector") {
     prefetchCustomerData();
+    const code = state.activeSector;
+    if (["market", "shop", "food", "clinic"].includes(code) && !Array.isArray(state.products)) {
+      state.sectorLoading = true;
+      render();
+      try { await ensureProducts(); } catch { /* the screen says what is missing */ }
+      finally { state.sectorLoading = false; }
+    }
+    try { await ensureGuestSectorData(code); } catch { /* the screen stays browsable */ }
+    render();
   } else if (state.view === "orders" && state.profile?.role !== "customer") {
     state.view = "home";
   }
@@ -6065,12 +6087,15 @@ async function init() {
 
   render();
   prefetchCustomerData();
-  const storeSlug = (() => { try { return String(new URLSearchParams(location.search).get("store") || "").trim(); } catch { return ""; } })();
+  // The next screen should already be warm: the market shelves are the heaviest read, so they load while the home screen idles.
+  const warmShelves = () => { if (!Array.isArray(state.products)) ensureProducts().then(renderIfIdle).catch(() => { /* the section open path reports errors */ }); };
+  if ("requestIdleCallback" in window) requestIdleCallback(warmShelves, { timeout: 2500 }); else setTimeout(warmShelves, 1200);
+  const storeSlug = initialRoute.store || (() => { try { return String(new URLSearchParams(location.search).get("store") || "").trim(); } catch { return ""; } })();
   if (storeSlug) await loadStore(storeSlug);
   else await replaySharedQuery();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
       // Offline install is optional; the online app remains usable.
     });
   }
