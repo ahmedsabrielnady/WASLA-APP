@@ -3955,13 +3955,23 @@ async function loadCustomerProviderContact(orderId) {
 // A location fix fills what the platform can know about the place, and says so. The zone and area come from the
 // platform's own zone polygon and area list, the street from the map service, or from an address the customer
 // already used at the same place. Anything that cannot be determined stays empty: no street is ever guessed.
-async function fetchStreetAt(lat, lng) {
-  try {
-    const res = await fetch(`/api/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, { headers: { Accept: "application/json" } });
-    if (!res.ok) return null;
-    const d = await res.json();
-    return { road: d.road || null, place: d.place || null, locality: d.locality || null };
-  } catch { return null; }
+// One lookup per rounded point per page: repeated pins on the same spot, re-renders and a second form share the answer.
+// A slow or failed lookup gives up after 4 seconds and the address simply stays for him to type; nothing waits on it.
+const streetLookups = new Map();
+function fetchStreetAt(lat, lng) {
+  const key = `${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
+  if (streetLookups.has(key)) return streetLookups.get(key);
+  const job = (async () => {
+    try {
+      const res = await fetch(`/api/reverse?lat=${encodeURIComponent(Number(lat).toFixed(4))}&lng=${encodeURIComponent(Number(lng).toFixed(4))}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4000) });
+      if (!res.ok) return null;
+      const d = await res.json();
+      return { road: d.road || null, place: d.place || null, locality: d.locality || null };
+    } catch { return null; }
+  })();
+  streetLookups.set(key, job);
+  job.then((v) => { if (!v) streetLookups.delete(key); });
+  return job;
 }
 
 async function resolveFix(point) {
