@@ -114,6 +114,8 @@ const state = {
   authNotice: "",
   commissionErrors: null,
   commissionStatement: null,
+  telegramLinked: false,
+  telegramLink: "",
   activeOffer: null,
   operationsSaving: false,
   latestInviteCode: "",
@@ -1490,6 +1492,10 @@ async function loadHealthWork() {
   state.healthWork = null;
   state.merchantProducts = null;
   state.commissionStatement = null;
+  if (!provider?.id) { state.telegramLinked = false; state.telegramLink = ""; }
+  else {
+    try { state.telegramLinked = (await dataApi.telegramStatus()) === true; } catch { state.telegramLinked = false; }
+  }
   if (provider?.id && provider.kind === "merchant") {
     try { state.merchantProducts = await dataApi.getMyProducts(provider.id); } catch { state.merchantProducts = null; }
     try { state.commissionStatement = await dataApi.merchantCommissionStatement(); } catch { state.commissionStatement = null; }
@@ -2775,6 +2781,7 @@ function providerView() {
     orders: state.providerOrders,
     products: state.merchantProducts,
     statement: state.commissionStatement,
+    telegram: { linked: state.telegramLinked, link: state.telegramLink },
     limit: (state.listLimits && state.listLimits.providerOrders) || ORDERS_PAGE_SIZE,
     preview: CONFIG.isPublicPreview,
     saving: state.providerSaving,
@@ -4493,6 +4500,13 @@ root.addEventListener("click", async (event) => {
       if (state.providerRecord?.id) state.clinicLocations[state.providerRecord.id] = { provider_id: state.providerRecord.id, lat: draft.lat, lng: draft.lng, address };
       showToast("تم حفظ موقع العيادة.", "success");
       render();
+    }
+    else if (action === "link-telegram") {
+      const code = String(await dataApi.telegramLinkCode() || "").replace(/^"|"$/g, "").trim();
+      if (!code) throw new Error("تعذر إنشاء رابط الربط. جرّب تاني.");
+      state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
+      render();
+      showToast("الرابط جاهز. افتحه من موبايلك واضغط «ابدأ» في تليجرام.", "success");
     }
     else if (action === "save-provider-phone") {
       const phone = root.querySelector('input[name="provider-phone"]')?.value ?? "";

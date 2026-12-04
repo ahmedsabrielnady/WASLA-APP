@@ -2703,6 +2703,19 @@ export const dataApi = {
     });
   },
 
+  async telegramStatus() {
+    const session = await getValidSession();
+    if (!session?.access_token) return false;
+    return request("/rest/v1/rpc/provider_telegram_status", { method: "POST", token: session.access_token, body: {} });
+  },
+
+  async telegramLinkCode() {
+    assertLiveWritesAllowed("ربط تليجرام");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/provider_telegram_link_code", { method: "POST", token: session.access_token, body: {} });
+  },
+
   // The console reset that always works: finds the customer by phone, no email needed.
   async resetUserPassword(phone, newPassword) {
     assertLiveWritesAllowed("تغيير الأرقام السرية");

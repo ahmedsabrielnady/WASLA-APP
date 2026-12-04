@@ -113,6 +113,27 @@ function providerFilterBar(active, orders) {
   return '<div class="chip-filter" role="group" aria-label="تصفية الطلبات">' + opts.map(([v, l]) => '<button type="button" class="chip' + (active === v ? " is-active" : "") + '" data-action="provider-filter" data-filter="' + v + '" aria-pressed="' + (active === v) + '">' + e(l) + '</button>').join("") + '</div>';
 }
 
+// A merchant or courier connects his own Telegram: the bot reads the /start payload and links the
+// chat to his account, so nobody has to pass chat ids by hand.
+function telegramSection(tg, disabled) {
+  const head = '<div class="section-heading"><div><span class="eyebrow">تنبيهات فورية</span><h2>تليجرام</h2></div></div>';
+  if (tg.linked === true) {
+    return '<section class="ops-section telegram-section">' + head +
+      '<p class="ops-muted">الشات مربوط ✅ كل طلب جديد هيوصلك تنبيه عليه على تليجرام.</p></section>';
+  }
+  const link = String(tg.link || "");
+  if (link) {
+    return '<section class="ops-section telegram-section">' + head +
+      '<p class="ops-muted">افتح الرابط ده من موبايلك واضغط «ابدأ» في تليجرام. الشات هيتربط بحسابك لوحده.</p>' +
+      '<a class="btn btn-primary btn-block" href="' + e(link) + '" target="_blank" rel="noopener">افتح تليجرام واربط الشات</a>' +
+      '<p class="ops-muted">الرابط صالح ربع ساعة. لو خلص، اطلب رابط جديد.</p>' +
+      '<button class="btn btn-outline btn-small" data-action="link-telegram"' + (disabled ? " disabled" : "") + '>رابط جديد</button></section>';
+  }
+  return '<section class="ops-section telegram-section">' + head +
+    '<p class="ops-muted">اربط تليجرام عشان يوصلك تنبيه بكل طلب جديد، من غير ما تحتاج حد يظبطه لك.</p>' +
+    '<button class="btn btn-primary btn-small" data-action="link-telegram"' + (disabled ? " disabled" : "") + '>اعمل رابط الربط</button></section>';
+}
+
 export function renderProviderView(options = {}) {
   const profile = options.profile || null;
   const provider = options.provider || null;
@@ -201,7 +222,7 @@ export function renderProviderView(options = {}) {
     '<div class="stat-card"><span>الطلبات المسندة النشطة</span><strong>' + assigned + '</strong></div>' +
     '<div class="stat-card"><span>الطلبات المكتملة</span><strong>' + completed + '</strong></div>' +
     offeredStat +
-    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) + commissionSection(options.statement) : "") + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
+    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) + commissionSection(options.statement) : "") + telegramSection(options.telegram || {}, preview || saving) + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
     providerFilterBar(filterKey, orders) + (shownOrders.length ? '<div class="provider-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>' + (orders.length ? 'مفيش طلبات بالتصفية دي' : 'لا توجد طلبات مسندة إليك حاليًا') + '</strong><p>ستظهر الطلبات هنا بعد إسنادها من فريق وصلة.</p></div>') +
     '</section></section>';
 }
