@@ -4,7 +4,7 @@
 const SECTOR_CODES = new Set(["clinic", "nursing", "food", "market", "shop", "maintenance", "education", "car", "delivery"]);
 const PLAIN_PAGES = new Set(["/", "/index.html", "/orders", "/support"]);
 // Pages answers /terms.html by redirecting to /terms, so the clean address has to serve the real file.
-const LEGAL_PAGES = new Set(["/terms", "/privacy", "/cancellation"]);
+const CLEAN_PAGES = new Set(["/terms", "/privacy", "/cancellation", "/admin", "/shibin-boundary"]);
 
 const NOT_FOUND_HTML = `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -50,7 +50,7 @@ export async function onRequest(context) {
   // Anything with a file extension is a real file (or missing, and the asset server answers for it).
   const lastSegment = clean.slice(clean.lastIndexOf("/") + 1);
   if (PLAIN_PAGES.has(clean) || clean.startsWith("/api/") || lastSegment.includes(".")) return context.next();
-  if (LEGAL_PAGES.has(clean)) {
+  if (CLEAN_PAGES.has(clean)) {
     // The asset server answers the clean address with the real page; when it redirects instead, follow it once here
     // rather than sending the browser back into this worker.
     const direct = await context.env.ASSETS.fetch(new Request(url.toString(), { method: "GET", redirect: "manual" }));
