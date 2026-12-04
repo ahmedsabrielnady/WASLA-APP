@@ -628,7 +628,7 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض طلباتك.");
 
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes,provider_id,cart_id";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,scheduled_at,item_id,product_id,quantity,address,notes,provider_id,cart_id,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note";
     const PAGE = 30;
     const MAX = 300;
     const build = (select, offset) => new URLSearchParams({
@@ -699,7 +699,7 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول لعرض لوحة التشغيل.");
 
     const build = (select) => new URLSearchParams({ select, order: "created_at.desc", limit: "50" });
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,updated_at,scheduled_at,address,provider_id,item_id,product_id,quantity";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,updated_at,scheduled_at,address,provider_id,item_id,product_id,quantity,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note";
     try {
       try {
         return await request(`/rest/v1/orders?${build(base + ",preferred_at,quote_price_egp")}`, { token: session.access_token });
@@ -1815,6 +1815,23 @@ export const dataApi = {
     if (!session?.access_token) return null;
     try {
       return await request("/rest/v1/rpc/admin_analytics", { method: "POST", token: session.access_token, body: { p_days: Number(days) || 30 } });
+    } catch { return null; }
+  },
+
+  // Cash payment record. The merchant of the order, or an admin, records a different amount than the due one.
+  async setOrderPayment(orderId, collectedEgp, note = "") {
+    assertLiveWritesAllowed("تسجيل التحصيل");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/set_order_payment", { method: "POST", token: session.access_token, body: { p_order: orderId, p_collected_egp: Math.round(Number(collectedEgp)), p_note: String(note || "").trim().slice(0, 200) || null } });
+  },
+
+  // Admin only: order cash by day and by merchant. Not the courier ledger.
+  async getAdminPaymentSummary(days = 14) {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try {
+      return await request("/rest/v1/rpc/admin_payment_summary", { method: "POST", token: session.access_token, body: { p_days: Number(days) || 14 } });
     } catch { return null; }
   },
 
