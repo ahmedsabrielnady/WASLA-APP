@@ -10,8 +10,9 @@ begin
     return query select null::text, null::text, null::text, null::text; return;
   end if;
   v_zone := public.delivery_zone_for_point(p_lat, p_lng);
-  -- The area name is only given when the zone leaves exactly one active area to choose from.
-  if v_zone is not null then
+  -- The area name is only given inside the owner-drawn zone, and only when exactly one active area sits in it.
+  -- Outside the zone the point could be anywhere, so no area is named.
+  if v_zone = 'inside' then
     select count(*) into v_n from public.delivery_areas where active and zone = v_zone;
     if v_n = 1 then select name into v_area from public.delivery_areas where active and zone = v_zone; end if;
   end if;
