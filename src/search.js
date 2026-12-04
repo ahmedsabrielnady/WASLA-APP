@@ -52,9 +52,9 @@ export function similarity(a, b) {
 // A trailing plural or feminine ending is optional: حلة and حلل, زيتونة and زيتون, should meet in the middle.
 // Only words long enough to survive it are trimmed, so a short word never collapses into a single letter.
 function lightStem(word) {
-  if (word.length < 4) return word;
+  if (word.length < 3) return word;
   const cut = word.replace(/(ات|ون|ين|ان|ها|هم|ه)$/u, "");
-  return cut.length >= 3 ? cut : word;
+  return cut.length >= 2 ? cut : word;
 }
 
 // Score one item against the typed words. Higher is better; 0 means no match at all.
@@ -82,6 +82,8 @@ export function scoreItem(query, fields) {
       if (token.length >= 3 && w.includes(token)) { best = Math.max(best, 50); continue; }
       // A singular against a plural, or one letter missing: حلة -> حلل, ستانليس -> ستانلس.
       if (lightStem(w) === lightStem(token)) { best = Math.max(best, 45); continue; }
+      // Same word but for its last letter: حلة and حلل, a pot set against a laundry basket's سلة.
+      if (w.length >= 3 && token.length >= 3 && w.slice(0, -1) === token.slice(0, -1)) { best = Math.max(best, 48); continue; }
       const short = Math.min(w.length, token.length);
       if (short >= 3) {
         const sim = similarity(token, w);

@@ -49,7 +49,13 @@ export async function onRequest(context) {
   const clean = path.replace(/\/+$/, "") || "/";
   // Anything with a file extension is a real file (or missing, and the asset server answers for it).
   const lastSegment = clean.slice(clean.lastIndexOf("/") + 1);
-  if (PLAIN_PAGES.has(clean) || clean.startsWith("/api/") || lastSegment.includes(".")) return context.next();
+  if (PLAIN_PAGES.has(clean) || clean.startsWith("/api/")) return context.next();
+  // A file address answers only when the file is really there. Anything else is a 404, never the app shell.
+  if (lastSegment.includes(".")) {
+    const asset = await context.env.ASSETS.fetch(new Request(url.toString(), { method: "GET", redirect: "manual" }));
+    if (asset.status === 200 || asset.status === 304) return asset;
+    return notFound();
+  }
   if (CLEAN_PAGES.has(clean)) {
     // The asset server answers the clean address with the real page; when it redirects instead, follow it once here
     // rather than sending the browser back into this worker.
