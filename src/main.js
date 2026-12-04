@@ -169,6 +169,7 @@ function offerTicker() {
 const SVGH = (b) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
 const BELL_SVG = SVGH('<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
 const MOON_SVG = SVGH('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>');
+const ASSIST_SVG = SVGH('<path d="M12 3.5l1.7 4.3 4.3 1.7-4.3 1.7L12 15.5l-1.7-4.3L6 9.5l4.3-1.7z"/><path d="M18 16.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/>');
 const SUN_SVG = SVGH('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>');
 function isDarkTheme() { return document.documentElement.getAttribute("data-theme") === "dark"; }
 function setTheme(mode) {
@@ -231,6 +232,7 @@ function header() {
       <div class="hdr-end">
         <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(getLang() === "en" ? "Shibin" : CONFIG.appCity)}</span></span>
         ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? `<b class="hdr-count" aria-hidden="true">${unread > 9 ? "9+" : unread}</b>` : ""}</button>` : ""}
+        <button class="hdr-icon hdr-assist" data-action="assist-open" aria-label="مساعد وصلة" title="مساعد وصلة">${ASSIST_SVG}</button>
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
           ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
@@ -1941,7 +1943,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
         ${def ? `<input type="hidden" data-store-aisle="${sectorKey}" value="${escapeHTML(aisleNow || groupAisles)}">` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
-        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? `لسه مفيش منتجات في ${escapeHTML(group.label)}` : `مفيش حاجة بالاسم ده في ${escapeHTML(def ? def.title : title)}`}</strong><p>${group && !searching ? `الأصناف اللي مش متسجلة في القسم ده بتظهر في ${escapeHTML(def ? def.title : title)} كله.` : "جرّب كلمة تانية، أو اختار قسم من الأقسام اللي فوق."}</p>${group && !searching ? `<button type="button" class="btn btn-outline btn-small" data-action="store-all" data-category="${escapeHTML(sectorKey)}">اعرض كل ${escapeHTML(def ? def.title : title)}</button>` : ""}${searching ? `<div class="grp-bar grp-bar-flat">${SECTORS.filter((sec) => ["market", "shop", "food"].includes(sec.code)).map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div>` : ""}</div>` : ""}
+        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? `لسه مفيش منتجات في ${escapeHTML(group.label)}` : `مفيش حاجة بالاسم ده في ${escapeHTML(def ? def.title : title)}`}</strong><p>${group && !searching ? `الأصناف اللي مش متسجلة في القسم ده بتظهر في ${escapeHTML(def ? def.title : title)} كله.` : "جرّب كلمة تانية، أو اختار قسم من الأقسام اللي فوق."}</p>${group && !searching ? `<button type="button" class="btn btn-outline btn-small" data-action="store-all" data-category="${escapeHTML(sectorKey)}">اعرض كل ${escapeHTML(def ? def.title : title)}</button>` : ""}</div>` : ""}
         ${searching && ss?.fuzzy && items.length ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : ""}
       </div>`;
   const tiles = showTiles ? `<div class="grp-grid">${def.groups.map((g) => `<button type="button" class="grp-tile" data-aisle-ico="${escapeHTML(g.aisles[0] === "none" ? "other" : g.aisles[0])}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}"><span class="grp-art product-art">${aisleArt(g.aisles[0] === "none" ? "other" : g.aisles[0])}</span><strong>${escapeHTML(g.label)}</strong>${g.sub ? `<small>${escapeHTML(g.sub)}</small>` : ""}</button>`).join("")}</div>` : "";
@@ -2817,7 +2819,6 @@ function assistantView() {
       <button type="button" class="assist-support" data-action="assist-support">كلم حد من الدعم</button>
     </section>` : "";
   return `
-    <button type="button" class="assist-fab" data-action="assist-open" aria-label="افتح مساعد وصلة" ${a.open ? "hidden" : ""}>مساعد وصلة</button>
     ${panel}`;
 }
 
