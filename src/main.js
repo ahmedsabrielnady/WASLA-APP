@@ -1825,13 +1825,35 @@ function storeHeadCard(title) {
 
 // Seller names already loaded for the shelves in view, so the filter never needs an extra request.
 // A seller only appears where that seller actually has something to show.
-// One key per browser session, so repeat views from the same phone in the same visit count once.
+// A visitor is a browser, not a visit. The device half survives reloads and coming back next week,
+// the visit half keeps one count per product per visit, and the pair is the single dedupe key.
+const VISITOR_DEVICE_KEY = "wasla.device";
 function visitorKey() {
   try {
-    let k = sessionStorage.getItem("wasla.visitor");
-    if (!k) { k = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem("wasla.visitor", k); }
-    return k;
+    let device = localStorage.getItem(VISITOR_DEVICE_KEY);
+    if (!device) {
+      device = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `d-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(VISITOR_DEVICE_KEY, device);
+    }
+    let visit = sessionStorage.getItem("wasla.visitor");
+    if (!visit) {
+      visit = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `s-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      sessionStorage.setItem("wasla.visitor", visit);
+    }
+    return `${device}.${visit}`;
   } catch { return ""; }
+}
+
+// The offers board reads these: a sector opened, something added to a cart, an order placed.
+// Each one counts once per visit, so a person tapping back and forth is one person, not five.
+const trackedThisVisit = new Set();
+function trackEvent(kind, target) {
+  const id = String(target ?? "").trim().slice(0, 60);
+  if (!id) return;
+  const key = `${kind}:${id}`;
+  if (trackedThisVisit.has(key)) return;
+  trackedThisVisit.add(key);
+  dataApi.recordView(kind, id, visitorKey());
 }
 
 function sellersForCategory(category, aisleScope = null) {
@@ -3145,6 +3167,7 @@ function openSectorPage(code) {
   state.activeSector = code;
   state.search = "";
   state.view = "sector";
+  trackEvent("sector", code);
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -3738,6 +3761,7 @@ async function submitOrder(form) {
       idempotencyKey: state.pendingOrderIdempotencyKey
     });
     const record = Array.isArray(result) ? result[0] : result;
+    trackEvent("order", state.pendingService.sector);
     let geoSaveError = "";
     if (record?.out_order_id) {
       try {
@@ -3911,6 +3935,7 @@ root.addEventListener("click", async (event) => {
           if (!existing && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
           state.carts[category] = existing ? lines.map((line) => (line === existing ? fresh : line)) : [...lines, fresh];
           persistCart(category);
+          trackEvent("cart", product.id);
           state.psheet = null;
           const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
           if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
@@ -4250,7 +4275,7 @@ root.addEventListener("click", async (event) => {
         const lines = state.carts[category] || [];
         const key = button.dataset.key || lineKey({ id: product.id });
         const existing = lines.find((line) => lineKey(line) === key);
-        if (!existing && delta > 0) { state.popProduct = String(product.id); setTimeout(() => { state.popProduct = null; }, 700); }
+        if (!existing && delta > 0) { state.popProduct = String(product.id); setTimeout(() => { state.popProduct = null; }, 700); trackEvent("cart", product.id); }
         let next;
         if (isWeightProduct(product)) {
           if (!existing) throw new Error("اختر الوزن والخيارات الأول.");
@@ -5258,6 +5283,7 @@ root.addEventListener("submit", async (event) => {
         render();
         await dataApi.acceptRequiredConsents();
         placed = await dataApi.placeCartOrder(lines, addr, courierNote ? `ملاحظة للمندوب: ${courierNote}` : null);
+        trackEvent("order", category);
         if (point) {
           let failed = 0;
           for (const row of (Array.isArray(placed) ? placed : [])) {
@@ -5887,6 +5913,7 @@ async function init() {
   if (state.view === "sector") {
     prefetchCustomerData();
     const code = state.activeSector;
+    trackEvent("sector", code);
     if (["market", "shop", "food", "clinic"].includes(code) && !Array.isArray(state.products)) {
       state.sectorLoading = true;
       render();
