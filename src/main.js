@@ -104,6 +104,7 @@ const state = {
   operationsServices: [],
   operationsCoverage: [],
   operationsOffers: [],
+  analytics: null,
   commissionErrors: null,
   activeOffer: null,
   operationsSaving: false,
@@ -2567,6 +2568,7 @@ function operationsView() {
     saving: state.operationsSaving,
     approvalDrafts: state.approvalDrafts,
     offers: state.operationsOffers,
+    analytics: state.analytics,
     commissionErrors: state.commissionErrors,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
@@ -3441,6 +3443,7 @@ async function refreshOperations() {
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
     try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
+    try { state.analytics = state.profile?.role === "admin" ? await dataApi.getAdminAnalytics(30) : null; } catch { state.analytics = null; }
     try { state.deliveryQueue = await dataApi.getDeliveryQueue(); } catch { state.deliveryQueue = null; }
     await loadCash();
     try { state.promoStatus = state.profile?.role === "admin" ? await dataApi.getDeliveryPromoStatus() : null; } catch { state.promoStatus = null; }
@@ -6083,6 +6086,7 @@ async function init() {
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
+      try { state.analytics = state.profile?.role === "admin" ? await dataApi.getAdminAnalytics(30) : null; } catch { state.analytics = null; }
       try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
       if (CONFIG.returnsEnabled) { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     } catch (error) {
