@@ -2928,3 +2928,6 @@ html[data-theme=dark] .an-num { color: #7ee0b0; }
 .coming-soon .empty-state p { margin: 0; color: var(--muted, #6b7580); }
 .support-recover { margin-top: 10px; line-height: 1.7; }
 .support-recover a { font-weight: 700; }
+
+.hm-tile .hm-soon { font-size: 10.5px; font-weight: 700; color: #3f5247; background: #e7efe9; padding: 1px 8px; border-radius: 999px; margin-top: -3px; }
+html[data-theme=dark] .hm-tile .hm-soon { background: #2a3a30; color: #cfe3d6; }
