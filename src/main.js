@@ -290,8 +290,8 @@ function sectorComingSoon(code) {
   return Boolean(state.sectorAvail) && state.sectorAvail[code] === false;
 }
 
-function comingSoonPanel(title, eyebrow = "") {
-  return `<section class="page-panel store-panel coming-soon" data-capability="coming-soon">
+function comingSoonPanel(title, capability = "coming-soon") {
+  return `<section class="page-panel store-panel coming-soon" data-capability="${capability}">
     <div class="empty-state"><span class="support-soon-tag">قريبًا</span><strong>${escapeHTML(title)} قريبًا</strong><p>بنجهّز الخدمة دي، وهتفتح أول ما تكون جاهزة. تقدر تطلب من باقي الأقسام دلوقتي.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div>
   </section>`;
 }
@@ -1029,10 +1029,10 @@ function doctorCards() {
 }
 
 function clinicSection() {
-  if (sectorComingSoon("clinic")) return comingSoonPanel("حجز العيادات");
+  if (sectorComingSoon("clinic")) return comingSoonPanel("حجز العيادات", "clinic-booking-unavailable");
   if (!Array.isArray(state.doctors) || !state.doctors.length) return "";
   if (!CONFIG.clinicBookingEnabled) {
-    return comingSoonPanel("حجز العيادات");
+    return comingSoonPanel("حجز العيادات", "clinic-booking-unavailable");
   }
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const slotOptions = state.clinicSlots.length
