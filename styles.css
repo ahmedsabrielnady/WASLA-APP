@@ -1337,6 +1337,17 @@ section[hidden] { display: none !important; }
 .today-body { display: grid; gap: 4px; }
 .today-body small { color: var(--muted); }
 .today-row .btn { grid-column: 1 / -1; min-height: 44px; }
+/* Merchant commission statement */
+.commission-stats { grid-template-columns: repeat(2, 1fr); }
+.commission-list { display: grid; gap: 10px; }
+.commission-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+.commission-row.is-cancelled { opacity: .62; }
+.commission-main { display: grid; gap: 4px; min-width: 0; }
+.commission-main strong { font-size: 15px; color: var(--navy); }
+.commission-main small { color: var(--muted); font-size: 12px; }
+.commission-figures { display: grid; gap: 4px; text-align: left; white-space: nowrap; }
+.commission-figures span { font-weight: 800; color: var(--green-dark); }
+.commission-figures small { color: var(--muted); font-size: 12px; }
 .chip-filter { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
 .chip-filter::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-weight: 800; font-size: 13px; min-height: 44px; padding: 0 16px; border-radius: 999px; white-space: nowrap; }

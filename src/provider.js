@@ -65,6 +65,48 @@ function salesSection(orders) {
     '<p class="ops-muted">الأرقام من طلباتك الظاهرة هنا. عمولة وصلة بتتحسب عند اكتمال الطلب وبتظهر في كشف الحساب، مش مخصومة من الأرقام دي.</p></section>';
 }
 
+const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+function monthLabel(value) {
+  const m = String(value || "").match(/^(\d{4})-(\d{2})$/);
+  if (!m) return "الشهر ده";
+  return (MONTHS_AR[Number(m[2]) - 1] || "الشهر ده") + " " + m[1];
+}
+
+// The merchant's own statement: this month's orders, what they sold, the platform's cut and
+// what is left for him. A record only — nothing is collected or transferred from this screen.
+function commissionSection(statement) {
+  const head = '<div class="section-heading"><div><span class="eyebrow">حسابك</span><h2>كشف الحساب</h2></div></div>';
+  if (!statement || typeof statement !== "object") {
+    return '<section class="ops-section commission-section">' + head + '<p class="ops-muted">كشف الحساب بيظهر هنا أول ما يبدأ يجيلك طلبات.</p></section>';
+  }
+  const rows = Array.isArray(statement.rows) ? statement.rows : [];
+  const rate = Number(statement.rate_bp) > 0 ? Number(statement.rate_bp) / 100 : 1;
+  const list = rows.length
+    ? '<div class="commission-list">' + rows.map((r) => {
+        const cancelled = String(r.status) === "cancelled" || String(r.commission_status) === "reversed";
+        const commission = Number(r.commission_egp) || 0;
+        return '<article class="commission-row' + (cancelled ? " is-cancelled" : "") + '">' +
+          '<div class="commission-main"><strong>' + e(r.ref || "طلب") + '</strong>' +
+          '<span class="status-pill">' + e(cancelled ? "اتلغى" : statusLabel(r.status)) + '</span>' +
+          '<small>' + e(formatDate(r.at)) + '</small></div>' +
+          '<div class="commission-figures"><span>' + e(formatEGP(Number(r.value_egp) || 0)) + '</span>' +
+          '<small>عمولة ' + e(formatEGP(commission)) + '</small></div>' +
+          '</article>';
+      }).join("") + '</div>'
+    : '<div class="empty-state"><strong>مفيش طلبات الشهر ده</strong><p>أول ما يوصلك طلب هيتسجل هنا هو وعمولته.</p></div>';
+
+  return '<section class="ops-section commission-section">' + head +
+    '<p class="ops-muted">كشف ' + e(monthLabel(statement.month)) + ' — عمولة وصلة ' + e(String(rate)) + '٪ من قيمة الطلب.</p>' +
+    '<div class="stats-grid commission-stats">' +
+    '<div class="stat-card"><span>طلبات الشهر</span><strong>' + (Number(statement.orders) || 0) + '</strong></div>' +
+    '<div class="stat-card"><span>إجمالي المبيعات</span><strong>' + e(formatEGP(Number(statement.sales_egp) || 0)) + '</strong></div>' +
+    '<div class="stat-card"><span>عمولة وصلة</span><strong>' + e(formatEGP(Number(statement.commission_egp) || 0)) + '</strong></div>' +
+    '<div class="stat-card"><span>المستحق من المكتمل</span><strong>' + e(formatEGP(Number(statement.due_egp) || 0)) + '</strong></div>' +
+    '</div>' + list +
+    '<p class="ops-muted">العمولة بتتسجل أول ما الطلب يتعمل، وبتتشال لو الطلب اتلغى. الكشف ده سجل بس: مفيش أي مبلغ بيتحصّل أو بيتحوّل من هنا.</p></section>';
+}
+
 function providerFilterBar(active, orders) {
   const n = filterProviderOrders(orders, "needs_reply").length;
   const opts = [["", "الكل"], ["needs_reply", "تحتاج رد" + (n ? " (" + n + ")" : "")], ["active", "نشطة"], ["done", "مكتملة"]];
@@ -159,7 +201,7 @@ export function renderProviderView(options = {}) {
     '<div class="stat-card"><span>الطلبات المسندة النشطة</span><strong>' + assigned + '</strong></div>' +
     '<div class="stat-card"><span>الطلبات المكتملة</span><strong>' + completed + '</strong></div>' +
     offeredStat +
-    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) : "") + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
+    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) + commissionSection(options.statement) : "") + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
     providerFilterBar(filterKey, orders) + (shownOrders.length ? '<div class="provider-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>' + (orders.length ? 'مفيش طلبات بالتصفية دي' : 'لا توجد طلبات مسندة إليك حاليًا') + '</strong><p>ستظهر الطلبات هنا بعد إسنادها من فريق وصلة.</p></div>') +
     '</section></section>';
 }

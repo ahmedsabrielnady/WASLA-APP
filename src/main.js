@@ -113,6 +113,7 @@ const state = {
   returnTo: null,
   authNotice: "",
   commissionErrors: null,
+  commissionStatement: null,
   activeOffer: null,
   operationsSaving: false,
   latestInviteCode: "",
@@ -1488,8 +1489,10 @@ async function loadHealthWork() {
   const provider = state.providerRecord;
   state.healthWork = null;
   state.merchantProducts = null;
+  state.commissionStatement = null;
   if (provider?.id && provider.kind === "merchant") {
     try { state.merchantProducts = await dataApi.getMyProducts(provider.id); } catch { state.merchantProducts = null; }
+    try { state.commissionStatement = await dataApi.merchantCommissionStatement(); } catch { state.commissionStatement = null; }
     try { state.merchantViews = await dataApi.getMerchantViewStats(); } catch { state.merchantViews = null; }
     try { state.merchantTop = await dataApi.getMerchantTopProducts(5); } catch { state.merchantTop = []; }
   }
@@ -2771,6 +2774,7 @@ function providerView() {
     provider: state.providerRecord,
     orders: state.providerOrders,
     products: state.merchantProducts,
+    statement: state.commissionStatement,
     limit: (state.listLimits && state.listLimits.providerOrders) || ORDERS_PAGE_SIZE,
     preview: CONFIG.isPublicPreview,
     saving: state.providerSaving,
