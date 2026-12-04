@@ -523,7 +523,7 @@ export function renderPaymentBoard(sum) {
       <div class="stat-card"><span>اتحصل نقدًا</span><strong>${egp(t.collected_egp)}</strong></div>
       <div class="stat-card"><span>لسه مفتوح</span><strong>${egp(t.open_egp)}</strong></div>
     </div>
-    <p class="an-hint">${Number(t.corrected_count) || 0} طلب اتعدّل مبلغه يدويًا · ${Number(t.reversed_count) || 0} اتلغى بعد التحصيل ومحتاج مراجعة · ${egp(t.void_egp)} اتلغى قبل الدفع.</p>
+    <p class="an-hint">${Number(t.corrected_count) || 0} طلب اتعدّل مبلغه يدويًا · ${Number(t.reversed_count) || 0} اتلغى بعد التحصيل (${egp(t.reversed_egp)}) ومحتاج مراجعة، مش محسوب في المحصّل · ${egp(t.void_egp)} اتلغى قبل الدفع.</p>
     <h3 class="pay-sub">كل يوم</h3>
     <div class="pay-table-wrap"><table class="pay-table"><thead><tr><th>اليوم</th>${head}</tr></thead><tbody>${dayRows || '<tr><td colspan="5">لا طلبات.</td></tr>'}</tbody></table></div>
     <h3 class="pay-sub">كل متجر</h3>
