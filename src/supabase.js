@@ -972,7 +972,7 @@ export const dataApi = {
     if (!user?.id) throw new Error("تعذر التحقق من حساب مقدم الخدمة.");
 
     const providerQuery = new URLSearchParams({
-      select: "id,kind,display_name,specialty,area,approved,active,is_test,delivery_fee_egp,store_slug",
+      select: "id,kind,display_name,specialty,area,approved,active,is_test,delivery_fee_egp,delivery_mode,store_slug",
       user_id: `eq.${user.id}`,
       limit: "1"
     });
@@ -2253,6 +2253,13 @@ export const dataApi = {
       const rows = await request(`/rest/v1/providers?${new URLSearchParams({ select: "id,delivery_fee_egp", id: `in.(${list.join(",")})` })}`, { token: session.access_token });
       return Object.fromEntries((Array.isArray(rows) ? rows : []).map((row) => [String(row.id), Number(row.delivery_fee_egp) || 0]));
     } catch { return {}; }
+  },
+
+  async setMerchantDeliveryMode(mode) {
+    assertLiveWritesAllowed("طريقة التوصيل");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/merchant_set_delivery_mode", { method: "POST", token: session.access_token, body: { p_mode: String(mode) } });
   },
 
   async setMerchantDeliveryFee(fee) {

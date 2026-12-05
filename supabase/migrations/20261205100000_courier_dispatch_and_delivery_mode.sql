@@ -1,0 +1,34 @@
+-- Store orders get a courier without anyone typing an assignment.
+-- Applied to PROD from the dashboard; kept here so the repository matches the database.
+--
+-- providers.delivery_mode ('merchant' | 'wasla', null = merchant): the merchant says in his own panel
+-- whether he delivers himself or Wasla sends a courier. Nothing dispatches for a merchant who delivers
+-- himself, and a null value never dispatches.
+--
+-- orders_auto_dispatch (AFTER UPDATE OF status ON public.orders): when sector='store', the provider's
+-- delivery_mode='wasla', status becomes 'in_progress' (the real "ready for pickup" state in the code) and
+-- the order has no open delivery_requests row, it inserts one with order_id so the delivery is linked to
+-- the order. Errors are swallowed so an order status change can never fail because of dispatch.
+--
+-- Courier chat (chat-keyed, Telegram user id, no password):
+--   courier_chat_status(chat_id, ref, to)  -> 'ok:<ref>:<status>' | not-courier | not-yours | not-found | bad-state
+--   courier_claim_delivery(chat_id, ref)   -> first to press «استلمت» takes it; later presses get 'taken'
+--   courier_chat_collect(chat_id, ref, amount) -> records what the courier actually collected
+-- Order of work on «تم التسليم»: the delivery_payments row is recorded first because trigger
+-- delivery_block_delivered_pending_cash refuses a delivered request with no collection; then the order
+-- moves in_progress -> out_for_delivery -> done with order_events rows.
+--
+-- order_status_transitions actor_scope widened to include 'courier', with exactly two rows:
+--   in_progress -> out_for_delivery (picked up) and out_for_delivery -> done (delivered). Nothing else.
+--
+-- delivery_payments.cash_mismatch: true when the amount the courier typed differs from amount_due_egp,
+-- in either direction. The console flags it; nobody corrects the number automatically.
+-- provider_telegram.pending_cash_ref / pending_cash_at: the chat is waiting for the courier to type an
+-- amount after pressing «قبضت مبلغ مختلف».
+--
+-- telegram_send_buttons / telegram_send_claim / telegram_answer_callback send the inline keyboard
+-- (dc:<ref> claim, dr:<ref>:picked_up, dr:<ref>:delivered, dcash:<ref> different amount).
+-- merchant_set_delivery_mode(text): the merchant's own control, security definer, authenticated only.
+-- telegram-hook edge function + intake_config.webhook_secret: Telegram pushes updates to the function
+-- instead of the removed telegram-poll cron job.
+

@@ -1644,6 +1644,14 @@ function merchantProductsSection() {
         ${Number(state.providerRecord?.delivery_fee_egp) > 0 ? "" : '<p class="muted ret-note">رسوم التوصيل دلوقتي صفر، يعني العميل هيشوف «بدون رسوم» ومش هيدفع حاجة للمندوب.</p>'}
         <button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ رسوم التوصيل</button>
       </form>
+      <form class="delivery-fee-form" data-form="merchant-delivery-mode" novalidate>
+        <p class="muted">مين يوصّل طلباتك؟ لو اخترت وصلة، أول ما الطلب يبقى جاهز بيتبعت تلقائي للمناديب المتاحين على تليجرام، وأول مندوب يستلمه هو اللي بيوصّله ويحصّل الفلوس.</p>
+        <label>التوصيل<select name="mode">
+          <option value="merchant" ${(state.providerRecord?.delivery_mode || "merchant") === "merchant" ? "selected" : ""}>أنا بوصّل بنفسي</option>
+          <option value="wasla" ${state.providerRecord?.delivery_mode === "wasla" ? "selected" : ""}>وصلة تبعت مندوب</option>
+        </select></label>
+        <button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ طريقة التوصيل</button>
+      </form>
       ${productImportCard(disabled)}
       <form data-form="product-add" novalidate>
         <label>اسم المنتج<input name="name" maxlength="120" required></label>
@@ -5668,6 +5676,17 @@ root.addEventListener("submit", async (event) => {
         await dataApi.setMerchantDeliveryFee(data.get("fee"));
         await loadHealthWork();
         showToast("تم حفظ رسوم التوصيل.", "success");
+      });
+      render();
+    }
+    if (form.dataset.form === "merchant-delivery-mode") {
+      if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
+      const data = new FormData(form);
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.setMerchantDeliveryMode(data.get("mode"));
+        await loadHealthWork();
+        showToast(data.get("mode") === "wasla" ? "تم الحفظ. طلباتك الجاهزة هتتبعت للمناديب." : "تم الحفظ. إنت اللي هتوصّل طلباتك.", "success");
       });
       render();
     }
