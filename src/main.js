@@ -2936,18 +2936,28 @@ function recoverySupportLine() {
 }
 
 function passwordResetModal() {
+  // Almost every account here signs up with a phone number and no mailbox, so the phone route leads.
+  // The email form stays, but under it, for the accounts that did add an email.
+  const dial = supportDial(state.supportPhone);
   return `
     <div class="modal-backdrop" data-action="backdrop">
       <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="reset-title">
         <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
         <span class="eyebrow">استعادة الحساب</span>
         <h2 id="reset-title">نسيت كلمة المرور؟</h2>
-        <p class="modal-subtitle">سنرسل رابطًا آمنًا لإعادة تعيين كلمة المرور إلى بريدك الإلكتروني.</p>
+        ${dial ? `<div class="recover-help">
+          <strong>حسابك برقم الموبايل؟</strong>
+          <p>كلّم الدعم وهو بيرجّعلك الدخول. الرقم: <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi></p>
+          <div class="recover-help-actions">
+            <a class="btn btn-primary" href="tel:${dial.tel}">اتصل بالدعم</a>
+            <a class="btn btn-secondary" href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a>
+          </div>
+        </div>
+        <p class="modal-subtitle">ولو حاطط بريد إلكتروني على حسابك، تقدر تاخد رابط الاستعادة عليه من هنا.</p>` : `<p class="modal-subtitle">سنرسل رابطًا آمنًا لإعادة تعيين كلمة المرور إلى بريدك الإلكتروني.</p>`}
         <form data-form="password-reset" novalidate>
           <label>البريد الإلكتروني<input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
-          <button class="btn btn-primary btn-block" type="submit">إرسال رابط الاستعادة</button>
+          <button class="btn btn-outline btn-block" type="submit">إرسال رابط الاستعادة على البريد</button>
         </form>
-        ${recoverySupportLine()}
       </section>
     </div>
   `;
