@@ -1,0 +1,12 @@
+-- An order nobody answers is the customer giving up quietly, so the console counts the wait and the owner hears once.
+-- Applied to PROD from the dashboard; kept here so the repository matches the database.
+--
+-- orders.wait_alerted_at: when the owner was told about this order waiting. One alert per order, never repeated.
+-- order_wait_alert_sweep(): for every order still in 'new' after 30 minutes, sends the owner one Telegram line
+--   («طلب مستني رد من X دقيقة» + ref + sector), writes an in-app notification for admin/staff, and stamps
+--   wait_alerted_at. It never cancels an order and never changes a status. Errors on the send are swallowed so a
+--   sweep can never fail because Telegram is down.
+-- cron job order-wait-alerts every 5 minutes calls it.
+-- notifications_kind_check widened with 'order_waiting'.
+-- Console: the order card shows «مستني رد من X دقيقة» for a new order and turns into a warning chip past 30.
+

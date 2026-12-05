@@ -697,6 +697,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   gap: 7px 12px;
   font-size: 12px;
   color: #65766e;
+  /* Arabic-Indic digits sit tight against each other at 12px in Alexandria, so a date reads as one blob.
+     A little tracking and tabular figures keep «٤:٣٦» and «١٢٠ ج.م.» legible. */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4px;
 }
 .ops-action-area {
   border-top: 1px solid var(--line);

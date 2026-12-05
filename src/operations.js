@@ -29,6 +29,24 @@ function operationProviderName(providerId, providers) {
     : provider.display_name;
 }
 
+// An order that nobody answered is the customer giving up quietly. The console says how long it has waited;
+// nothing is cancelled and no status is changed from here.
+const WAIT_ALERT_MINUTES = 30;
+
+function waitingMinutes(order) {
+  if (!order || order.status !== "new" || !order.created_at) return null;
+  const ms = Date.now() - new Date(order.created_at).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  return Math.floor(ms / 60000);
+}
+
+function waitingChip(order) {
+  const mins = waitingMinutes(order);
+  if (mins === null) return "";
+  if (mins < WAIT_ALERT_MINUTES) return `<span class="ops-muted">مستني رد من ${mins} دقيقة</span>`;
+  return `<span class="ops-chip-warn">مستني رد من ${mins} دقيقة — عدّى ${WAIT_ALERT_MINUTES} دقيقة</span>`;
+}
+
 function renderOrderCard(order, providers, canWrite) {
   const transitions = ({
     new: [["confirmed", "تأكيد الطلب"], ["cancelled", "إلغاء"]],
@@ -114,6 +132,7 @@ function renderOrderCard(order, providers, canWrite) {
         <span>العنوان: ${escapeHTML(address)}</span>
         <span>مقدم الخدمة: ${escapeHTML(provider)}</span>
         ${order.customer_reachable === false ? '<span class="ops-chip-warn">العميل مش متابع على تليجرام — إشعارات الطلب مش هتوصله</span>' : ""}
+        ${waitingChip(order)}
       </div>
       <div class="ops-action-area">
         ${statusActions}
