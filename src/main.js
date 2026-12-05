@@ -113,6 +113,7 @@ const state = {
   analytics: null,
   paymentSummary: null,
   returnTo: null,
+  afterAuthModal: null,
   authNotice: "",
   commissionErrors: null,
   commissionStatement: null,
@@ -3929,6 +3930,11 @@ async function afterLogin() {
     }
   } else if (["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) {
     await refreshProvider();
+  } else if (state.afterAuthModal === "custom-request" && state.profile?.role === "customer") {
+    state.afterAuthModal = null;
+    state.authNotice = "";
+    state.modal = "custom-request";
+    render();
   } else if (state.returnTo === "orders" && state.profile?.role === "customer") {
     state.returnTo = null;
     state.authNotice = "";
@@ -4609,7 +4615,6 @@ root.addEventListener("click", async (event) => {
       render();
     }
     else if (action === "open-custom-request") {
-      if (!state.user) { state.modal = "auth"; render(); showToast("سجل الدخول الأول عشان نبعت الطلب.", "info"); return; }
       state.modal = "custom-request";
       render();
     }
@@ -6279,11 +6284,24 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "custom-request") {
       if (CONFIG.isPublicPreview) throw new Error("اطلب أي حاجة متوقف في نسخة المعاينة.");
-      if (!state.user) { state.modal = "auth"; render(); throw new Error("سجل الدخول الأول."); }
       const values = Object.fromEntries(new FormData(form).entries());
+      const pickedPhotos = Array.from(form.querySelector('input[name="photos"]')?.files || []).slice(0, 2);
+      if (!state.user) {
+        // Nothing the customer wrote is thrown away: the words, the area and the photo wait for the sign-in.
+        customDraft.pending = {
+          body: String(values.body || ""),
+          area: String(values.area || ""),
+          address: String(values.address || ""),
+          files: pickedPhotos.length ? pickedPhotos : (customDraft.pending?.files || [])
+        };
+        state.afterAuthModal = "custom-request";
+        openAuth("login");
+        showToast("طلبك محفوظ. سجل دخولك وهنرجعه لك على طول.", "info");
+        return;
+      }
       const body = String(values.body || "").trim();
       if (body.length < 4) throw new Error("اكتب اللي محتاجه.");
-      const photos = Array.from(form.querySelector('input[name="photos"]')?.files || []).slice(0, 2);
+      const photos = pickedPhotos.length ? pickedPhotos : (customDraft.pending?.files || []).slice(0, 2);
       const voiceFile = form.querySelector('input[name="voice_file"]')?.files?.[0] || null;
       await runWithBusyState(state, async () => {
         render();
@@ -6321,6 +6339,7 @@ root.addEventListener("submit", async (event) => {
         customDraft.audioBlob = null;
         customDraft.audioSeconds = 0;
         customDraft.recording = false;
+        customDraft.pending = null;
         state.modal = null;
         try { state.customRequests = await dataApi.customRequestMine(); } catch { /* shown on next load */ }
         state.view = "orders";
@@ -6845,12 +6864,20 @@ async function init() {
     try { await ensureGuestSectorData(code); } catch { /* the screen stays browsable */ }
     render();
   } else if (state.view === "orders" && !state.user) {
-    // A link to the orders opened by someone who is not signed in: ask them to sign in, then bring them back.
-    state.view = "home";
-    state.returnTo = "orders";
-    state.authNotice = "سجّل دخولك عشان تشوف طلباتك.";
-    state.authMode = "login";
-    state.modal = "auth";
+    // A shared tracking link opened cold: a signed-in visitor whose session has not finished restoring must
+    // never be shown a sign-in screen. Only a visitor with no stored session at all is asked to sign in.
+    if (authApi.getSession()) {
+      try { await loadAccount(); } catch { /* the orders screen shows its own empty state */ }
+      state.view = state.profile?.role === "customer" ? "orders" : "home";
+      state.returnTo = state.view === "orders" ? "orders" : null;
+      render();
+    } else {
+      state.view = "home";
+      state.returnTo = "orders";
+      state.authNotice = "سجّل دخولك عشان تشوف طلباتك.";
+      state.authMode = "login";
+      state.modal = "auth";
+    }
   } else if (state.view === "orders" && state.profile?.role !== "customer") {
     state.view = "home";
   }

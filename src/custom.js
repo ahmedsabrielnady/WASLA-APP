@@ -16,7 +16,7 @@ export const CUSTOM_STATUS_LABEL = Object.freeze({
 });
 
 // The recording lives outside the rendered state so a re-render does not throw it away.
-export const customDraft = { audioBlob: null, audioSeconds: 0, recording: false, recorder: null, startedAt: 0 };
+export const customDraft = { audioBlob: null, audioSeconds: 0, recording: false, recorder: null, startedAt: 0, pending: null };
 
 export function customRequestCard() {
   return '<section class="ops-section custom-cta">' +
@@ -28,6 +28,7 @@ export function customRequestCard() {
 
 export function customRequestModal(state) {
   const recording = customDraft.recording;
+  const pending = customDraft.pending || {};
   const recorded = customDraft.audioBlob ? customDraft.audioSeconds : 0;
   return `
     <div class="modal-backdrop" data-action="backdrop">
@@ -38,7 +39,7 @@ export function customRequestModal(state) {
         <p class="modal-subtitle">أي حاجة في شبين، حتى من محل مش على وصلة. بنسعّرها ونرجعلك قبل ما ننفذ.</p>
         <form data-form="custom-request" novalidate>
           <label>محتاج إيه؟
-            <textarea name="body" required minlength="4" maxlength="800" rows="3" placeholder="مثال: شاحن آيفون من محل الموبايلات اللي في شارع الجمهورية"></textarea>
+            <textarea name="body" required minlength="4" maxlength="800" rows="3" placeholder="مثال: شاحن آيفون من محل الموبايلات اللي في شارع الجمهورية">${escapeHTML(String(pending.body || ""))}</textarea>
           </label>
           <label>صور (اختياري، حتى صورتين)
             <input name="photos" type="file" accept="image/*" multiple>
@@ -52,12 +53,14 @@ export function customRequestModal(state) {
             <input name="voice_file" type="file" accept="audio/*">
           </div>
           <label>المنطقة
-            <input name="area" type="text" maxlength="60" placeholder="مثال: شبين القناطر">
+            <input name="area" type="text" maxlength="60" placeholder="مثال: شبين القناطر" value="${escapeHTML(String(pending.area || ""))}">
           </label>
           <label>العنوان أو أقرب علامة
-            <input name="address" type="text" maxlength="120" placeholder="الشارع أو المكان اللي نسلم فيه">
+            <input name="address" type="text" maxlength="120" placeholder="الشارع أو المكان اللي نسلم فيه" value="${escapeHTML(String(pending.address || ""))}">
           </label>
           <p class="custom-fee">التوصيل: بنحدده مع السعر قبل التنفيذ، ومش بننفذ حاجة قبل ما توافق.</p>
+          ${state.user ? "" : '<p class="ops-muted custom-auth-note">اكتب طلبك براحتك. هنسألك تسجل دخول لحظة الإرسال بس، وكل اللي كتبته هيفضل زي ما هو.</p>'}
+          ${pending.files && pending.files.length ? `<p class="ops-muted">الصورة اللي اخترتها محفوظة (${pending.files.length}).</p>` : ""}
           <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "بيتبعت..." : "ابعت الطلب"}</button>
         </form>
       </section>
