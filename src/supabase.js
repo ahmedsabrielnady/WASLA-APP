@@ -738,7 +738,7 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول لعرض لوحة التشغيل.");
 
     const build = (select) => new URLSearchParams({ select, order: "created_at.desc", limit: "50" });
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,updated_at,scheduled_at,address,provider_id,item_id,product_id,quantity,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,updated_at,scheduled_at,address,provider_id,item_id,product_id,quantity,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable";
     try {
       try {
         return await request(`/rest/v1/orders?${build(base + ",preferred_at,quote_price_egp")}`, { token: session.access_token });
