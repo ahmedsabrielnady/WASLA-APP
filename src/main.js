@@ -6872,13 +6872,17 @@ async function init() {
       state.returnTo = state.view === "orders" ? "orders" : null;
       render();
     } else {
-      state.view = "home";
+      // Keep the requested screen, so the shared link survives the sign-in instead of being rewritten to "/":
+      // the sheet sits on top of the orders screen and the customer lands back on it after signing in.
+      state.view = "orders";
       state.returnTo = "orders";
       state.authNotice = "سجّل دخولك عشان تشوف طلباتك.";
       state.authMode = "login";
       state.modal = "auth";
+      render();
     }
-  } else if (state.view === "orders" && state.profile?.role !== "customer") {
+  } else if (state.view === "orders" && state.profile && state.profile.role !== "customer") {
+    // A signed-in account that has no orders screen of its own goes home; a guest stays on the link.
     state.view = "home";
   }
 
