@@ -398,8 +398,12 @@ function renderCustomRequestQueue(rows, canWrite) {
       '<span class="status-pill">' + escapeHTML(statusText) + '</span>' +
       '<small>' + escapeHTML(formatDate(r.created_at)) + '</small></div>' +
       '<p class="custom-body">' + escapeHTML(String(r.body || "")) + '</p>' +
-      '<div class="order-meta"><span>' + escapeHTML(String(r.customer || "عميل")) + (r.phone ? " · " + escapeHTML(String(r.phone)) : "") + '</span></div>' +
+      '<div class="order-meta"><span>' + escapeHTML(String(r.customer || "عميل")) + (r.phone ? " · " + escapeHTML(String(r.phone)) : "") + (r.phone && r.phone_verified === false ? " · الرقم غير مؤكد" : "") + '</span></div>' +
       ((r.area || r.address) ? '<div class="order-meta"><span>' + escapeHTML([r.area, r.address].filter(Boolean).join(" · ")) + '</span></div>' : "") +
+      ((r.lat != null && r.lng != null)
+        ? '<div class="order-meta"><a class="btn btn-outline btn-small" href="https://www.google.com/maps?q=' + Number(r.lat) + ',' + Number(r.lng) + '" target="_blank" rel="noopener">افتح اللوكيشن على الخريطة</a>' +
+          (r.location_source === "pin" ? '<span>لوكيشن من العميل</span>' : "") + '</div>'
+        : (r.location_source === "typed" ? '<div class="order-meta"><span>المنطقة مكتوبة</span></div>' : "")) +
       (photoButtons ? '<div class="custom-queue-files">' + photoButtons + '</div>' : "") +
       voice + quote + lifecycle + money +
       '</article>';
