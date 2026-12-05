@@ -587,6 +587,12 @@ function commissionErrorsLine(summary) {
 function renderChannelHealth(health, canWrite) {
   const h = health && typeof health === "object" ? health : null;
   const checked = h?.last_check_at ? formatCairoTime(h.last_check_at) : "";
+  // The location purge deletes nothing most days, so silence looks identical to a broken job. The last
+  // recorded run is the only thing that tells them apart.
+  const purgeAgeH = h?.purge_last_at ? (Date.now() - new Date(h.purge_last_at).getTime()) / 3600000 : null;
+  const purgeLine = !h?.purge_last_at
+    ? '<p class="ops-muted">مسح اللوكيشنز القديمة: لسه ما اتسجلش ولا تشغيل.</p>'
+    : `<p class="ops-muted">مسح اللوكيشنز القديمة: آخر تشغيل ${escapeHTML(formatCairoTime(h.purge_last_at))} — ${opsNum(h.purge_last_deleted)} صف${purgeAgeH !== null && purgeAgeH > 36 ? ' <span class="ops-chip-warn">متأخر</span>' : ''}</p>`;
   const state = !h?.last_check_at
     ? '<span class="ops-chip-warn">لسه ما اتفحصتش</span>'
     : h.ok === true
@@ -596,6 +602,7 @@ function renderChannelHealth(health, canWrite) {
     <div class="section-heading"><div><span class="eyebrow">شبكة الأمان</span><h2>صحة التنبيهات</h2></div>${state}</div>
     <p class="ops-muted">${escapeHTML(String(h?.detail || "مفيش فحص لسه. اضغط «افحص القناة دلوقتي»."))}</p>
     <p class="ops-muted">${checked ? `آخر فحص: ${escapeHTML(checked)}` : "لسه ما اتعملش فحص."}</p>
+    ${purgeLine}
     <div class="stats-grid">
       <div class="stat-card"><span>رسايل خرجت (٢٤ ساعة)</span><strong>${Number(h?.sends_24h || 0)}</strong></div>
       <div class="stat-card"><span>تليجرام رفض (٢٤ ساعة)</span><strong>${Number(h?.refused_24h || 0)}</strong></div>
