@@ -3302,6 +3302,14 @@ window.addEventListener("popstate", () => {
 });
 
 // Escape closes whatever is open, the same way the close button does.
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "photos") return;
+  const n = (input.files || []).length;
+  const label = document.querySelector('[data-photo-state]');
+  if (label) label.textContent = n ? "صورة " + n + " اتضافت" : "مفيش صورة";
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if (document.querySelector(".app-dialog-overlay")) return;

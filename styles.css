@@ -2996,3 +2996,8 @@ html[data-theme=dark] .resume-order-txt small { color: #9fb6ac; }
 .custom-quote-form { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 .custom-quote-form label:nth-child(3) { grid-column: 1 / -1; }
 .custom-quote-form button { grid-column: 1 / -1; }
+
+/* The customer's own file pickers: one Arabic button per line instead of the browser's "No file chosen". */
+.custom-file-row { display: flex; flex-direction: column; gap: 6px; }
+.custom-file-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.custom-file-btn { cursor: pointer; display: inline-flex; align-items: center; }

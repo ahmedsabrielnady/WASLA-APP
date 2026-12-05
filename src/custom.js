@@ -29,6 +29,7 @@ export function customRequestCard() {
 export function customRequestModal(state) {
   const recording = customDraft.recording;
   const pending = customDraft.pending || {};
+  const canRecord = typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
   const recorded = customDraft.audioBlob ? customDraft.audioSeconds : 0;
   return `
     <div class="modal-backdrop" data-action="backdrop">
@@ -41,16 +42,24 @@ export function customRequestModal(state) {
           <label>محتاج إيه؟
             <textarea name="body" required minlength="4" maxlength="800" rows="3" placeholder="مثال: شاحن آيفون من محل الموبايلات اللي في شارع الجمهورية">${escapeHTML(String(pending.body || ""))}</textarea>
           </label>
-          <label>صور (اختياري، حتى صورتين)
-            <input name="photos" type="file" accept="image/*" multiple>
-          </label>
+          <div class="custom-file-row">
+            <span class="custom-file-label">صور (اختياري، حتى صورتين)</span>
+            <div class="custom-file-actions">
+              <label class="btn btn-outline btn-small custom-file-btn">
+                <input name="photos" type="file" accept="image/*" multiple hidden>
+                <span>اختار صورة</span>
+              </label>
+              <span class="ops-muted" data-photo-state>${(customDraft.pending?.files?.length ? "صورة " + customDraft.pending.files.length + " محفوظة" : "مفيش صورة")}</span>
+            </div>
+          </div>
           <div class="custom-voice">
             <span class="custom-voice-label">فويس نوت (اختياري)</span>
             <div class="custom-voice-row">
               <button class="btn btn-outline btn-small" type="button" data-action="${recording ? "stop-custom-voice" : "record-custom-voice"}">${recording ? "وقف التسجيل" : "سجل فويس"}</button>
-              <span class="ops-muted" data-voice-state>${recording ? "بنسجل..." : recorded ? "مسجل " + recorded + " ثانية" : "أو ارفع ملف صوت"}</span>
+              <span class="ops-muted" data-voice-state>${recording ? "بنسجل..." : recorded ? "مسجل " + recorded + " ثانية" : "اضغط وسجل طلبك بصوتك"}</span>
             </div>
-            <input name="voice_file" type="file" accept="audio/*">
+            <input name="voice_file" type="file" accept="audio/*" hidden>
+            ${canRecord ? "" : '<label class="btn btn-outline btn-small custom-file-btn"><input name="voice_file_fallback" type="file" accept="audio/*" hidden><span>ارفع ملف صوت</span></label>'}
           </div>
           <label>المنطقة
             <input name="area" type="text" maxlength="60" placeholder="مثال: شبين القناطر" value="${escapeHTML(String(pending.area || ""))}">
