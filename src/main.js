@@ -6202,6 +6202,29 @@ root.addEventListener("submit", async (event) => {
       showToast("اتحفظ السعر، والعميل هيشوفه في طلباته.", "success");
       return;
     }
+    if (["custom-bought", "custom-dispatch", "custom-delivered", "custom-close"].includes(form.dataset.form)) {
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بتحديث الطلبات.");
+      const id = form.dataset.requestId || "";
+      const values = Object.fromEntries(new FormData(form).entries());
+      if (form.dataset.form === "custom-bought") {
+        const cost = Number(values.cost);
+        if (!Number.isFinite(cost) || cost < 0) throw new Error("اكتب تكلفة الشراء.");
+        await dataApi.customRequestBought(id, cost);
+      } else if (form.dataset.form === "custom-dispatch") {
+        if (!String(values.courier || "").trim()) throw new Error("اكتب اسم الكوريير.");
+        await dataApi.customRequestDispatch(id, values.courier);
+      } else if (form.dataset.form === "custom-delivered") {
+        const cash = Number(values.cash);
+        if (!Number.isFinite(cash) || cash < 0) throw new Error("اكتب المبلغ اللي اتحصل.");
+        await dataApi.customRequestDelivered(id, cash);
+      } else {
+        await dataApi.customRequestClose(id, values.reason);
+      }
+      state.customQueue = await dataApi.customRequestQueue();
+      render();
+      showToast("اتحدّث الطلب، والعميل وصله في الشات.", "success");
+      return;
+    }
     if (form.dataset.form === "operations-whatsapp-test") {
       if (CONFIG.isPublicPreview) throw new Error("إرسال واتساب متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بإرسال رسائل واتساب.");

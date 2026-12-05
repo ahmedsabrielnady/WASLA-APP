@@ -2741,6 +2741,30 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
     return request("/rest/v1/rpc/custom_request_confirm", { method: "POST", token: session.access_token, body: { p_id: id } });
   },
+  async customRequestBought(id, cost) {
+    assertLiveWritesAllowed("تسجيل شراء");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_bought", { method: "POST", token: session.access_token, body: { p_id: id, p_cost: Number(cost) } });
+  },
+  async customRequestDispatch(id, courier) {
+    assertLiveWritesAllowed("تسليم للكوريير");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_dispatch", { method: "POST", token: session.access_token, body: { p_id: id, p_courier: String(courier || "") } });
+  },
+  async customRequestDelivered(id, cash) {
+    assertLiveWritesAllowed("تسجيل التسليم");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_delivered", { method: "POST", token: session.access_token, body: { p_id: id, p_cash: Number(cash) } });
+  },
+  async customRequestClose(id, reason) {
+    assertLiveWritesAllowed("إغلاق طلب");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_close", { method: "POST", token: session.access_token, body: { p_id: id, p_reason: String(reason || "") } });
+  },
 
   async customRequestCancel(id) {
     assertLiveWritesAllowed("إلغاء طلب");

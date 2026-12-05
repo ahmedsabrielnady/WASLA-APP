@@ -342,7 +342,7 @@ function renderCustomRequestQueue(rows, canWrite) {
   const cards = list.map(function (r) {
     const id = escapeHTML(String(r.id || ""));
     const status = String(r.status || "");
-    const statusText = { new: "جديد", quoted: "اتسعّر", confirmed: "متأكد", cancelled: "اتلغى" }[status] || status;
+    const statusText = { new: "جديد", quoted: "اتسعّر", accepted: "وافق على العرض", confirmed: "متأكد", bought: "اتشرى", out_for_delivery: "مع الكوريير", delivered: "اتسلّم", closed: "مقفول", cancelled: "اتلغى", refused: "رفض" }[status] || status;
     const photos = Array.isArray(r.photo_paths) ? r.photo_paths : [];
     const photoButtons = photos.map(function (path, index) {
       return '<button class="btn btn-outline btn-small" type="button" data-action="custom-photo" data-path="' + escapeHTML(String(path)) + '">صورة ' + (index + 1) + '</button>';
@@ -362,6 +362,37 @@ function renderCustomRequestQueue(rows, canWrite) {
         '<button class="btn btn-primary btn-small" type="submit" ' + (canWrite ? "" : "disabled") + '>احفظ السعر</button></form>' +
         (status === "quoted" ? '<button class="btn btn-primary btn-small" type="button" data-action="custom-confirm" data-request-id="' + id + '" ' + (canWrite ? "" : "disabled") + '>تأكيد الطلب للعميل</button>' : "")
       : '<p class="ops-muted">السعر: ' + (r.price_egp == null ? "-" : escapeHTML(formatEGP(Number(r.price_egp)))) + ' · التوصيل: ' + (r.delivery_fee_egp == null ? "-" : escapeHTML(formatEGP(Number(r.delivery_fee_egp)))) + '</p>';
+    const lifecycle = (function () {
+      const open = ["new", "quoted", "accepted", "confirmed", "bought", "out_for_delivery", "delivered"].includes(status);
+      const cancel = open
+        ? '<form class="ops-action-form" data-form="custom-close" data-request-id="' + id + '">' +
+          '<label>سبب الإلغاء<input name="reason" type="text" maxlength="120" placeholder="مثال: العميل رجع في كلامه"></label>' +
+          '<button class="btn btn-outline btn-small" type="submit" ' + (canWrite ? "" : "disabled") + '>إلغاء الطلب</button></form>'
+        : "";
+      if (status === "accepted" || status === "confirmed") {
+        return '<form class="ops-action-form" data-form="custom-bought" data-request-id="' + id + '">' +
+          '<label>تكلفة الشراء الفعلية (جنيه)<input name="cost" type="number" min="0" step="1" required></label>' +
+          '<button class="btn btn-primary btn-small" type="submit" ' + (canWrite ? "" : "disabled") + '>سجل الشراء</button></form>' + cancel;
+      }
+      if (status === "bought") {
+        return '<form class="ops-action-form" data-form="custom-dispatch" data-request-id="' + id + '">' +
+          '<label>اسم الكوريير<input name="courier" type="text" maxlength="60" required></label>' +
+          '<button class="btn btn-primary btn-small" type="submit" ' + (canWrite ? "" : "disabled") + '>طلع مع الكوريير</button></form>' + cancel;
+      }
+      if (status === "out_for_delivery") {
+        return '<form class="ops-action-form" data-form="custom-delivered" data-request-id="' + id + '">' +
+          '<label>المبلغ اللي اتحصل (جنيه)<input name="cash" type="number" min="0" step="1" required></label>' +
+          '<button class="btn btn-primary btn-small" type="submit" ' + (canWrite ? "" : "disabled") + '>تم التسليم</button></form>' + cancel;
+      }
+      return cancel;
+    })();
+    const money = '<p class="ops-muted">' +
+      (r.purchase_cost_egp == null ? "" : 'تكلفة الشراء: ' + escapeHTML(formatEGP(Number(r.purchase_cost_egp))) + ' · ') +
+      (r.courier_name ? 'الكوريير: ' + escapeHTML(String(r.courier_name)) + ' · ' : "") +
+      (r.cash_collected_egp == null ? "" : 'اتحصل: ' + escapeHTML(formatEGP(Number(r.cash_collected_egp)))) +
+      (r.cash_mismatch ? ' · <strong>المبلغ مختلف عن المتفق</strong>' : "") +
+      (r.customer_confirmed_at ? ' · العميل أكد الاستلام' : "") +
+      '</p>';
     return '<article class="ops-order-card custom-queue-card">' +
       '<div class="order-card-top"><strong dir="ltr">' + escapeHTML(String(r.ref || "")) + '</strong>' +
       '<span class="status-pill">' + escapeHTML(statusText) + '</span>' +
@@ -370,7 +401,7 @@ function renderCustomRequestQueue(rows, canWrite) {
       '<div class="order-meta"><span>' + escapeHTML(String(r.customer || "عميل")) + (r.phone ? " · " + escapeHTML(String(r.phone)) : "") + '</span></div>' +
       ((r.area || r.address) ? '<div class="order-meta"><span>' + escapeHTML([r.area, r.address].filter(Boolean).join(" · ")) + '</span></div>' : "") +
       (photoButtons ? '<div class="custom-queue-files">' + photoButtons + '</div>' : "") +
-      voice + quote +
+      voice + quote + lifecycle + money +
       '</article>';
   }).join("");
   return '<section class="ops-section" id="custom-requests">' +
