@@ -119,7 +119,7 @@ function telegramSection(tg, disabled) {
   const head = '<div class="section-heading"><div><span class="eyebrow">تنبيهات فورية</span><h2>تليجرام</h2></div></div>';
   if (tg.linked === true) {
     return '<section class="ops-section telegram-section">' + head +
-      '<p class="ops-muted">الشات مربوط ✅ كل طلب جديد هيوصلك تنبيه عليه على تليجرام.</p></section>';
+      '<p class="ops-muted">الشات مربوط. كل طلب جديد هيوصلك تنبيه عليه على تليجرام.</p></section>';
   }
   const link = String(tg.link || "");
   if (link) {

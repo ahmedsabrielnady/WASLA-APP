@@ -6595,6 +6595,18 @@ const syncCartBar = () => {
 };
 window.addEventListener("scroll", () => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }, { passive: true });
 window.addEventListener("hashchange", () => setTimeout(syncCartBar, 400));
+// The merchant leaves the page to press Start in Telegram. When he comes back the card should say linked
+// without making him reload and guess whether it worked.
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible") return;
+  if (!state.telegramLink || state.telegramLinked) return;
+  try {
+    if ((await dataApi.telegramStatus()) === true) {
+      state.telegramLinked = true; state.telegramLink = ""; render();
+      showToast("تم ربط تليجرام. هتوصلك تنبيهات الطلبات الجديدة هنا.", "success");
+    }
+  } catch { /* the next load picks it up */ }
+});
 new MutationObserver(() => { if (!cartBarTick) cartBarTick = requestAnimationFrame(syncCartBar); }).observe(root, { childList: true, subtree: true });
 root.addEventListener("input", (event) => {
   const form = event.target?.closest?.("form[data-form]");
