@@ -5684,9 +5684,11 @@ root.addEventListener("submit", async (event) => {
       const data = new FormData(form);
       await runWithBusyState(state, async () => {
         render();
-        await dataApi.setMerchantDeliveryMode(data.get("mode"));
+        const mode = String(data.get("mode"));
+        await dataApi.setMerchantDeliveryMode(mode);
+        state.providerRecord = { ...(state.providerRecord || {}), delivery_mode: mode };
         await loadHealthWork();
-        showToast(data.get("mode") === "wasla" ? "تم الحفظ. طلباتك الجاهزة هتتبعت للمناديب." : "تم الحفظ. إنت اللي هتوصّل طلباتك.", "success");
+        showToast(mode === "wasla" ? "تم الحفظ. طلباتك الجاهزة هتتبعت للمناديب." : "تم الحفظ. إنت اللي هتوصّل طلباتك.", "success");
       });
       render();
     }
