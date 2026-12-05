@@ -5983,7 +5983,19 @@ root.addEventListener("submit", async (event) => {
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
-        placed = await dataApi.placeCartOrder(lines, addr, courierNote ? `ملاحظة للمندوب: ${courierNote}` : null);
+        try {
+          placed = await dataApi.placeCartOrder(lines, addr, courierNote ? `ملاحظة للمندوب: ${courierNote}` : null);
+        } catch (error) {
+          // Same customer, same product, same quantity inside two minutes: the order already went through.
+          // Send him to his orders with the number of the first one instead of letting him send it twice.
+          if (!/طلبك اتبعت خلاص/.test(String(error?.message || ""))) throw error;
+          state.carts[category] = [];
+          persistCart(category);
+          try { state.myOrders = await dataApi.getMyOrders(state.user.id); } catch { /* refreshed on next load */ }
+          showToast(String(error.message), "info");
+          state.view = "orders"; state.activeSector = null;
+          return;
+        }
         trackEvent("order", category);
         if (point) {
           let failed = 0;
