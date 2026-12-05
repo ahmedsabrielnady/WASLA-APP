@@ -2798,11 +2798,11 @@ export const dataApi = {
     return request("/rest/v1/rpc/custom_request_cancel", { method: "POST", token: session.access_token, body: { p_id: id } });
   },
 
-  async customRequestAccept(id) {
+  async customRequestAccept(id, address) {
     assertLiveWritesAllowed("الموافقة على سعر طلب خاص");
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
-    return request("/rest/v1/rpc/custom_request_accept", { method: "POST", token: session.access_token, body: { p_id: id } });
+    return request("/rest/v1/rpc/custom_request_accept", { method: "POST", token: session.access_token, body: { p_id: id, p_address: String(address || "").trim() || null } });
   },
 
   async customRequestDecline(id) {
@@ -2810,6 +2810,19 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
     return request("/rest/v1/rpc/custom_request_decline", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async customRequestCancelMine(id) {
+    assertLiveWritesAllowed("إلغاء طلب خاص");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_customer_cancel", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async customRequestMarkSeen() {
+    const session = await getValidSession();
+    if (!session?.access_token) return 0;
+    return request("/rest/v1/rpc/custom_request_mark_seen", { method: "POST", token: session.access_token, body: {} });
   },
 
   async customRequestTranscript(id, text) {

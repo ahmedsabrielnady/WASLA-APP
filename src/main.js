@@ -3487,7 +3487,11 @@ async function loadAccount() {
     }
     // The operations queue has to be there on the first paint of the console, not after a refresh.
     if (["staff", "admin"].includes(state.profile?.role)) {
-      try { state.customQueue = await dataApi.customRequestQueue(); } catch { /* the queue renders its own empty state */ }
+      try {
+        state.customQueue = await dataApi.customRequestQueue();
+        // Opening the queue is the moment a human sees the request: say so on the customer's card.
+        dataApi.customRequestMarkSeen().catch(() => {});
+      } catch { /* the queue renders its own empty state */ }
     }
     // A returning customer's own «اطلب أي حاجة» requests load with the account, not only in the
     // session that created them: a cold load has to show the price the team already set.
@@ -3613,6 +3617,7 @@ const CUSTOMER_DATA_TTL_MS = 45000;
 
 async function fetchCustomerData() {
   const soft = (fn, fallback) => fn().catch(() => fallback);
+  const customP = dataApi.customRequestMine().then((rows) => { state.customRequests = rows || []; }).catch(() => {});
   const hard = Promise.all([
     dataApi.getMyOrders(state.user.id),
     dataApi.getLocatedOrderIds(),
@@ -4637,11 +4642,24 @@ root.addEventListener("click", async (event) => {
       const id = root.querySelector(`[data-action="${action}"]`)?.dataset.requestId || "";
       if (!id) throw new Error("الطلب مش محدد.");
       await runWithBusyState(state, async () => {
-        if (action === "custom-accept") await dataApi.customRequestAccept(id);
+        if (action === "custom-accept") {
+          const addr = root.querySelector('input[name="custom-address"]')?.value || "";
+          await dataApi.customRequestAccept(id, addr);
+        }
         else await dataApi.customRequestDecline(id);
         state.customRequests = await dataApi.customRequestMine();
         render();
         showToast(action === "custom-accept" ? "سجلنا موافقتك، هنبدأ التنفيذ." : "سجلنا إنك مش موافق. لو ده غلط كلمنا.", "success");
+      });
+    }
+    else if (action === "custom-cancel-mine") {
+      const id = root.querySelector('[data-action="custom-cancel-mine"]')?.dataset.requestId || "";
+      if (!id) throw new Error("الطلب مش محدد.");
+      await runWithBusyState(state, async () => {
+        await dataApi.customRequestCancelMine(id);
+        state.customRequests = await dataApi.customRequestMine();
+        render();
+        showToast("اتلغى الطلب. لو محتاج حاجة تانية ابعت طلب جديد.", "success");
       });
     }
     else if (action === "custom-confirm") {

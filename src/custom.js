@@ -69,15 +69,21 @@ export function customRequestTracker(rows) {
   const list = Array.isArray(rows) ? rows : [];
   if (!list.length) return "";
   const cards = list.map(function (r) {
-    const status = CUSTOM_STATUS_LABEL[r.status] || r.status;
+    const status = (String(r.status) === "new" && r.seen_at) ? "شافه فريقنا وبيحدد السعر" : (CUSTOM_STATUS_LABEL[r.status] || r.status);
     const total = r.price_egp == null ? "" :
       '<div class="custom-figures"><span>' + escapeHTML(formatEGP(Number(r.price_egp) || 0)) + '</span>' +
       '<small>توصيل ' + escapeHTML(formatEGP(Number(r.delivery_fee_egp) || 0)) + '</small></div>';
-    const actions = String(r.status) === "quoted" ?
+    const quoted = String(r.status) === "quoted";
+    const addressBox = quoted ?
+      '<label class="custom-address">العنوان أو أقرب علامة (مطلوب قبل الموافقة)' +
+      '<input name="custom-address" type="text" maxlength="120" value="' + escapeHTML(String(r.address || "")) + '" placeholder="الشارع أو المكان اللي نسلم فيه"></label>' : "";
+    const actions = quoted ?
       '<div class="custom-actions">' +
       '<button class="btn btn-primary btn-small" data-action="custom-accept" data-request-id="' + escapeHTML(String(r.id || "")) + '">موافق على السعر</button>' +
       '<button class="btn btn-outline btn-small" data-action="custom-decline" data-request-id="' + escapeHTML(String(r.id || "")) + '">مش موافق</button>' +
-      '</div>' : "";
+      '</div>'
+      : (["new", "accepted", "confirmed"].includes(String(r.status)) ?
+        '<div class="custom-actions"><button class="btn btn-outline btn-small" data-action="custom-cancel-mine" data-request-id="' + escapeHTML(String(r.id || "")) + '">إلغاء الطلب</button></div>' : "");
     return '<article class="custom-row is-' + escapeHTML(String(r.status)) + '" id="custom-req-' + escapeHTML(String(r.ref || "")) + '">' +
       '<div class="custom-row-head"><strong dir="ltr">' + escapeHTML(String(r.ref || "")) + '</strong>' +
       '<span class="status-pill">' + escapeHTML(String(status)) + '</span>' +
@@ -85,6 +91,7 @@ export function customRequestTracker(rows) {
       '<p class="custom-body">' + escapeHTML(String(r.body || "")) + '</p>' +
       (r.quote_note ? '<p class="ops-muted">' + escapeHTML(String(r.quote_note)) + '</p>' : "") +
       total +
+      addressBox +
       actions +
       '</article>';
   }).join("");
