@@ -597,10 +597,10 @@ function renderChannelHealth(health, canWrite) {
     <p class="ops-muted">${escapeHTML(String(h?.detail || "مفيش فحص لسه. اضغط «افحص القناة دلوقتي»."))}</p>
     <p class="ops-muted">${checked ? `آخر فحص: ${escapeHTML(checked)}` : "لسه ما اتعملش فحص."}</p>
     <div class="stats-grid">
-      <div class="stat-card"><span>رسايل خرجت (٢٤ ساعة)</span><strong>${opsNum(h?.sends_24h)}</strong></div>
-      <div class="stat-card"><span>تليجرام رفض (٢٤ ساعة)</span><strong>${opsNum(h?.refused_24h)}</strong></div>
-      <div class="stat-card"><span>فشل إرسال مسجل</span><strong>${opsNum(h?.failures_24h)}</strong></div>
-      <div class="stat-card"><span>طلبات من غير محل</span><strong>${opsNum(h?.unassigned_new)}</strong></div>
+      <div class="stat-card"><span>رسايل خرجت (٢٤ ساعة)</span><strong>${Number(h?.sends_24h || 0)}</strong></div>
+      <div class="stat-card"><span>تليجرام رفض (٢٤ ساعة)</span><strong>${Number(h?.refused_24h || 0)}</strong></div>
+      <div class="stat-card"><span>فشل إرسال مسجل</span><strong>${Number(h?.failures_24h || 0)}</strong></div>
+      <div class="stat-card"><span>طلبات من غير محل</span><strong>${Number(h?.unassigned_new || 0)}</strong></div>
     </div>
     ${h?.last_failure_at ? `<p class="ops-muted">آخر فشل مسجل: ${escapeHTML(formatCairoTime(h.last_failure_at))} — ${escapeHTML(String(h.last_failure_reason || ""))}</p>` : ""}
     <button class="btn btn-outline btn-small" data-action="run-channel-health"${canWrite ? "" : " disabled"}>افحص القناة دلوقتي</button>
