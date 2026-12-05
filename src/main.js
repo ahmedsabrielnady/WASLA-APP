@@ -3413,6 +3413,11 @@ async function loadAccount() {
     } catch (error) {
       showToast("دخلت، بس مش قادرين نزامن موافقات السياسات. هنحاول تاني بعد شوية.", "error");
     }
+    // A returning customer's own «اطلب أي حاجة» requests load with the account, not only in the
+    // session that created them: a cold load has to show the price the team already set.
+    if (state.profile?.role === "customer") {
+      try { state.customRequests = await dataApi.customRequestMine(); } catch { /* the tracker stays empty rather than breaking the page */ }
+    }
     // A cart filled before signing in is this customer's cart: take it with them.
     restoreCarts();
   } catch (error) {
@@ -4643,6 +4648,9 @@ root.addEventListener("click", async (event) => {
     } else if (action === "orders" || action === "open-cart" || action === "reload-orders") {
       // From a section page the nav entry must leave the section and open the cart and orders overview.
       if ((action === "orders" || action === "open-cart") && state.user?.id && state.profile?.role === "customer") state.view = "orders";
+      if (state.profile?.role === "customer") {
+        try { state.customRequests = await dataApi.customRequestMine(); } catch { /* keep the list already on screen */ }
+      }
       await refreshMyOrders();
       if (action === "open-cart") window.scrollTo({ top: 0 });
     } else if (action === "notif-open") {
