@@ -1205,6 +1205,8 @@ const NOTIFICATION_TEXT = {
   delivery_new: "طلب توصيل جديد في انتظار تعيين مندوب.",
   delivery_assigned: "تم إسناد طلب توصيل لك. افتح توصيلاتي.",
   provider_new_order: "طلب جديد:",
+  order_unassigned: "طلب جديد من غير محل — وزّعه من لوحة التشغيل.",
+  channel_health: "قناة التنبيه واقعة — افتح صحة التنبيهات في لوحة التشغيل.",
   prescription_quote: "وصلك رد جديد على أحد طلباتك.",
   prescription_quote_revised: "تم تعديل رد على أحد طلباتك.",
   session_cancelled: "تم إلغاء إحدى حصصك.",
@@ -2726,6 +2728,7 @@ function operationsView() {
     analytics: state.analytics,
     paymentSummary: state.paymentSummary,
     commissionErrors: state.commissionErrors,
+    health: state.channelHealth,
     whatsapp: { status: state.whatsappStatus, recent: state.whatsappRecent },
     customRequests: state.customQueue,
     orderFilter: state.opsFilter,
@@ -3740,6 +3743,7 @@ async function refreshOperations() {
     state.operationsServices = Array.isArray(services) ? services : [];
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
+    try { state.channelHealth = await dataApi.staffChannelHealth(); } catch { state.channelHealth = null; }
     try { state.customQueue = await dataApi.customRequestQueue(); } catch { state.customQueue = []; }
     try { state.whatsappStatus = await dataApi.whatsappStatus(); } catch { state.whatsappStatus = null; }
     try { state.whatsappRecent = await dataApi.whatsappRecent(8); } catch { state.whatsappRecent = []; }
@@ -5299,6 +5303,10 @@ root.addEventListener("click", async (event) => {
       render();
     } else if (action === "operations" || action === "reload-operations") {
       await refreshOperations();
+    } else if (action === "run-channel-health") {
+      const res = await dataApi.staffRunChannelHealth();
+      await refreshOperations();
+      showToast(res?.ok ? "القناة سليمة." : "القناة واقعة — التفاصيل في كارت صحة التنبيهات.", res?.ok ? "success" : "error");
     } else if (action === "crm" || action === "reload-crm") {
       await refreshCrm();
     } else if (action === "provider" || action === "reload-provider") {
@@ -6815,6 +6823,7 @@ async function init() {
       state.operationsServices = Array.isArray(services) ? services : [];
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
+      try { state.channelHealth = await dataApi.staffChannelHealth(); } catch { state.channelHealth = null; }
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.analytics = state.profile?.role === "admin" ? await dataApi.getAdminAnalytics(30) : null; } catch { state.analytics = null; }
     try { state.paymentSummary = state.profile?.role === "admin" ? await dataApi.getAdminPaymentSummary(14) : null; } catch { state.paymentSummary = null; }

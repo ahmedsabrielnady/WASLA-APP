@@ -813,6 +813,18 @@ export const dataApi = {
     try { return await request("/rest/v1/rpc/staff_commission_error_summary", { method: "POST", token: session.access_token, body: {} }); } catch { return null; }
   },
 
+  async staffChannelHealth() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try { return await request("/rest/v1/rpc/staff_channel_health", { method: "POST", token: session.access_token, body: {} }); } catch { return null; }
+  },
+
+  async staffRunChannelHealth() {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/staff_run_channel_health", { method: "POST", token: session.access_token, body: {} });
+  },
+
   async merchantCommissionStatement() {
     const session = await getValidSession();
     if (!session?.access_token) return null;

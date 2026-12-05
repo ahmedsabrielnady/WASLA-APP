@@ -580,6 +580,31 @@ function commissionErrorsLine(summary) {
   return `<p class="muted commission-errors-line">أخطاء ترحيل العمولة: <strong>${count}</strong> — آخر خطأ ${escapeHTML(when)}${order ? ` — طلب <bdi dir="ltr">${escapeHTML(order)}</bdi>` : ""}</p>`;
 }
 
+// The only alarm that reaches the founder is Telegram. If that drops, this card says so on the console
+// instead of failing quietly in a log nobody opens.
+function renderChannelHealth(health, canWrite) {
+  const h = health && typeof health === "object" ? health : null;
+  const checked = h?.last_check_at ? formatCairoTime(h.last_check_at) : "";
+  const state = !h?.last_check_at
+    ? '<span class="ops-chip-warn">لسه ما اتفحصتش</span>'
+    : h.ok === true
+      ? '<span class="ops-chip-ok">القناة سليمة</span>'
+      : '<span class="ops-chip-warn">القناة واقعة</span>';
+  return `<section class="ops-section" id="channel-health">
+    <div class="section-heading"><div><span class="eyebrow">شبكة الأمان</span><h2>صحة التنبيهات</h2></div>${state}</div>
+    <p class="ops-muted">${escapeHTML(String(h?.detail || "مفيش فحص لسه. اضغط «افحص القناة دلوقتي»."))}</p>
+    <p class="ops-muted">${checked ? `آخر فحص: ${escapeHTML(checked)}` : "لسه ما اتعملش فحص."}</p>
+    <div class="stats-grid">
+      <div class="stat-card"><span>رسايل خرجت (٢٤ ساعة)</span><strong>${Number(h?.sends_24h || 0)}</strong></div>
+      <div class="stat-card"><span>تليجرام رفض (٢٤ ساعة)</span><strong>${Number(h?.refused_24h || 0)}</strong></div>
+      <div class="stat-card"><span>فشل إرسال مسجل</span><strong>${Number(h?.failures_24h || 0)}</strong></div>
+      <div class="stat-card"><span>طلبات من غير محل</span><strong>${Number(h?.unassigned_new || 0)}</strong></div>
+    </div>
+    ${h?.last_failure_at ? `<p class="ops-muted">آخر فشل مسجل: ${escapeHTML(formatCairoTime(h.last_failure_at))} — ${escapeHTML(String(h.last_failure_reason || ""))}</p>` : ""}
+    <button class="btn btn-outline btn-small" data-action="run-channel-health"${canWrite ? "" : " disabled"}>افحص القناة دلوقتي</button>
+  </section>`;
+}
+
 export function renderOperationsView(options = {}) {
   const profile = options.profile || null;
   const orders = Array.isArray(options.orders) ? options.orders : [];
@@ -615,6 +640,7 @@ export function renderOperationsView(options = {}) {
       </div>
       <p class="notice">تُنفذ تغييرات الطلبات والاعتماد عبر دوال قاعدة البيانات، وتُسجل الأحداث. صلاحيات الموظف والمؤسس تُفرض في PostgreSQL.</p>
       ${commissionErrorsLine(options.commissionErrors)}
+      ${renderChannelHealth(options.health, canWrite)}
       ${renderCustomRequestQueue(options.customRequests, canWrite)}
       <div class="stats-grid">
         <div class="stat-card"><span>الطلبات المعروضة</span><strong>${orders.length}</strong></div>
