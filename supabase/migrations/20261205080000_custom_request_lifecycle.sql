@@ -1,0 +1,14 @@
+-- «اطلب أي حاجة» runs to the door, not to "confirmed".
+-- Applied to PROD from the dashboard; kept here so the repository matches the database.
+--   new -> quoted -> accepted -> confirmed -> bought -> out_for_delivery -> delivered -> closed
+--   any open stage -> cancelled | refused
+-- The purchase cost the team paid and the cash the courier collected live on the request, and the
+-- customer's own receipt confirmation is stored separately from the operator's delivery record so the
+-- two can be compared instead of one overwriting the other (cash_mismatch). Still not in public.orders:
+-- no commission books on these.
+--
+-- Functions added: custom_request_bought(uuid,int), custom_request_dispatch(uuid,text),
+-- custom_request_delivered(uuid,int), custom_request_close(uuid,text), intake_receipt_turn(...),
+-- and notify_custom_request_status extended with bought / out_for_delivery / delivered / closed / refused.
+-- Columns added: purchase_cost_egp, bought_at, courier_name, dispatched_at, delivered_at,
+-- cash_collected_egp, customer_confirmed_at, closed_at, cash_mismatch, cancel_reason.
