@@ -3,10 +3,16 @@
 import { escapeHTML, formatEGP, formatDate } from "./domain.js";
 
 export const CUSTOM_STATUS_LABEL = Object.freeze({
-  new: "وصلنا طلبك",
-  quoted: "حددنا السعر",
-  confirmed: "تم التأكيد",
-  cancelled: "اتلغى"
+  new: "وصلنا طلبك وبنحدد السعر",
+  quoted: "السعر جاهز — محتاجين موافقتك",
+  accepted: "سجلنا موافقتك على السعر",
+  confirmed: "الطلب اتأكد وهنبدأ التنفيذ",
+  bought: "اشتريناه وبنجهزه للتوصيل",
+  out_for_delivery: "خرج مع المندوب",
+  delivered: "وصل لباب البيت",
+  closed: "الطلب اتقفل",
+  cancelled: "اتلغى",
+  refused: "مرفوض — كلمنا لو ده مش صح"
 });
 
 // The recording lives outside the rendered state so a re-render does not throw it away.
@@ -67,16 +73,22 @@ export function customRequestTracker(rows) {
     const total = r.price_egp == null ? "" :
       '<div class="custom-figures"><span>' + escapeHTML(formatEGP(Number(r.price_egp) || 0)) + '</span>' +
       '<small>توصيل ' + escapeHTML(formatEGP(Number(r.delivery_fee_egp) || 0)) + '</small></div>';
-    return '<article class="custom-row is-' + escapeHTML(String(r.status)) + '">' +
+    const actions = String(r.status) === "quoted" ?
+      '<div class="custom-actions">' +
+      '<button class="btn btn-primary btn-small" data-action="custom-accept" data-request-id="' + escapeHTML(String(r.id || "")) + '">موافق على السعر</button>' +
+      '<button class="btn btn-outline btn-small" data-action="custom-decline" data-request-id="' + escapeHTML(String(r.id || "")) + '">مش موافق</button>' +
+      '</div>' : "";
+    return '<article class="custom-row is-' + escapeHTML(String(r.status)) + '" id="custom-req-' + escapeHTML(String(r.ref || "")) + '">' +
       '<div class="custom-row-head"><strong dir="ltr">' + escapeHTML(String(r.ref || "")) + '</strong>' +
       '<span class="status-pill">' + escapeHTML(String(status)) + '</span>' +
       '<small>' + escapeHTML(formatDate(r.created_at)) + '</small></div>' +
       '<p class="custom-body">' + escapeHTML(String(r.body || "")) + '</p>' +
       (r.quote_note ? '<p class="ops-muted">' + escapeHTML(String(r.quote_note)) + '</p>' : "") +
       total +
+      actions +
       '</article>';
   }).join("");
-  return '<section class="ops-section custom-tracker">' +
+  return '<section class="ops-section custom-tracker" id="custom-tracker">' +
     '<div class="section-heading"><div><span class="eyebrow">اطلب أي حاجة</span><h2>طلباتي الخاصة</h2></div></div>' +
     '<div class="custom-list">' + cards + '</div></section>';
 }

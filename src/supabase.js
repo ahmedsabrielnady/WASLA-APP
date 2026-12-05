@@ -2798,6 +2798,20 @@ export const dataApi = {
     return request("/rest/v1/rpc/custom_request_cancel", { method: "POST", token: session.access_token, body: { p_id: id } });
   },
 
+  async customRequestAccept(id) {
+    assertLiveWritesAllowed("الموافقة على سعر طلب خاص");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_accept", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async customRequestDecline(id) {
+    assertLiveWritesAllowed("رفض سعر طلب خاص");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_decline", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
   async customRequestTranscript(id, text) {
     assertLiveWritesAllowed("حفظ نص الفويس");
     const session = await getValidSession();

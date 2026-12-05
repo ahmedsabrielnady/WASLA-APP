@@ -1198,6 +1198,7 @@ const NOTIFICATION_TEXT = {
   provider_approved: "مقدم خدمة اتوافق عليه.",
   provider_rejected: "مقدم خدمة اترفض.",
   order_status: "حالة طلبك اتغيرت. افتح الطلب لتشوف التفاصيل.",
+  custom_status: "تحديث على طلبك الخاص:",
   order_scheduled: "موعد طلبك اتحدد أو اتغير. افتح الطلب لتشوف الموعد.",
   change_request_applied: "تم تنفيذ طلبك.",
   change_request_declined: "تمت مراجعة طلبك بدون تغيير.",
@@ -1301,6 +1302,12 @@ async function openNotification(nid, kind, ref, orderIdHint) {
   await new Promise((r) => setTimeout(r, 80));
   let card = null;
   let miss = "العنصر ده مش متاح دلوقتي (اتلغى أو اتقفل).";
+  if (kind === "custom_status") {
+    const el = document.getElementById("custom-tracker");
+    if (el) { el.scrollIntoView({ block: "start" }); flashCard(el); return; }
+    render();
+    throw new Error("طلبك الخاص فوق في «طلباتي الخاصة».");
+  }
   if (NOTIF_PROVIDER_KINDS.includes(kind)) {
     card = document.getElementById(`provider-${ref}`) || document.getElementById("join-requests");
     if (card?.id === "join-requests") showToast("مقدم الخدمة ده اتعالج خلاص ومفيش طلب مستني.", "info");
@@ -4616,6 +4623,17 @@ root.addEventListener("click", async (event) => {
     }
     else if (action === "stop-custom-voice") {
       try { customDraft.recorder?.stop(); } catch { customDraft.recording = false; render(); }
+    }
+    else if (action === "custom-accept" || action === "custom-decline") {
+      const id = root.querySelector(`[data-action="${action}"]`)?.dataset.requestId || "";
+      if (!id) throw new Error("الطلب مش محدد.");
+      await runWithBusyState(state, async () => {
+        if (action === "custom-accept") await dataApi.customRequestAccept(id);
+        else await dataApi.customRequestDecline(id);
+        state.customRequests = await dataApi.customRequestMine();
+        render();
+        showToast(action === "custom-accept" ? "سجلنا موافقتك، هنبدأ التنفيذ." : "سجلنا إنك مش موافق. لو ده غلط كلمنا.", "success");
+      });
     }
     else if (action === "custom-confirm") {
       const id = root.querySelector('[data-action="custom-confirm"]')?.dataset.requestId || "";
