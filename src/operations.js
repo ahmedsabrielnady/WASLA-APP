@@ -336,6 +336,50 @@ function renderAccountResetManager(canWrite) {
 }
 
 // WhatsApp to customers: off by default, and the console says plainly whether a message would go out.
+// «اطلب أي حاجة»: what the team has to work, with the price they set before the customer hears a number.
+function renderCustomRequestQueue(rows, canWrite) {
+  const list = Array.isArray(rows) ? rows : [];
+  const cards = list.map(function (r) {
+    const id = escapeHTML(String(r.id || ""));
+    const status = String(r.status || "");
+    const statusText = { new: "جديد", quoted: "اتسعّر", confirmed: "متأكد", cancelled: "اتلغى" }[status] || status;
+    const photos = Array.isArray(r.photo_paths) ? r.photo_paths : [];
+    const photoButtons = photos.map(function (path, index) {
+      return '<button class="btn btn-outline btn-small" type="button" data-action="custom-photo" data-path="' + escapeHTML(String(path)) + '">صورة ' + (index + 1) + '</button>';
+    }).join(" ");
+    const voice = r.voice_path
+      ? '<div class="custom-queue-voice"><button class="btn btn-outline btn-small" type="button" data-action="custom-voice" data-request-id="' + id + '" data-path="' + escapeHTML(String(r.voice_path)) + '">شغل الفويس' + (r.voice_seconds ? " (" + Number(r.voice_seconds) + " ث)" : "") + '</button>' +
+        '<audio controls preload="none" data-voice-id="' + id + '"></audio></div>' +
+        '<form class="ops-action-form" data-form="custom-transcript" data-request-id="' + id + '">' +
+        '<label>نص الفويس (اكتبه بعد ما تسمعه)<textarea name="transcript" rows="2" maxlength="800" placeholder="اكتب اللي العميل قاله">' + escapeHTML(String(r.voice_transcript || "")) + '</textarea></label>' +
+        '<button class="btn btn-outline btn-small" type="submit" ' + (canWrite ? "" : "disabled") + '>حفظ النص</button></form>'
+      : "";
+    const quote = status === "new" || status === "quoted"
+      ? '<form class="ops-action-form custom-quote-form" data-form="custom-quote" data-request-id="' + id + '">' +
+        '<label>السعر (جنيه)<input name="price" type="number" min="0" step="1" required value="' + (r.price_egp == null ? "" : Number(r.price_egp)) + '"></label>' +
+        '<label>التوصيل (جنيه)<input name="fee" type="number" min="0" step="1" required value="' + (r.delivery_fee_egp == null ? "" : Number(r.delivery_fee_egp)) + '"></label>' +
+        '<label>ملاحظة للعميل<input name="note" type="text" maxlength="200" value="' + escapeHTML(String(r.quote_note || "")) + '"></label>' +
+        '<button class="btn btn-primary btn-small" type="submit" ' + (canWrite ? "" : "disabled") + '>احفظ السعر</button></form>' +
+        (status === "quoted" ? '<button class="btn btn-primary btn-small" type="button" data-action="custom-confirm" data-request-id="' + id + '" ' + (canWrite ? "" : "disabled") + '>تأكيد الطلب للعميل</button>' : "")
+      : '<p class="ops-muted">السعر: ' + (r.price_egp == null ? "-" : escapeHTML(formatEGP(Number(r.price_egp)))) + ' · التوصيل: ' + (r.delivery_fee_egp == null ? "-" : escapeHTML(formatEGP(Number(r.delivery_fee_egp)))) + '</p>';
+    return '<article class="ops-order-card custom-queue-card">' +
+      '<div class="order-card-top"><strong dir="ltr">' + escapeHTML(String(r.ref || "")) + '</strong>' +
+      '<span class="status-pill">' + escapeHTML(statusText) + '</span>' +
+      '<small>' + escapeHTML(formatDate(r.created_at)) + '</small></div>' +
+      '<p class="custom-body">' + escapeHTML(String(r.body || "")) + '</p>' +
+      '<div class="order-meta"><span>' + escapeHTML(String(r.customer || "عميل")) + (r.phone ? " · " + escapeHTML(String(r.phone)) : "") + '</span></div>' +
+      ((r.area || r.address) ? '<div class="order-meta"><span>' + escapeHTML([r.area, r.address].filter(Boolean).join(" · ")) + '</span></div>' : "") +
+      (photoButtons ? '<div class="custom-queue-files">' + photoButtons + '</div>' : "") +
+      voice + quote +
+      '</article>';
+  }).join("");
+  return '<section class="ops-section" id="custom-requests">' +
+    '<div class="section-heading"><div><span class="eyebrow">اطلب أي حاجة</span><h2>طلبات «أي حاجة» (' + list.length + ')</h2></div></div>' +
+    '<p class="ops-muted">العميل بيكتب أو يبعت صورة أو فويس. سعّر الطلب وحدد التوصيل، وبعدها أكّده عشان يتحول لطلب مؤكد عنده.</p>' +
+    (list.length ? '<div class="ops-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>مفيش طلبات «أي حاجة» دلوقتي</strong><p>أول ما عميل يطلب حاجة مش على الموقع هتلاقيها هنا.</p></div>') +
+    '</section>';
+}
+
 function renderWhatsappManager(wa, canWrite) {
   const status = wa && wa.status ? wa.status : null;
   const recent = wa && Array.isArray(wa.recent) ? wa.recent : [];
@@ -516,6 +560,7 @@ export function renderOperationsView(options = {}) {
       </div>
       <p class="notice">تُنفذ تغييرات الطلبات والاعتماد عبر دوال قاعدة البيانات، وتُسجل الأحداث. صلاحيات الموظف والمؤسس تُفرض في PostgreSQL.</p>
       ${commissionErrorsLine(options.commissionErrors)}
+      ${renderCustomRequestQueue(options.customRequests, canWrite)}
       <div class="stats-grid">
         <div class="stat-card"><span>الطلبات المعروضة</span><strong>${orders.length}</strong></div>
         <div class="stat-card"><span>قيد التنفيذ</span><strong>${activeCount}</strong></div>

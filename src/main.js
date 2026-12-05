@@ -2,6 +2,7 @@ import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
 import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { authApi, dataApi } from "./supabase.js";
+import { customRequestCard, customRequestModal, customRequestTracker, customDraft } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { rankItems, normalizeArabic } from "./search.js";
@@ -116,6 +117,8 @@ const state = {
   commissionStatement: null,
   whatsappStatus: null,
   whatsappRecent: [],
+  customRequests: [],
+  customQueue: [],
   telegramLinked: false,
   telegramLink: "",
   activeOffer: null,
@@ -594,6 +597,7 @@ function homeViewB() {
       <div class="search-suggest" id="home-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div>
     </section>
     ${pickedForYou()}
+    ${customRequestCard()}
     <section class="hm-sec" id="sectors">
       <h2 class="hm-h">الأقسام</h2>
       ${homeSectorGrid()}
@@ -2446,6 +2450,7 @@ function ordersView() {
       ${loyaltyCard()}
       ${pushSection()}
       ${notificationsSection()}
+      ${customRequestTracker(state.customRequests)}
       ${state.myOrders.length
         ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${orderCardsGrouped(page.items)}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
         : '<div class="empty-state"><strong>مفيش طلبات لسه</strong><p>أول ما تعمل طلب، هتلاقي حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'}
@@ -2672,6 +2677,7 @@ function operationsView() {
     paymentSummary: state.paymentSummary,
     commissionErrors: state.commissionErrors,
     whatsapp: { status: state.whatsappStatus, recent: state.whatsappRecent },
+    customRequests: state.customQueue,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
   }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview, (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test)) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
@@ -3000,6 +3006,7 @@ function productSheetView() {
 function modalView() {
   if (state.modal === "auth") return authModal();
   if (state.modal === "password-reset") return passwordResetModal();
+  if (state.modal === "custom-request") return customRequestModal(state);
   if (state.modal === "password-recovery") return passwordRecoveryModal();
   if (state.modal === "order") return orderModal();
   if (state.modal === "provider-invite") return providerInviteModal();
@@ -3668,6 +3675,7 @@ async function refreshOperations() {
     state.operationsServices = Array.isArray(services) ? services : [];
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
+    try { state.customQueue = await dataApi.customRequestQueue(); } catch { state.customQueue = []; }
     try { state.whatsappStatus = await dataApi.whatsappStatus(); } catch { state.whatsappStatus = null; }
     try { state.whatsappRecent = await dataApi.whatsappRecent(8); } catch { state.whatsappRecent = []; }
     try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
@@ -3807,6 +3815,9 @@ async function afterLogin() {
     showToast("دخلت، بس مش قادرين نزامن موافقات السياسات. هنحاول تاني بعد شوية.", "error");
   }
   if (state.profile?.role === "admin") await loadRoadmapAudit();
+  if (state.profile?.role === "customer") {
+    try { state.customRequests = await dataApi.customRequestMine(); } catch { state.customRequests = []; }
+  }
 
   state.modal = null;
   state.authNotice = "";
@@ -4505,6 +4516,59 @@ root.addEventListener("click", async (event) => {
       if (state.providerRecord?.id) state.clinicLocations[state.providerRecord.id] = { provider_id: state.providerRecord.id, lat: draft.lat, lng: draft.lng, address };
       showToast("تم حفظ موقع العيادة.", "success");
       render();
+    }
+    else if (action === "open-custom-request") {
+      if (!state.user) { state.modal = "auth"; render(); showToast("سجل الدخول الأول عشان نبعت الطلب.", "info"); return; }
+      state.modal = "custom-request";
+      render();
+    }
+    else if (action === "record-custom-voice") {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        showToast("المتصفح ده مش بيسجل صوت. ارفع ملف صوت من الخانة اللي تحت.", "error");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
+      recorder.onstop = () => {
+        try { stream.getTracks().forEach((track) => track.stop()); } catch { /* already stopped */ }
+        customDraft.audioBlob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        customDraft.audioSeconds = Math.max(1, Math.round((Date.now() - customDraft.startedAt) / 1000));
+        customDraft.recording = false;
+        render();
+      };
+      customDraft.recorder = recorder;
+      customDraft.recording = true;
+      customDraft.startedAt = Date.now();
+      recorder.start();
+      render();
+    }
+    else if (action === "stop-custom-voice") {
+      try { customDraft.recorder?.stop(); } catch { customDraft.recording = false; render(); }
+    }
+    else if (action === "custom-confirm") {
+      const id = root.querySelector('[data-action="custom-confirm"]')?.dataset.requestId || "";
+      if (!id) throw new Error("الطلب مش محدد.");
+      await dataApi.customRequestConfirm(id);
+      state.customQueue = await dataApi.customRequestQueue();
+      render();
+      showToast("تم تأكيد الطلب.", "success");
+    }
+    else if (action === "custom-voice") {
+      const button = root.querySelector('[data-action="custom-voice"]');
+      const path = button?.dataset.path || "";
+      const id = button?.dataset.requestId || "";
+      if (!path) return;
+      const url = await dataApi.customFileUrl(path);
+      const player = root.querySelector('audio[data-voice-id="' + id + '"]');
+      if (player) { player.src = url; player.play().catch(() => {}); }
+    }
+    else if (action === "custom-photo") {
+      const path = root.querySelector('[data-action="custom-photo"]')?.dataset.path || "";
+      if (!path) return;
+      const url = await dataApi.customFileUrl(path);
+      window.open(url, "_blank", "noopener");
     }
     else if (action === "link-telegram") {
       const code = String(await dataApi.telegramLinkCode() || "").replace(/^"|"$/g, "").trim();
@@ -6047,6 +6111,73 @@ root.addEventListener("submit", async (event) => {
       await dataApi.adminSetProviderServiceCoverage(values.provider_id, values.service_item_id, true);
       await Promise.all([refreshOperations(), loadCatalog()]);
       showToast("تم ربط مقدم الخدمة بالخدمة بعد التحقق من التخصص.", "success");
+    }
+    if (form.dataset.form === "custom-request") {
+      if (CONFIG.isPublicPreview) throw new Error("اطلب أي حاجة متوقف في نسخة المعاينة.");
+      if (!state.user) { state.modal = "auth"; render(); throw new Error("سجل الدخول الأول."); }
+      const values = Object.fromEntries(new FormData(form).entries());
+      const body = String(values.body || "").trim();
+      if (body.length < 4) throw new Error("اكتب اللي محتاجه.");
+      const photos = Array.from(form.querySelector('input[name="photos"]')?.files || []).slice(0, 2);
+      const voiceFile = form.querySelector('input[name="voice_file"]')?.files?.[0] || null;
+      await runWithBusyState(state, async () => {
+        render();
+        const paths = [];
+        for (const file of photos) {
+          const ext = (file.type || "").includes("png") ? "png" : "jpg";
+          paths.push(await dataApi.uploadCustomFile(file, ext));
+        }
+        let voicePath = null;
+        let voiceSeconds = null;
+        const voiceBlob = customDraft.audioBlob || voiceFile;
+        if (voiceBlob) {
+          const type = voiceBlob.type || "";
+          const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") || type.includes("m4a") ? "m4a" : "webm";
+          voicePath = await dataApi.uploadCustomFile(voiceBlob, ext);
+          voiceSeconds = customDraft.audioBlob ? customDraft.audioSeconds : null;
+        }
+        const created = await dataApi.customRequestCreate({
+          p_body: body,
+          p_photo_paths: paths,
+          p_voice_path: voicePath,
+          p_voice_seconds: voiceSeconds,
+          p_area: String(values.area || "").trim(),
+          p_address: String(values.address || "").trim()
+        });
+        customDraft.audioBlob = null;
+        customDraft.audioSeconds = 0;
+        customDraft.recording = false;
+        state.modal = null;
+        try { state.customRequests = await dataApi.customRequestMine(); } catch { /* shown on next load */ }
+        state.view = "orders";
+        render();
+        showToast("وصلنا طلبك. رقمه " + String(created?.ref || ""), "success");
+      });
+      return;
+    }
+    if (form.dataset.form === "custom-transcript") {
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بتعديل الطلبات.");
+      const id = form.dataset.requestId || "";
+      const values = Object.fromEntries(new FormData(form).entries());
+      await dataApi.customRequestTranscript(id, values.transcript);
+      state.customQueue = await dataApi.customRequestQueue();
+      render();
+      showToast("اتحفظ نص الفويس.", "success");
+      return;
+    }
+    if (form.dataset.form === "custom-quote") {
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بتسعير الطلبات.");
+      const id = form.dataset.requestId || "";
+      const values = Object.fromEntries(new FormData(form).entries());
+      const price = Number(values.price);
+      const fee = Number(values.fee);
+      if (!Number.isFinite(price) || price < 0) throw new Error("اكتب سعر صحيح.");
+      if (!Number.isFinite(fee) || fee < 0) throw new Error("اكتب رسوم توصيل صحيحة.");
+      await dataApi.customRequestQuote(id, price, fee, values.note);
+      state.customQueue = await dataApi.customRequestQueue();
+      render();
+      showToast("اتحفظ السعر، والعميل هيشوفه في طلباته.", "success");
+      return;
     }
     if (form.dataset.form === "operations-whatsapp-test") {
       if (CONFIG.isPublicPreview) throw new Error("إرسال واتساب متوقف في نسخة المعاينة.");

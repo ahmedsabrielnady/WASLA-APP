@@ -1,0 +1,82 @@
+// «اطلب أي حاجة في شبين»: the customer asks for anything, from any shop, by text, photo or voice note.
+// The request gets its own number, the team prices it, and the customer follows it like an order.
+import { escapeHTML, formatEGP, formatDate } from "./domain.js";
+
+export const CUSTOM_STATUS_LABEL = Object.freeze({
+  new: "وصلنا طلبك",
+  quoted: "حددنا السعر",
+  confirmed: "تم التأكيد",
+  cancelled: "اتلغى"
+});
+
+// The recording lives outside the rendered state so a re-render does not throw it away.
+export const customDraft = { audioBlob: null, audioSeconds: 0, recording: false, recorder: null, startedAt: 0 };
+
+export function customRequestCard() {
+  return '<section class="ops-section custom-cta">' +
+    '<div class="section-heading"><div><span class="eyebrow">مش لاقي اللي بتدور عليه؟</span><h2>اطلب أي حاجة في شبين</h2></div></div>' +
+    '<p class="ops-muted">اكتب أو ابعت صورة أو فويس نوت لأي حاجة محتاجها، حتى من محل مش على وصلة. فريقنا بيرجعلك بالسعر والتوصيل قبل ما ننفذ.</p>' +
+    '<button class="btn btn-primary btn-block" data-action="open-custom-request">اطلب أي حاجة</button>' +
+    '</section>';
+}
+
+export function customRequestModal(state) {
+  const recording = customDraft.recording;
+  const recorded = customDraft.audioBlob ? customDraft.audioSeconds : 0;
+  return `
+    <div class="modal-backdrop" data-action="backdrop">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cq-title">
+        <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
+        <span class="eyebrow">اطلب أي حاجة</span>
+        <h2 id="cq-title">اكتب اللي محتاجه</h2>
+        <p class="modal-subtitle">أي حاجة في شبين، حتى من محل مش على وصلة. بنسعّرها ونرجعلك قبل ما ننفذ.</p>
+        <form data-form="custom-request" novalidate>
+          <label>محتاج إيه؟
+            <textarea name="body" required minlength="4" maxlength="800" rows="3" placeholder="مثال: شاحن آيفون من محل الموبايلات اللي في شارع الجمهورية"></textarea>
+          </label>
+          <label>صور (اختياري، حتى صورتين)
+            <input name="photos" type="file" accept="image/*" multiple>
+          </label>
+          <div class="custom-voice">
+            <span class="custom-voice-label">فويس نوت (اختياري)</span>
+            <div class="custom-voice-row">
+              <button class="btn btn-outline btn-small" type="button" data-action="${recording ? "stop-custom-voice" : "record-custom-voice"}">${recording ? "وقف التسجيل" : "سجل فويس"}</button>
+              <span class="ops-muted" data-voice-state>${recording ? "بنسجل..." : recorded ? "مسجل " + recorded + " ثانية" : "أو ارفع ملف صوت"}</span>
+            </div>
+            <input name="voice_file" type="file" accept="audio/*">
+          </div>
+          <label>المنطقة
+            <input name="area" type="text" maxlength="60" placeholder="مثال: شبين القناطر">
+          </label>
+          <label>العنوان أو أقرب علامة
+            <input name="address" type="text" maxlength="120" placeholder="الشارع أو المكان اللي نسلم فيه">
+          </label>
+          <p class="custom-fee">التوصيل: بنحدده مع السعر قبل التنفيذ، ومش بننفذ حاجة قبل ما توافق.</p>
+          <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "بيتبعت..." : "ابعت الطلب"}</button>
+        </form>
+      </section>
+    </div>
+  `;
+}
+
+export function customRequestTracker(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return "";
+  const cards = list.map(function (r) {
+    const status = CUSTOM_STATUS_LABEL[r.status] || r.status;
+    const total = r.price_egp == null ? "" :
+      '<div class="custom-figures"><span>' + escapeHTML(formatEGP(Number(r.price_egp) || 0)) + '</span>' +
+      '<small>توصيل ' + escapeHTML(formatEGP(Number(r.delivery_fee_egp) || 0)) + '</small></div>';
+    return '<article class="custom-row is-' + escapeHTML(String(r.status)) + '">' +
+      '<div class="custom-row-head"><strong dir="ltr">' + escapeHTML(String(r.ref || "")) + '</strong>' +
+      '<span class="status-pill">' + escapeHTML(String(status)) + '</span>' +
+      '<small>' + escapeHTML(formatDate(r.created_at)) + '</small></div>' +
+      '<p class="custom-body">' + escapeHTML(String(r.body || "")) + '</p>' +
+      (r.quote_note ? '<p class="ops-muted">' + escapeHTML(String(r.quote_note)) + '</p>' : "") +
+      total +
+      '</article>';
+  }).join("");
+  return '<section class="ops-section custom-tracker">' +
+    '<div class="section-heading"><div><span class="eyebrow">اطلب أي حاجة</span><h2>طلباتي الخاصة</h2></div></div>' +
+    '<div class="custom-list">' + cards + '</div></section>';
+}

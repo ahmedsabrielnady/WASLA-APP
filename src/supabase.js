@@ -2703,6 +2703,90 @@ export const dataApi = {
     });
   },
 
+  // «اطلب أي حاجة»: the customer's own requests, and the team's queue.
+  async customRequestCreate(payload) {
+    assertLiveWritesAllowed("طلب أي حاجة");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_create", { method: "POST", token: session.access_token, body: payload });
+  },
+
+  async customRequestMine() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/custom_request_mine", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async customRequestQueue() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/custom_request_queue", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async customRequestQuote(id, price, fee, note) {
+    assertLiveWritesAllowed("تسعير طلب");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_quote", {
+      method: "POST", token: session.access_token,
+      body: { p_id: id, p_price_egp: Number(price), p_delivery_fee_egp: Number(fee), p_note: String(note || "") }
+    });
+  },
+
+  async customRequestConfirm(id) {
+    assertLiveWritesAllowed("تأكيد طلب");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_confirm", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async customRequestCancel(id) {
+    assertLiveWritesAllowed("إلغاء طلب");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_cancel", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async customRequestTranscript(id, text) {
+    assertLiveWritesAllowed("حفظ نص الفويس");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/custom_request_transcript", { method: "POST", token: session.access_token, body: { p_id: id, p_text: String(text || "") } });
+  },
+
+  // One file into the private bucket, under the caller's own folder so the storage policy allows it.
+  async uploadCustomFile(blob, ext) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    let uid = session.user?.id;
+    if (!uid) {
+      try { uid = JSON.parse(atob(session.access_token.split(".")[1])).sub; } catch { uid = ""; }
+    }
+    if (!uid) throw new Error("تعذر تحديد الحساب.");
+    const suffix = (ext || "bin").replace(/[^a-z0-9]/gi, "").slice(0, 5) || "bin";
+    const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${suffix}`;
+    const upload = await fetch(`${API_ROOT}/storage/v1/object/custom-requests/${path}`, {
+      method: "POST",
+      headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}`, "Content-Type": blob.type || "application/octet-stream" },
+      body: blob
+    });
+    if (!upload.ok) throw new Error("تعذر رفع الملف.");
+    return path;
+  },
+
+  async customFileUrl(path) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const response = await fetch(`${API_ROOT}/storage/v1/object/authenticated/custom-requests/${path}`, {
+      headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}` },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("تعذر فتح الملف.");
+    return URL.createObjectURL(await response.blob());
+  },
+
   async whatsappStatus() {
     const session = await getValidSession();
     if (!session?.access_token) return null;
