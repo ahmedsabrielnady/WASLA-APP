@@ -2949,8 +2949,8 @@ function passwordResetModal() {
           <strong>حسابك برقم الموبايل؟</strong>
           <p>كلّم الدعم وهو بيرجّعلك الدخول. الرقم: <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi></p>
           <div class="recover-help-actions">
-            <a class="btn btn-primary" href="tel:${dial.tel}">اتصل بالدعم</a>
-            <a class="btn btn-secondary" href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a>
+            <a class="btn btn-primary" href="tel:${dial.tel}">اتصل</a>
+            <a class="btn btn-outline" href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a>
           </div>
         </div>
         <p class="modal-subtitle">ولو حاطط بريد إلكتروني على حسابك، تقدر تاخد رابط الاستعادة عليه من هنا.</p>` : `<p class="modal-subtitle">سنرسل رابطًا آمنًا لإعادة تعيين كلمة المرور إلى بريدك الإلكتروني.</p>`}

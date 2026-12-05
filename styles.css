@@ -218,8 +218,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .recover-help { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 0 0 14px; background: #f7faf9; }
 .recover-help strong { display: block; font-size: 15px; margin-bottom: 4px; }
 .recover-help p { margin: 0 0 10px; color: #55666b; font-size: 13px; line-height: 1.7; }
-.recover-help-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.recover-help-actions .btn { width: 100%; }
+.recover-help-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.recover-help-actions .btn { min-height: 46px; display: flex; align-items: center; justify-content: center; text-decoration: none; border-radius: 14px; }
 .switch-auth { width: 100%; border: 0; background: transparent; color: var(--green-dark); margin-top: 15px; font-size: 12px; font-weight: 800; }
 .toast {
   position: fixed; z-index: 200; left: 50%; bottom: 25px; transform: translate(-50%, 20px);
