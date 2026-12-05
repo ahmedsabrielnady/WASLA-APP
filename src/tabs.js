@@ -8,12 +8,12 @@ export function findTabSections(main) {
   return all.filter((s) => !all.some((o) => o !== s && o.contains(s)));
 }
 
-export function applySectionTabs(main, activeIndex = 0, doc = document) {
+export function applySectionTabs(main, activeIndex = 0, doc = document, wrap = false) {
   const sections = findTabSections(main);
   if (sections.length < TAB_MIN_SECTIONS) return { tabs: 0, active: 0 };
   const active = Math.min(Math.max(Number(activeIndex) || 0, 0), sections.length - 1);
   const bar = doc.createElement("div");
-  bar.className = "page-tabs";
+  bar.className = "page-tabs" + (wrap ? " page-tabs-wrap" : "");
   bar.setAttribute("role", "tablist");
   sections.forEach((s, i) => {
     const label = (s.querySelector(".section-heading h2, h2")?.textContent || "").trim().slice(0, 40);

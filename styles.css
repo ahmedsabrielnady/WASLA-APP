@@ -1298,6 +1298,8 @@ html[data-theme=dark] .notifications-box textarea[data-import-paste] { backgroun
 /* Batch 1: page tabs for long staff/provider pages */
 .page-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px; margin: 0 0 10px; align-items: center; scrollbar-width: none; }
 .page-tabs::-webkit-scrollbar { display: none; }
+/* Provider page: every tab stays visible on a phone instead of hiding behind a horizontal swipe. */
+.page-tabs-wrap { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
 .page-tab { flex: 0 0 auto; border: 1px solid var(--line, #dbe5e0); background: #fff; color: var(--ink, #12303a); font: inherit; font-weight: 800; font-size: 13px; line-height: 1.3; padding: 8px 16px; border-radius: 999px; min-height: 44px; height: auto; white-space: nowrap; }
 .page-tab.is-active { background: var(--green-dark, #087454); border-color: var(--green-dark, #087454); color: #fff; }
 section[hidden] { display: none !important; }
