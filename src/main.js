@@ -1262,6 +1262,7 @@ function orderStatusNotificationText(order) {
     case "cancelled":
       if (order.cancelled_by === "customer") return "تم إلغاء طلبك بناءً على طلبك.";
       if (isStore && order.cancelled_by === "provider") return "التاجر اعتذر عن الطلب.";
+      if (order.cancelled_by === "staff") return "تم إلغاء طلبك لعدم توفر التاجر. لو حابب، تقدر تطلب تاني في أي وقت.";
       return "تم إلغاء طلبك.";
     case "in_progress": return "طلبك قيد التنفيذ.";
     case "done": return "تم إتمام طلبك.";
