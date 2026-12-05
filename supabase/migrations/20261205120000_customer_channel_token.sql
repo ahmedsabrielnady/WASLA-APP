@@ -1,0 +1,14 @@
+-- The customer connects his own chat, so a customer who only ever used the site is reachable too.
+-- Applied to PROD from the dashboard; kept here so the repository matches the database.
+--
+-- customer_channel_tokens(token, user_id, expires_at, used_at): a 24-character single-use token that lives
+--   30 minutes and belongs to one account.
+-- customer_channel_token(): the logged-in customer asks for one. Old expired or used tokens of his are dropped first.
+-- customer_bind_token(chat, token): the bot binds the chat to that account, replies once on the chat, marks the
+--   token used and sets orders.customer_reachable = true for that customer. A used or expired token is refused.
+-- telegram-hook edge function v2: a message that is exactly "/start <token>" is handed to customer_bind_token
+--   before the normal update path, so nothing else opens up.
+-- orders.customer_reachable: whether the last notification actually reached the customer. The console shows
+--   «العميل مش متابع على تليجرام» when it is false, so an unreachable customer is visible instead of silent.
+-- The customer screen shows «تحديثات طلبك» with «فعّل إشعارات الطلب», which opens t.me/WASLAA_BOT?start=<token>.
+

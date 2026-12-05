@@ -1316,6 +1316,18 @@ function pushSection() {
   return `<div class="notifications-box" id="push-optin"><p class="muted">هنبعتلك تنبيه على الجهاز لما يوصلك طلب جديد، حتى لو الصفحة مقفولة. تقدر توقفه في أي وقت.</p><button class="btn btn-outline btn-small" data-action="enable-push">تفعيل التنبيهات</button> <button class="btn btn-outline btn-small" data-action="disable-push">إيقاف التنبيهات</button></div>`;
 }
 
+const TELEGRAM_BOT_URL = "https://t.me/WASLAA_BOT";
+
+function telegramAlertsSection() {
+  if (!state.user?.id) return "";
+  const linked = (state.myOrders || []).some((o) => o.customer_reachable === true);
+  return `<div class="notifications-box" id="telegram-alerts">
+      <div class="section-heading"><div><span class="eyebrow">تليجرام</span><h2>تحديثات طلبك</h2></div></div>
+      <p class="muted">${linked ? "إشعارات طلبك مفعّلة على تليجرام. أي تغيير في حالة الطلب هيوصلك هناك." : "فعّل إشعارات الطلب وهنبعتهالك على تليجرام أول ما حالة الطلب تتغير، من غير ما تفتح الموقع."}</p>
+      <button class="btn btn-outline btn-small" data-action="enable-telegram-alerts">${linked ? "تأكيد الربط من تاني" : "فعّل إشعارات الطلب"}</button>
+    </div>`;
+}
+
 function providerAlertCount() {
   return (state.notifications || []).filter((n) => n.kind === "provider_new_order" && !n.read_at).length;
 }
@@ -2457,6 +2469,7 @@ function ordersView() {
       ${appointmentAlert()}
       ${loyaltyCard()}
       ${pushSection()}
+      ${telegramAlertsSection()}
       ${notificationsSection()}
       ${customRequestTracker(state.customRequests)}
       ${state.myOrders.length
@@ -4698,6 +4711,15 @@ root.addEventListener("click", async (event) => {
       card.scrollIntoView({ behavior: "smooth", block: "start" });
       card.classList.add("notification-target");
       setTimeout(() => card.classList.remove("notification-target"), 2500);
+    } else if (action === "enable-telegram-alerts") {
+      try {
+        const token = await dataApi.customerChannelToken();
+        const link = `${TELEGRAM_BOT_URL}?start=${encodeURIComponent(String(token || ""))}`;
+        window.open(link, "_blank", "noopener");
+        showToast("افتح البوت واضغط ابدأ، وهنربط حسابك في ثانية.");
+      } catch (e) {
+        showToast(String(e?.message || "ما قدرناش نجهز رابط الربط. جرّب تاني."));
+      }
     } else if (action === "enable-push") {
       const registration = await navigator.serviceWorker.ready;
       const result = await enablePush({ publicKey: CONFIG.pushPublicKey, registration, requestPermission: () => Notification.requestPermission(), subscribeRpc: (e, k, a) => dataApi.pushSubscribe(e, k, a) });

@@ -985,7 +985,7 @@ export const dataApi = {
     }
 
     const orderQuery = new URLSearchParams({
-      select: "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by",
+      select: "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable",
       provider_id: `eq.${provider.id}`,
       order: "created_at.desc",
       limit: "100"
@@ -2253,6 +2253,12 @@ export const dataApi = {
       const rows = await request(`/rest/v1/providers?${new URLSearchParams({ select: "id,delivery_fee_egp", id: `in.(${list.join(",")})` })}`, { token: session.access_token });
       return Object.fromEntries((Array.isArray(rows) ? rows : []).map((row) => [String(row.id), Number(row.delivery_fee_egp) || 0]));
     } catch { return {}; }
+  },
+
+  async customerChannelToken() {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/customer_channel_token", { method: "POST", token: session.access_token, body: {} });
   },
 
   async setMerchantDeliveryMode(mode) {

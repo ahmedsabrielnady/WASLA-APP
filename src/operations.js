@@ -113,6 +113,7 @@ function renderOrderCard(order, providers, canWrite) {
         ${order.scheduled_at ? `<span>الموعد المؤكد: ${escapeHTML(formatCairoTime(order.scheduled_at))}</span>` : ""}
         <span>العنوان: ${escapeHTML(address)}</span>
         <span>مقدم الخدمة: ${escapeHTML(provider)}</span>
+        ${order.customer_reachable === false ? '<span class="ops-chip-warn">العميل مش متابع على تليجرام — إشعارات الطلب مش هتوصله</span>' : ""}
       </div>
       <div class="ops-action-area">
         ${statusActions}
