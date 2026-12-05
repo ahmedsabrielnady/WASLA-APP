@@ -579,7 +579,8 @@ function commissionErrorsLine(summary) {
   if (!count) return '<p class="muted commission-errors-line">أخطاء ترحيل العمولة: لا يوجد.</p>';
   const when = summary.newest_at ? formatDate(summary.newest_at) : "—";
   const ref = String(summary.newest_order_ref || "").trim();
-  return `<p class="muted commission-errors-line">أخطاء ترحيل العمولة: <strong>${opsNum(count)}</strong> — آخر خطأ ${escapeHTML(when)}${ref ? ` — الطلب ${escapeHTML(ref)}` : ""}</p>`;
+  const reason = String(summary.newest_reason || "").trim();
+  return `<p class="muted commission-errors-line">أخطاء ترحيل العمولة: <strong>${opsNum(count)}</strong> — آخر خطأ ${escapeHTML(when)}${ref ? ` — الطلب ${escapeHTML(ref)}` : ""}${reason ? ` — السبب: ${escapeHTML(reason)}` : ""}</p>`;
 }
 
 // The only alarm that reaches the founder is Telegram. If that drops, this card says so on the console
