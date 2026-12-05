@@ -1300,6 +1300,15 @@ html[data-theme=dark] .notifications-box textarea[data-import-paste] { backgroun
 .page-tabs::-webkit-scrollbar { display: none; }
 /* Provider page: every tab stays visible on a phone instead of hiding behind a horizontal swipe. */
 .page-tabs-wrap { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
+/* Merchant dashboard: the Telegram setup banner stays until the chat is linked. */
+.tg-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border: 1.5px solid var(--green); border-radius: 16px; background: var(--green-soft); }
+.tg-banner p { margin: 0; font-size: 13px; font-weight: 800; color: var(--navy); line-height: 1.5; }
+.tg-banner .btn { margin-inline-start: auto; }
+.mo-tg-hint { margin: 0 0 10px; padding: 6px 10px; border-radius: 10px; background: #fff4e0; color: #7a4b00; font-size: 12px; font-weight: 800; }
+.join-steps { margin: 0 0 14px; padding: 0 18px 0 0; display: grid; gap: 6px; font-size: 13px; color: var(--ink); line-height: 1.7; }
+html[data-theme=dark] .tg-banner { background: #14261f; }
+html[data-theme=dark] .tg-banner p { color: #e8eff4; }
+html[data-theme=dark] .mo-tg-hint { background: #453314; color: #f9cc85; }
 .page-tab { flex: 0 0 auto; border: 1px solid var(--line, #dbe5e0); background: #fff; color: var(--ink, #12303a); font: inherit; font-weight: 800; font-size: 13px; line-height: 1.3; padding: 8px 16px; border-radius: 999px; min-height: 44px; height: auto; white-space: nowrap; }
 .page-tab.is-active { background: var(--green-dark, #087454); border-color: var(--green-dark, #087454); color: #fff; }
 section[hidden] { display: none !important; }

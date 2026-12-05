@@ -134,6 +134,15 @@ function telegramSection(tg, disabled) {
     '<button class="btn btn-primary btn-small" data-action="link-telegram"' + (disabled ? " disabled" : "") + '>اعمل رابط الربط</button></section>';
 }
 
+// A merchant whose chat is not linked misses every order alert, so the banner sits above the dashboard
+// until the link is real. The button jumps straight to the تليجرام tab.
+export function telegramBanner(tg) {
+  if (tg.linked === true) return "";
+  return '<div class="tg-banner" role="status">' +
+    '<p>اربط تيليجرام عشان تستقبل طلباتك</p>' +
+    '<button class="btn btn-primary btn-small" type="button" data-action="tg-open">اربط تيليجرام</button></div>';
+}
+
 export function renderProviderView(options = {}) {
   const profile = options.profile || null;
   const provider = options.provider || null;

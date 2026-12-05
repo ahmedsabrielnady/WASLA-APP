@@ -11,7 +11,7 @@ import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
-import { renderProviderView } from "./provider.js";
+import { renderProviderView, telegramBanner } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
@@ -2802,6 +2802,7 @@ function merchantOrderCard(order) {
     ${order.address ? `<p class="mo-addr">${escapeHTML(String(order.address).slice(0, 120))}</p>` : ""}
     <div class="mo-total"><span>الدفع عند الاستلام</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div>
     <div class="mo-prep" role="group" aria-label="وقت التجهيز"><span>وقت التجهيز</span>${chips}</div>
+    ${state.telegramLinked === true ? "" : '<p class="mo-tg-hint">التنبيه مش هيوصلك — اربط تيليجرام</p>'}
     <div class="mo-actions">
       <button class="btn btn-primary" type="button" data-action="store-respond" data-accept="yes" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>اقبل الطلب</button>
       <button class="btn btn-outline" type="button" data-action="store-respond" data-accept="no" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>معتذر</button>
@@ -2854,7 +2855,7 @@ function merchantOrderBoard() {
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (state.profile?.role === "merchant" ? telegramBanner({ linked: state.telegramLinked }) : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -2988,6 +2989,11 @@ function providerInviteModal() {
         <span class="eyebrow">الانضمام إلى وصلة</span>
         <h2 id="provider-invite-title">تفعيل حساب مقدم خدمة</h2>
         <p class="modal-subtitle">أدخل كود الدعوة والبيانات المهنية. سيظل الحساب قيد المراجعة حتى اعتماد الإدارة.</p>
+        <ol class="join-steps">
+          <li>ابعت طلب الانضمام بالبيانات تحت.</li>
+          <li>فريق وصلة يعتمد الحساب ويفتح لك لوحة المتجر.</li>
+          <li>اربط تيليجرام من لوحة المتجر — كل طلب جديد بيوصلك تنبيه عليه هناك.</li>
+        </ol>
         <form data-form="provider-invite" novalidate>
           <label>كود الدعوة<input name="code" required minlength="6" maxlength="32" autocomplete="off" placeholder="كود الدعوة"></label>
           <label>الاسم الذي سيظهر للعملاء<input name="display_name" required minlength="2" maxlength="100" placeholder="الاسم أو اسم النشاط"></label>
@@ -4715,6 +4721,12 @@ root.addEventListener("click", async (event) => {
       state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
       render();
       showToast("الرابط جاهز. افتحه من موبايلك واضغط «ابدأ» في تليجرام.", "success");
+    }
+    else if (action === "tg-open") {
+      const tab = Array.from(root.querySelectorAll(".page-tabs .page-tab")).find((b) => b.textContent.trim() === "تليجرام");
+      if (tab) { tab.click(); return; }
+      const sec = root.querySelector(".telegram-section");
+      if (sec) sec.scrollIntoView({ block: "start" });
     }
     else if (action === "save-provider-phone") {
       const phone = root.querySelector('input[name="provider-phone"]')?.value ?? "";
