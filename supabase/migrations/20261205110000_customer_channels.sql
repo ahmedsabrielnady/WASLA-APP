@@ -1,0 +1,17 @@
+-- Customer notifications outside the site, through the same channel layer the intake uses.
+-- Applied to PROD from the dashboard; kept here so the repository matches the database.
+--
+-- customer_channels(user_id, channel, external_id): which chat belongs to which customer.
+--   telegram today, whatsapp is the same table with channel='whatsapp' when that sender is switched on.
+--   RLS on, no policies: only security-definer functions touch it.
+--
+-- customer_bind_channels(user): binds a chat to a customer by phone. A chat is bound only when the person
+--   shared a contact through the bot (custom_requests.phone_verified) and the number matches profiles.phone,
+--   digits only. Nothing is bound on a guess.
+-- customer_notify(user, text): binds first, then sends on the customer's channel (telegram now) and writes the
+--   outgoing text to intake_messages so the conversation stays in one place. Returns 'sent' / 'no-channel' / 'skip'.
+-- order_customer_message(order): the Arabic text for an order status, including the cash delivery fee when the
+--   order carries one and it is on its way.
+-- orders_notify_customer trigger (AFTER UPDATE OF status ON orders): notifies the customer; any error is
+--   swallowed so an order update never fails because a notification could not go out.
+
