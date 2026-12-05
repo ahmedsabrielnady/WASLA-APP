@@ -1198,7 +1198,16 @@ const NOTIFICATION_TEXT = {
   provider_approved: "مقدم خدمة اتوافق عليه.",
   provider_rejected: "مقدم خدمة اترفض.",
   order_status: "حالة طلبك اتغيرت. افتح الطلب لتشوف التفاصيل.",
-  custom_status: "تحديث على طلبك الخاص:",
+  custom_new: "وصلنا طلبك الخاص، بنسعّره وبنرجعلك.",
+  custom_quoted: "السعر جاهز — افتح طلبك ووافق أو ارفض.",
+  custom_accepted: "سجلنا موافقتك على السعر، وهنأكد الطلب.",
+  custom_confirmed: "الطلب اتأكد وهنبدأ التنفيذ.",
+  custom_bought: "اشتريناه وبنجهزه للتوصيل.",
+  custom_out_for_delivery: "طلبك خرج مع المندوب.",
+  custom_delivered: "طلبك وصل لباب البيت.",
+  custom_closed: "الطلب اتقفل.",
+  custom_cancelled: "الطلب اتلغى — لو ده مش صح كلمنا.",
+  custom_refused: "الطلب اترفض — كلمنا لو محتاج توضيح.",
   order_scheduled: "موعد طلبك اتحدد أو اتغير. افتح الطلب لتشوف الموعد.",
   change_request_applied: "تم تنفيذ طلبك.",
   change_request_declined: "تمت مراجعة طلبك بدون تغيير.",
@@ -1302,7 +1311,7 @@ async function openNotification(nid, kind, ref, orderIdHint) {
   await new Promise((r) => setTimeout(r, 80));
   let card = null;
   let miss = "العنصر ده مش متاح دلوقتي (اتلغى أو اتقفل).";
-  if (kind === "custom_status") {
+  if (String(kind).startsWith("custom_")) {
     const el = document.getElementById("custom-tracker");
     if (el) { el.scrollIntoView({ block: "start" }); flashCard(el); return; }
     render();
