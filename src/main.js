@@ -598,6 +598,7 @@ function homeViewB() {
       </form>
       <div class="search-suggest" id="home-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div>
     </section>
+    ${offerTicker()}
     ${pickedForYou()}
     ${customRequestCard()}
     <section class="hm-sec" id="sectors">
