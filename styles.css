@@ -2593,8 +2593,8 @@ html[data-theme=dark] .hm-off-txt small { color: #b99a63; }
   .hdr-v2 { padding: 8px 8px; gap: 5px; }
   .hdr-v2 .hdr-end { gap: 5px; min-width: 0; }
   .hdr-v2 .hm-word { font-size: 19px; }
-  .hdr-v2 .hm-loc { padding: 7px 10px; max-width: 132px; min-width: 0; }
-  .hdr-v2 .hm-loc > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hdr-v2 .hm-loc { padding: 6px 8px; max-width: none; min-width: 0; flex: 0 0 auto; font-size: 12px; }
+  .hdr-v2 .hm-loc > span:last-child { overflow: visible; text-overflow: clip; white-space: nowrap; }
 }
 
 /* Seller filter: chips in the sector header, and a tappable seller line on each card. */

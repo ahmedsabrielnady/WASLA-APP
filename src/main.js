@@ -2453,7 +2453,9 @@ function ordersView() {
       ${customRequestTracker(state.customRequests)}
       ${state.myOrders.length
         ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${orderCardsGrouped(page.items)}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
-        : '<div class="empty-state"><strong>مفيش طلبات لسه</strong><p>أول ما تعمل طلب، هتلاقي حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'}
+        : (state.customRequests.length
+            ? '<div class="empty-state"><strong>مفيش طلبات عادية لسه</strong><p>طلباتك الخاصة فوق. أي طلب من الأقسام هتلاقيه هنا كمان.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'
+            : '<div class="empty-state"><strong>مفيش طلبات لسه</strong><p>أول ما تعمل طلب، هتلاقي حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>')}
     </section>
     ${clinicSection()}
     ${educationSection()}
@@ -3412,6 +3414,10 @@ async function loadAccount() {
       await dataApi.completePendingConsent(state.user);
     } catch (error) {
       showToast("دخلت، بس مش قادرين نزامن موافقات السياسات. هنحاول تاني بعد شوية.", "error");
+    }
+    // The operations queue has to be there on the first paint of the console, not after a refresh.
+    if (["staff", "admin"].includes(state.profile?.role)) {
+      try { state.customQueue = await dataApi.customRequestQueue(); } catch { /* the queue renders its own empty state */ }
     }
     // A returning customer's own «اطلب أي حاجة» requests load with the account, not only in the
     // session that created them: a cold load has to show the price the team already set.
@@ -6139,8 +6145,17 @@ root.addEventListener("submit", async (event) => {
         let voiceSeconds = null;
         const voiceBlob = customDraft.audioBlob || voiceFile;
         if (voiceBlob) {
-          const type = voiceBlob.type || "";
-          const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") || type.includes("m4a") ? "m4a" : "webm";
+          // Keep the real container: a wav or mp3 recorded on the phone must not be stored as webm.
+          const type = String(voiceBlob.type || "").toLowerCase();
+          const name = String(voiceBlob.name || "").toLowerCase();
+          const fromName = (name.match(/\.([a-z0-9]{2,5})$/) || [])[1] || "";
+          const ext = type.includes("ogg") || fromName === "ogg" || fromName === "opus" ? "ogg"
+            : type.includes("mp4") || type.includes("m4a") || type.includes("aac") || ["m4a","mp4","aac"].includes(fromName) ? "m4a"
+            : type.includes("wav") || fromName === "wav" ? "wav"
+            : type.includes("mpeg") || fromName === "mp3" ? "mp3"
+            : type.includes("3gpp") || fromName === "3gp" ? "3gp"
+            : ["webm","ogg","m4a","wav","mp3","3gp"].includes(fromName) ? fromName
+            : "webm";
           voicePath = await dataApi.uploadCustomFile(voiceBlob, ext);
           voiceSeconds = customDraft.audioBlob ? customDraft.audioSeconds : null;
         }
