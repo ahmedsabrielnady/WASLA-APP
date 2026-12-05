@@ -58,6 +58,7 @@ const state = {
   carts: { market: [], food: [], supplies: [] },
   merchantNames: {},
   merchantFees: {},
+  lastOrderRef: "",
   productImport: null,
   staffImport: null,
   staffImportMerchant: "",
@@ -848,6 +849,30 @@ function paymentLine(order) {
   return `<p class="pay-line pay-${escapeHTML(st)}">${escapeHTML(text + manual)}</p>`;
 }
 
+const TRACK_PATH = "/orders";
+
+function orderTrackLink() {
+  try { return `${location.origin}${TRACK_PATH}`; } catch { return TRACK_PATH; }
+}
+
+function orderRefRow(order) {
+  if (!order?.ref) return "";
+  const ref = String(order.ref);
+  return `<div class="order-ref-row"><span>رقم الطلب: <bdi dir="ltr">${escapeHTML(ref)}</bdi></span>
+    <button class="btn btn-outline btn-small" data-action="copy-order-ref" data-ref="${escapeHTML(ref)}">انسخ رقم الطلب ورابط التتبع</button></div>`;
+}
+
+function orderRefBanner() {
+  const ref = String(state.lastOrderRef || "");
+  if (!ref) return "";
+  return `<div class="order-confirm-box">
+      <strong>طلبك اتسجل ✅</strong>
+      <p>رقم الطلب: <bdi dir="ltr">${escapeHTML(ref)}</bdi> — احتفظ بيه، هتحتاجه لو كلمتنا.</p>
+      <p class="order-confirm-link">تابع طلبك من هنا: <bdi dir="ltr">${escapeHTML(orderTrackLink())}</bdi></p>
+      <button class="btn btn-outline btn-small" data-action="copy-order-ref" data-ref="${escapeHTML(ref)}">انسخ رقم الطلب ورابط التتبع</button>
+    </div>`;
+}
+
 function orderCard(order) {
   const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر يتحدد بالاتفاق") : formatEGP(order.price_egp);
   return `
@@ -855,6 +880,7 @@ function orderCard(order) {
       <div class="oc-head" data-theme="${escapeHTML(orderIconKey(order))}"><span class="oc-ico">${icon(sectorIconSvg(orderIconKey(order)))}</span>
         <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">#${escapeHTML(String(order.ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}</span></div>
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
+      ${orderRefRow(order)}
       ${paymentLine(order)}
       ${order.sector === "store" && Number(order.delivery_fee_egp) > 0 ? `<p class="order-detail"><b>التوصيل:</b> ${escapeHTML(formatEGP(order.delivery_fee_egp))} نقدًا للمندوب عند الاستلام</p>` : ""}
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
@@ -2464,6 +2490,7 @@ function ordersView() {
   return `
     <section class="page-panel">
       <div class="section-heading"><div><span class="eyebrow">حساب العميل</span><h1>طلباتي</h1></div><button class="btn btn-outline btn-small" data-action="reload-orders">تحديث</button></div>
+      ${orderRefBanner()}
       ${pendingCartsOverview()}
       ${reorderCard()}
       ${appointmentAlert()}
@@ -3197,6 +3224,9 @@ function applyRoute(route) {
     state.activeSector = route.sector || "";
     state.search = route.search || "";
     prefetchCustomerData();
+  } else if (route.view === "orders") {
+    state.view = "orders";
+    prefetchCustomerData();
   } else {
     state.view = route.view;
   }
@@ -3447,6 +3477,9 @@ async function loadAccount() {
     }
     // A cart filled before signing in is this customer's cart: take it with them.
     restoreCarts();
+    // A cold load of «طلباتي» (a shared /orders link, a refresh) must show the orders without a manual
+    // refresh: the boot prefetch runs before the profile is known, so it is asked again here.
+    if (state.profile?.role === "customer") prefetchCustomerData();
   } catch (error) {
     state.user = null;
     state.carts = { market: [], food: [], supplies: [] };
@@ -3659,7 +3692,7 @@ function renderIfIdle() {
   const el = document.activeElement;
   const typing = el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
   if (typing || state.modal || state.busy) return;
-  if (state.view === "home" || state.view === "sector") {
+  if (state.view === "home" || state.view === "sector" || state.view === "orders") {
     const y = window.scrollY;
     render();
     window.scrollTo({ top: y, behavior: "auto" });
@@ -4336,6 +4369,7 @@ async function submitOrder(form) {
       state.orderTracking = null;
     }
 
+    state.lastOrderRef = String(record?.out_ref || "");
     state.view = "orders";
     render();
 
@@ -4711,6 +4745,15 @@ root.addEventListener("click", async (event) => {
       card.scrollIntoView({ behavior: "smooth", block: "start" });
       card.classList.add("notification-target");
       setTimeout(() => card.classList.remove("notification-target"), 2500);
+    } else if (action === "copy-order-ref") {
+      const ref = String(button.dataset.ref || "");
+      const text = `طلبك ${ref}\nتابعه من هنا: ${orderTrackLink()}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("اتنسخ. تقدر تلصقه في أي مكان.", "success");
+      } catch {
+        showToast(`رقم الطلب: ${ref} — ${orderTrackLink()}`);
+      }
     } else if (action === "enable-telegram-alerts") {
       try {
         const token = await dataApi.customerChannelToken();

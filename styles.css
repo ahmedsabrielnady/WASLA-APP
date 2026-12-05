@@ -740,6 +740,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .ops-action-form button { flex: 0 0 auto; }
 .ops-muted { font-size: 12px; color: var(--muted); margin: 0; }
+.order-ref-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; margin: 8px 0 0; font-size: 13px; }
+.order-confirm-box { border: 1px solid #b7e0c6; background: #f2fbf5; border-radius: 16px; padding: 14px; margin: 0 0 14px; display: grid; gap: 6px; }
+.order-confirm-box strong { font-size: 15px; }
+.order-confirm-box p { margin: 0; font-size: 13px; line-height: 1.6; }
+.order-confirm-link { word-break: break-all; }
 .ops-chip-warn { display: inline-block; font-size: 12px; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #fff3e0; color: #8a4b00; border: 1px solid #f0c48a; }
 
 .ops-service-price-form { align-items: center; flex-wrap: wrap; }
