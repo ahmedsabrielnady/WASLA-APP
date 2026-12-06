@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
-import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
+import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, homeSectorTiles, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { setAnonymousView, authApi, dataApi } from "./supabase.js";
 import { customRequestCard, customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
@@ -178,7 +178,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 44;
+const BUILD_ID = 46;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -334,18 +334,6 @@ const BRAND_SVG = `<span class="wl wl-foot" aria-hidden="true"><span class="wl-a
 
 function roleLabel(role) {
   return ({ customer: "عميل", doctor: "دكتور", technician: "فني", teacher: "مدرس", courier: "مندوب توصيل", merchant: "تاجر", staff: "فريق التشغيل", admin: "الإدارة" })[role] || "حسابي";
-}
-
-function sectorHasLiveData(code) {
-  const has = (list) => (Array.isArray(list) ? list.length > 0 : null);
-  const cat = (c) => (Array.isArray(state.products) ? state.products.some((p) => (p.category || "market") === c) : null);
-  if (code === "clinic") return has(state.doctors);
-  if (code === "nursing") return has(state.nursingItems);
-  if (code === "food") return cat("food");
-  if (code === "market" || code === "shop") return cat("market");
-  if (code === "education") return has(state.sessions);
-  if (code === "delivery") return cat("market") === null ? null : (cat("market") || cat("food"));
-  return null;
 }
 
 const SECTOR_BLURB = Object.freeze({
@@ -544,7 +532,6 @@ function sectorCardsB() {
   }).join("");
 }
 
-const HOME_TILE_SECTORS = Object.freeze(["market", "food", "clinic", "delivery", "maintenance", "shop", "nursing", "education", "car"]);
 const ACTIVE_ORDER_STATUSES = Object.freeze(["new", "quoted", "confirmed", "in_progress", "pending", "accepted", "preparing", "assigned", "picked_up"]);
 const ACTIVE_ORDER_PHRASE = Object.freeze({
   new: "وصل، مستني التأكيد",
@@ -598,13 +585,8 @@ function homeActiveBar() {
     </section>`;
 }
 function homeSectorGrid() {
-  const codes = HOME_TILE_SECTORS.filter((code) => sectorHasLiveData(code) !== false);
-  if (!codes.length) return "";
-  return `<div class="hm-grid">${codes.map((code) => {
-    const sector = SECTORS.find((entry) => entry.code === code);
-    if (!sector) return "";
-    return `<button type="button" class="hm-tile" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hm-ico">${sectorArt(code, "hm-photo")}</span><strong>${escapeHTML(sector.title)}</strong>${sectorComingSoon(code) ? '<small class="hm-soon">قريبًا</small>' : ""}</button>`;
-  }).join("")}</div>`;
+  // Fixed list: a sector with nothing available today still belongs in the grid, in its own place.
+  return `<div class="hm-grid">${homeSectorTiles().map((sector) => `<button type="button" class="hm-tile" data-theme="${escapeHTML(sector.code)}" data-action="sector" data-sector="${escapeHTML(sector.code)}"><span class="hm-ico">${sectorArt(sector.code, "hm-photo")}</span><strong>${escapeHTML(sector.title)}</strong>${sectorComingSoon(sector.code) ? '<small class="hm-soon">قريبًا</small>' : ""}</button>`).join("")}</div>`;
 }
 function homeLastOrder() {
   if (!state.user?.id || !isCustomerLike()) return "";

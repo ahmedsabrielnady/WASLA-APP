@@ -12,6 +12,15 @@ export const SECTORS = Object.freeze([
 
 export const ORDERABLE_SECTORS = new Set(["maintenance", "car"]);
 
+// The home «الأقسام» grid is the app's own catalogue, not a report of today's stock: every sector
+// always shows, in this order. Its page tells the truth about what is actually available inside.
+export const HOME_SECTOR_ORDER = Object.freeze(["market", "food", "clinic", "delivery", "maintenance", "shop", "nursing", "education", "car"]);
+
+export function homeSectorTiles(sectors = SECTORS) {
+  const list = Array.isArray(sectors) ? sectors : [];
+  return HOME_SECTOR_ORDER.map((code) => list.find((sector) => sector.code === code)).filter(Boolean);
+}
+
 export const STATUS_LABELS = Object.freeze({
   new: "طلب جديد",
   quoted: "بانتظار موافقتك على السعر",
