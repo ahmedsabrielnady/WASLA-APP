@@ -39,9 +39,11 @@ begin
   elsif coalesce(v_bad, 0) > 0 then
     v_ok := false;
     v_detail := 'تليجرام رفض ' || v_bad::text || ' رسالة في آخر 24 ساعة. آخر رد: ' || left(coalesce(v_last, ''), 160);
-  elsif coalesce(v_linked, 0) = 0 and v_last_send is null then
+  elsif coalesce(v_linked, 0) = 0 then
     v_ok := false;
-    v_detail := 'مفيش قناة مربوطة: صفر تاجر مربوط بتليجرام، وصفر رسالة اتبعتت من المنصة. التنبيهات مش بتوصل لحد.';
+    v_detail := 'مفيش تاجر مربوط بتليجرام (0)، فمفيش تاجر بيوصله تنبيه طلب. '
+      || case when v_last_send is null then 'ومفيش أي رسالة اتبعتت من المنصة لحد الآن.'
+              else 'آخر رسالة اتبعتت من ' || round(extract(epoch from (now() - v_last_send)) / 3600)::text || ' ساعة (قناة المالك).' end;
   else
     v_ok := true;
     v_detail := 'القناة سليمة. تجار مربوطين: ' || coalesce(v_linked, 0)::text
