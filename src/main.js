@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 48;
+const BUILD_ID = 49;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -266,6 +266,39 @@ function setTheme(mode) {
   try { localStorage.setItem("wasla-theme", mode); } catch {}
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0b1117" : "#FF6A1F");
 }
+// Opening the bell is reading the list: the rows are marked read in the database, so the badge clears
+// now and a reload does not bring the count back. Before this the only way to clear it was a separate
+// «تمت قراءة الكل» button, and the count sat on the bell until someone found it.
+async function markShownNotificationsRead() {
+  if (!state.user?.id) return;
+  try {
+    const rows = await dataApi.getMyNotifications();
+    state.notifications = Array.isArray(rows) ? rows : [];
+    if (state.notifications.some((n) => n.read_at == null && NOTIFICATION_TEXT[n.kind])) {
+      await dataApi.markNotificationsRead();
+      state.notifications = await dataApi.getMyNotifications();
+    }
+    render();
+  } catch (error) {
+    showToast(error.message || "مش قادرين نعلّم التنبيهات كمقروءة.", "error");
+  }
+}
+
+// Coming back to the app re-reads the count from the database, so a notification read on another
+// device (or a stale tab) never leaves a number on the bell.
+let notificationsFreshAt = 0;
+async function refreshNotificationBadge() {
+  if (!state.user?.id) return;
+  if (Date.now() - notificationsFreshAt < 5000) return;
+  notificationsFreshAt = Date.now();
+  const before = unreadNotifCount();
+  try {
+    const rows = await dataApi.getMyNotifications();
+    state.notifications = Array.isArray(rows) ? rows : [];
+  } catch { return; }
+  if (unreadNotifCount() !== before) render();
+}
+
 function unreadNotifCount() {
   const seen = new Set();
   return (state.notifications || []).filter((n) => NOTIFICATION_TEXT[n.kind] && !n.read_at).filter((n) => { const k = `${n.kind}:${n.ref_id || ""}`; if (seen.has(k)) return false; seen.add(k); return true; }).length;
@@ -1266,6 +1299,7 @@ const NOTIFICATION_TEXT = {
   provider_rejected: "مقدم خدمة اترفض.",
   order_status: "حالة طلبك اتغيرت. افتح الطلب لتشوف التفاصيل.",
   custom_new: "وصلنا طلبك الخاص، بنسعّره وبنرجعلك.",
+  custom_status: "حالة طلبك الخاص اتغيرت. افتحه تشوف التفاصيل.",
   custom_quoted: "السعر جاهز — افتح طلبك ووافق أو ارفض.",
   custom_accepted: "سجلنا موافقتك على السعر، وهنأكد الطلب.",
   custom_confirmed: "الطلب اتأكد وهنبدأ التنفيذ.",
@@ -1283,6 +1317,7 @@ const NOTIFICATION_TEXT = {
   delivery_assigned: "تم إسناد طلب توصيل لك. افتح توصيلاتي.",
   provider_new_order: "طلب جديد:",
   order_unassigned: "طلب جديد من غير محل — وزّعه من لوحة التشغيل.",
+  order_waiting: "طلب مستني ردك من أكتر من ساعتين — افتح لوحة التشغيل ورد عليه.",
   channel_health: "قناة التنبيه واقعة — افتح صحة التنبيهات في لوحة التشغيل.",
   prescription_quote: "وصلك رد جديد على أحد طلباتك.",
   prescription_quote_revised: "تم تعديل رد على أحد طلباتك.",
@@ -5016,6 +5051,7 @@ root.addEventListener("click", async (event) => {
       const box = document.getElementById("my-notifications");
       if (box) { box.style.scrollMarginTop = "84px"; box.scrollIntoView({ behavior: "smooth", block: "start" }); }
       else showToast("مفيش تنبيهات جديدة دلوقتي.", "info");
+      await markShownNotificationsRead();
     } else if (action === "open-cart" && !state.user?.id) {
       state.view = "orders"; state.menuOpen = false; render(); window.scrollTo({ top: 0 });
     } else if (action === "orders" || action === "open-cart" || action === "reload-orders") {
@@ -7017,6 +7053,10 @@ window.addEventListener("scroll", () => { if (!cartBarTick) cartBarTick = reques
 window.addEventListener("hashchange", () => setTimeout(syncCartBar, 400));
 // The merchant leaves the page to press Start in Telegram. When he comes back the card should say linked
 // without making him reload and guess whether it worked.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshNotificationBadge();
+});
+
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState !== "visible") return;
   if (!state.telegramLink || state.telegramLinked) return;
