@@ -37,6 +37,21 @@ export function filterOrderableServices(services) {
   return Array.isArray(services) ? services.filter((service) => canRequestService(service) && service.public_orderable === true) : [];
 }
 
+/**
+ * Split a raw service list into the public catalogue and a name index.
+ * The catalogue can only ever hold orderable services, so no customer screen can
+ * show a de-listed service as available; the name index keeps past orders readable
+ * after a service stops being orderable.
+ */
+export function splitServices(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const names = new Map();
+  for (const row of list) {
+    if (row && row.id != null && row.name) names.set(String(row.id), String(row.name));
+  }
+  return { catalogue: filterOrderableServices(list), names };
+}
+
 export function isEgyptianPhone(value) {
   return /^01[0125][0-9]{8}$/.test(String(value ?? "").trim());
 }

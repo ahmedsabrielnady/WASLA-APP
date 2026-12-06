@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
-import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
+import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { authApi, dataApi } from "./supabase.js";
 import { customRequestCard, customRequestModal, customRequestTracker, customDraft } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
@@ -94,6 +94,7 @@ const state = {
   clinicDay: "",
   clinicSlots: [],
   products: null,
+  serviceNames: new Map(),
   assistant: { open: false, messages: [] },
   deliveryQueue: null,
   cash: { summary: null, rows: {}, ledger: null },
@@ -763,6 +764,9 @@ function orderTrackingPanel(order) {
 
 function orderItemName(order) {
   const item = order.item_id == null ? null : state.services.find((service) => String(service.id) === String(order.item_id));
+  const itemName = order.item_id == null
+    ? null
+    : (state.serviceNames instanceof Map ? state.serviceNames.get(String(order.item_id)) : null) || item?.name || null;
   const sector = sectorLabel(order.sector);
   if (order.product_id != null) {
     const product = (state.products || []).find((entry) => String(entry.id) === String(order.product_id));
@@ -771,7 +775,7 @@ function orderItemName(order) {
     const wm = String(order.notes || "").match(/الوزن: ([^·|]+?)(?: ·| \||$)/);
     return `${label} · ${product?.name || order.product_name || "منتج"} × ${wm ? wm[1].trim() : (Number(order.quantity) || 1)}`;
   }
-  return item?.name ? `${sector} · ${item.name}` : sector;
+  return itemName ? `${sector} · ${itemName}` : sector;
 }
 
 const AR_SHORT = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
@@ -3417,9 +3421,12 @@ async function loadCatalog() {
   state.categorySynonyms = synonymsResult.status === "fulfilled" ? synonymsResult.value || {} : {};
 
   if (servicesResult.status === "fulfilled") {
-    state.services = Array.isArray(servicesResult.value) ? servicesResult.value : [];
+    const { catalogue, names } = splitServices(servicesResult.value);
+    state.services = catalogue;
+    state.serviceNames = names;
   } else {
     state.services = [];
+    state.serviceNames = new Map();
     state.loadError = servicesResult.reason?.message || "مش قادرين نحمّل الخدمات.";
   }
 

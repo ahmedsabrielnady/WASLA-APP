@@ -4,6 +4,7 @@ import {
   SECTORS,
   canRequestService,
   filterOrderableServices,
+  splitServices,
   escapeHTML,
   formatEGP,
   isEgyptianPhone,
@@ -38,6 +39,23 @@ test("public order catalogue requires an explicit provider-backed orderability f
   ];
   assert.deepEqual(filterOrderableServices(services).map((item) => item.id), [1, 2]);
   assert.deepEqual(filterOrderableServices(null), []);
+});
+
+test("the customer catalogue never carries a service that is not orderable", () => {
+  const rows = [
+    { id: 1, sector: "car", name: "غسيل", public_orderable: true },
+    { id: 2, sector: "maintenance", name: "سباك", public_orderable: false },
+    { id: 3, sector: "clinic", name: "كشف", public_orderable: true },
+    { id: 4, sector: "car", name: "بطارية", public_orderable: true }
+  ];
+  const { catalogue, names } = splitServices(rows);
+  assert.deepEqual(catalogue.map((item) => item.id), [1, 4]);
+  // A de-listed service keeps its name so an existing order still reads correctly.
+  assert.equal(names.get("2"), "سباك");
+  assert.equal(names.get("3"), "كشف");
+  const empty = splitServices(null);
+  assert.deepEqual(empty.catalogue, []);
+  assert.equal(empty.names.size, 0);
 });
 
 test("the nine intended WASLA sectors are present", () => {
