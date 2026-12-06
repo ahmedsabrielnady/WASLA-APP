@@ -2119,11 +2119,15 @@ function storeHero(category, title, intro, sectorKey = category) {
   return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${kick}</span><h2>${head}</h2><p>${escapeHTML(intro)}</p></div>`;
 }
 
-function storeHeadCard(title) {
+// heading=true only when this card IS the page: the store link (/?store=slug). The same card also sits
+// at the top of the سوبر ماركت shelf, where the sector hero already carries the page's h1, so there it
+// stays a plain label.
+function storeHeadCard(title, heading = false) {
   const initial = String(title || "و").trim().charAt(0);
+  const name = heading ? `<h1>${escapeHTML(title)}</h1>` : `<strong>${escapeHTML(title)}</strong>`;
   return `<div class="store-head-card">
     <span class="store-head-avatar" aria-hidden="true">${escapeHTML(initial)}</span>
-    <div class="store-head-body"><h1>${escapeHTML(title)}</h1><small>توصيل لبابك · الدفع عند الاستلام</small></div>
+    <div class="store-head-body">${name}<small>توصيل لبابك · الدفع عند الاستلام</small></div>
     <span class="store-head-badge">شبين القناطر</span>
   </div>`;
 }
@@ -2390,7 +2394,7 @@ function storePageView() {
   const fee = Number(m.delivery_fee_egp) || 0;
   return `<section class="page-panel store-panel" id="store-page" data-store-slug="${escapeHTML(m.store_slug)}">
     <div class="sector-back"><button class="back-link" type="button" data-action="home">› الرئيسية</button></div>
-    ${storeHeadCard(m.display_name)}
+    ${storeHeadCard(m.display_name, true)}
     <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span><span>${(() => { const rs = state.ratingStats?.byMerchant?.[String(m.id)]; return rs && rs.n ? `★ ${escapeHTML(String(rs.avg))} من ٥ · ${escapeHTML(String(rs.n))} تقييم` : (mine ? "لسه محدش قيّم متجرك" : "لسه مفيش تقييمات"); })()}</span></div>
     ${storeShareRow(m.store_slug, m.display_name)}
     ${list.length ? groups : (mine

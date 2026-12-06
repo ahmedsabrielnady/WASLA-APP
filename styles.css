@@ -3030,8 +3030,10 @@ html[data-theme=dark] .resume-order-txt small { color: #9fb6ac; }
 .custom-file-btn { cursor: pointer; display: inline-flex; align-items: center; }
 
 /* The store name is the page heading on a store link; the card keeps its own look. */
-.store-head-body h1 { display: block; margin: 0; color: var(--navy); font-size: 16.5px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
-html[data-theme=dark] .store-head-body h1 { color: #eaf3ee; }
+.store-head-body h1,
+.store-head-body strong { display: block; margin: 0; color: var(--navy); font-size: 16.5px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+html[data-theme=dark] .store-head-body h1,
+html[data-theme=dark] .store-head-body strong { color: #eaf3ee; }
 
 /* A 560px pill floating in the middle of a wide screen is a phone bar that lost its phone.
    On a desktop it becomes a full-width bar anchored to the bottom edge, so it reads as chrome

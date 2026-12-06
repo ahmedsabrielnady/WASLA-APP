@@ -14,11 +14,13 @@ test("a sector page carries exactly one h1", () => {
   assert.doesNotMatch(main, /<button class="back-link" data-action="home">› كل الأقسام<\/button>\s*<h1 class="sr-only">/);
 });
 
-test("a store link has a real page heading", () => {
-  const head = main.slice(main.indexOf("function storeHeadCard("), main.indexOf("function storeHeadCard(") + 500);
-  assert.match(head, /<h1>\$\{escapeHTML\(title\)\}<\/h1>/);
-  assert.doesNotMatch(head, /<strong>\$\{escapeHTML\(title\)\}<\/strong>/);
-  assert.match(css, /\.store-head-body h1 \{/);
+test("only the store link makes the merchant name a page heading", () => {
+  const head = main.slice(main.indexOf("function storeHeadCard("), main.indexOf("function storeHeadCard(") + 700);
+  // The same card sits on the سوبر ماركت shelf, where the sector hero owns the h1.
+  assert.match(head, /const name = heading \? `<h1>\$\{escapeHTML\(title\)\}<\/h1>` : `<strong>\$\{escapeHTML\(title\)\}<\/strong>`;/);
+  assert.match(main, /\$\{storeHeadCard\(m\.display_name, true\)\}/);
+  assert.match(main, /\$\{category === "market" \? storeHeadCard\(def\?\.title \|\| "سوبر ماركت"\) : ""\}/);
+  assert.match(css, /\.store-head-body h1,/);
 });
 
 test("the cart bar states the delivery fee truthfully", () => {
