@@ -2,7 +2,7 @@ import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
 import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { authApi, dataApi } from "./supabase.js";
-import { customRequestCard, customRequestModal, customRequestTracker, customDraft } from "./custom.js";
+import { customRequestCard, customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { rankItems, normalizeArabic } from "./search.js";
@@ -3334,9 +3334,18 @@ window.addEventListener("popstate", () => {
 document.addEventListener("change", (event) => {
   const input = event.target;
   if (!(input instanceof HTMLInputElement) || input.name !== "photos") return;
-  const n = (input.files || []).length;
+  addCustomPhotos(input.files);
   const label = document.querySelector('[data-photo-state]');
-  if (label) label.textContent = n ? "صورة " + n + " اتضافت" : "مفيش صورة";
+  if (label) label.textContent = photoStateLabel();
+});
+
+// What the customer typed has to survive the same re-render the photo does.
+document.addEventListener("input", (event) => {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+  if (!field.form || field.form.dataset.form !== "custom-request") return;
+  if (!["body", "area", "address"].includes(field.name)) return;
+  customDraft.pending = { ...(customDraft.pending || {}), [field.name]: field.value };
 });
 
 document.addEventListener("keydown", (event) => {
@@ -6347,7 +6356,7 @@ root.addEventListener("submit", async (event) => {
       }
       const body = String(values.body || "").trim();
       if (body.length < 4) throw new Error("اكتب اللي محتاجه.");
-      const photos = pickedPhotos.length ? pickedPhotos : (customDraft.pending?.files || []).slice(0, 2);
+      const photos = customPhotos().length ? customPhotos() : pickedPhotos.slice(0, 2);
       const voiceFile = form.querySelector('input[name="voice_file"]')?.files?.[0] || null;
       await runWithBusyState(state, async () => {
         render();
@@ -6356,6 +6365,8 @@ root.addEventListener("submit", async (event) => {
           const ext = (file.type || "").includes("png") ? "png" : "jpg";
           paths.push(await dataApi.uploadCustomFile(file, ext));
         }
+        // A photo the customer picked must reach the request. Sending without it would look like it worked.
+        if (photos.length && paths.length !== photos.length) throw new Error("الصورة مرفعتش. جرّب تبعتها تاني.");
         let voicePath = null;
         let voiceSeconds = null;
         const voiceBlob = customDraft.audioBlob || voiceFile;

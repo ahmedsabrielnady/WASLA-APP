@@ -17,6 +17,25 @@ export const CUSTOM_STATUS_LABEL = Object.freeze({
 
 // The recording lives outside the rendered state so a re-render does not throw it away.
 export const customDraft = { audioBlob: null, audioSeconds: 0, recording: false, recorder: null, startedAt: 0, pending: null };
+// A chosen photo has to survive a re-render: the <input type=file> is rebuilt every time the modal
+// draws again, and its selection goes with it. The File objects live here instead.
+export function customPhotos() {
+  const files = customDraft.pending?.files;
+  return Array.isArray(files) ? files.slice(0, 2) : [];
+}
+
+export function addCustomPhotos(picked) {
+  const next = customPhotos().concat(Array.from(picked || []));
+  customDraft.pending = { ...(customDraft.pending || {}), files: next.slice(0, 2) };
+  return customPhotos();
+}
+
+export function photoStateLabel() {
+  const files = customPhotos();
+  if (!files.length) return "مفيش صورة";
+  return files.map((file, i) => "صورة " + (i + 1) + (file && file.name ? ": " + file.name : "")).join(" · ");
+}
+
 
 export function customRequestCard() {
   return '<section class="ops-section custom-cta">' +
@@ -49,7 +68,7 @@ export function customRequestModal(state) {
                 <input name="photos" type="file" accept="image/*" multiple hidden>
                 <span>اختار صورة</span>
               </label>
-              <span class="ops-muted" data-photo-state>${(customDraft.pending?.files?.length ? "صورة " + customDraft.pending.files.length + " محفوظة" : "مفيش صورة")}</span>
+              <span class="ops-muted" data-photo-state>${photoStateLabel()}</span>
             </div>
           </div>
           <div class="custom-voice">
