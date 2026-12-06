@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { SECTORS, SECTOR_PHOTO, sectorPhoto } from "../src/domain.js";
+import { SECTORS, SECTOR_PHOTO, sectorPhoto, AISLE_PHOTO, aislePhoto } from "../src/domain.js";
+import { STORE_SECTORS } from "../src/product-import.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -20,4 +21,20 @@ test("a sector without a photo falls back to its inline icon", () => {
   assert.equal(sectorPhoto("no-such-sector"), "");
   assert.equal(sectorPhoto(null), "");
   assert.equal(sectorPhoto(undefined), "");
+});
+
+test("a store group photo is only advertised for a real group code and a shipped file", () => {
+  const codes = new Set(Object.values(STORE_SECTORS).flatMap((def) => def.groups.map((g) => g.code)));
+  for (const [code, path] of Object.entries(AISLE_PHOTO)) {
+    assert.ok(codes.has(code), `${code} is not a store group code`);
+    assert.match(path, /^\/assets\/aisles\/[a-z0-9-]+\.jpg$/);
+    assert.ok(existsSync(join(root, path.slice(1))), `${path} is missing from the build`);
+  }
+});
+
+test("a store group without a photo falls back to its aisle icon", () => {
+  assert.equal(aislePhoto("veg"), AISLE_PHOTO.veg);
+  assert.equal(aislePhoto("fruit"), "");
+  assert.equal(aislePhoto(null), "");
+  assert.equal(aislePhoto(undefined), "");
 });

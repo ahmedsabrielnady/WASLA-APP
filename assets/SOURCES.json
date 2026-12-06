@@ -218,5 +218,45 @@
     "license": "Pexels License (free commercial use)",
     "bytes": 42473,
     "file": "/assets/products/makeup-sponges.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "legumes",
+    "ar": "بقالة",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/4224259/pexels-photo-4224259.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 141162,
+    "file": "/assets/aisles/legumes.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "vegetables",
+    "ar": "خضار",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/38952593/pexels-photo-38952593.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 180607,
+    "file": "/assets/aisles/vegetables.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "meat",
+    "ar": "لحوم ودواجن",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/39916946/pexels-photo-39916946.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 92814,
+    "file": "/assets/aisles/meat.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "cleaning",
+    "ar": "منظفات وعناية",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/10558189/pexels-photo-10558189.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 76400,
+    "file": "/assets/aisles/cleaning.jpg"
   }
 ]
