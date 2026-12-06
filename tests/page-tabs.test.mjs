@@ -8,6 +8,6 @@ test("tabs apply only to operations and provider pages and use the tab action", 
   assert.match(main, /state\.view === "operations" \|\| state\.view === "provider"\) applySectionTabs/);
   assert.match(main, /action === "page-tab"/);
 });
-test("progress plan is founder-only", () => {
-  assert.match(main, /function canSeeRoadmap\(\) \{\s*return state\.profile\?\.role === "admin";/);
+test("progress plan is off for everyone", () => {
+  assert.match(main, /function canSeeRoadmap\(\) \{\s*return false;/);
 });

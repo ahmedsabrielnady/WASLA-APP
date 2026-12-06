@@ -4,7 +4,7 @@
 // the site entirely and a link to a sector could not be shared or refreshed.
 // Each screen now owns a path, and the app maps state to that path and back.
 
-const ADMIN_VIEWS = new Set(["operations", "roadmap", "crm", "provider", "verify-phone"]);
+const ADMIN_VIEWS = new Set(["operations", "crm", "provider", "verify-phone"]);
 
 export function routeForState(state) {
   if (ADMIN_VIEWS.has(state.view)) return "/?view=" + encodeURIComponent(state.view);

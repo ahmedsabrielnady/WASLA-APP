@@ -174,9 +174,11 @@ function showToast(message, kind = "info") {
 }
 
 // The build-progress plan (and its percentages) is founder-only: the admin role. Staff, providers and customers never see it.
+// The founder asked for it off the customer app, so nobody sees it here. The data and the page code stay for later.
 function canSeeRoadmap() {
-  return state.profile?.role === "admin";
+  return false;
 }
+const BUILD_ID = 42;
 
 function offerTicker() {
   const offers = state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text).slice(0, 6);
@@ -3424,7 +3426,7 @@ function render() {
     <footer class="site-footer">
       <div class="footer-brand">${BRAND_SVG}</div>
       <nav class="footer-policy-links" aria-label="السياسات"><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
-      <small>وصلة · شبين القناطر</small>
+      <small>وصلة · شبين القناطر <span class="build-tag" dir="ltr">b${BUILD_ID}</span></small>
     </footer>
     ${bottomNav()}
     ${assistantView()}
@@ -6924,7 +6926,6 @@ async function init() {
     loadAccount(),
     dataApi.getSectorAvailability().then((v) => { state.sectorAvail = v; }),
     (state.supportPhone === null ? dataApi.getSupportContact().then((v) => { state.supportPhone = v; }).catch(() => { state.supportPhone = ""; }) : null),
-    loadRoadmap()
   ]);
   state.googleAuthEnabled = Boolean(authSettings?.external?.google);
   state.phoneAuthReady = isPhoneAliasSignupReady(authSettings);

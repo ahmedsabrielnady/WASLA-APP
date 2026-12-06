@@ -61,3 +61,11 @@ test("a new deploy reaches a page that is already open", () => {
   assert.match(main, /registration\.update\(\)/);
   assert.match(main, /if \(typing \|\| state\.modal \|\| state\.psheet\)/);
 });
+
+test("the build tag in the footer matches the service worker version and the progress plan is off", async () => {
+  const sw = (await import("node:fs")).readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  const v = (sw.match(/wasla-shell-v(\d+)/) || [])[1];
+  assert.match(main, new RegExp("const BUILD_ID = " + v + ";"));
+  assert.match(main, /function canSeeRoadmap\(\) \{\s*return false;/);
+  assert.doesNotMatch(main, /^\s*loadRoadmap\(\)$/m);
+});

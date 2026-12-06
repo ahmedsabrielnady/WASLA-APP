@@ -3045,3 +3045,5 @@ html[data-theme=dark] .store-head-body strong { color: #eaf3ee; }
   .bnav-tab { min-height: 46px; }
   body.has-bnav .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
+
+.build-tag{opacity:.55;font-size:.85em;margin-inline-start:6px}
