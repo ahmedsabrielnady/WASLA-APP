@@ -16,6 +16,13 @@ export const ORDERABLE_SECTORS = new Set(["maintenance", "car"]);
 // always shows, in this order. Its page tells the truth about what is actually available inside.
 export const HOME_SECTOR_ORDER = Object.freeze(["market", "food", "clinic", "delivery", "maintenance", "shop", "nursing", "education", "car"]);
 
+// The home announcement row: about three seconds per announcement and never under six, so it keeps
+// moving instead of crawling, and still slow enough to read. One full copy of the list travels per loop.
+export function tickerSeconds(count) {
+  const n = Math.max(1, Math.floor(Number(count) || 0));
+  return Math.max(6, n * 3);
+}
+
 export function homeSectorTiles(sectors = SECTORS) {
   const list = Array.isArray(sectors) ? sectors : [];
   return HOME_SECTOR_ORDER.map((code) => list.find((sector) => sector.code === code)).filter(Boolean);
