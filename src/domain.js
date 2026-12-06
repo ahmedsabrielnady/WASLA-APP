@@ -273,6 +273,19 @@ export const ICON_SVG = Object.freeze({
 });
 export function sectorIconSvg(code) { return ICON_SVG[code] || ICON_SVG.spark; }
 
+/**
+ * A real photo for a sector, served from assets/sectors/<code>.jpg.
+ * A sector with no entry keeps its inline icon, so a missing file can never leave
+ * a hole on the page: the icon is the fallback, not an empty box.
+ */
+export const SECTOR_PHOTO = Object.freeze({
+  // market: "/assets/sectors/market.jpg",
+});
+
+export function sectorPhoto(code) {
+  return SECTOR_PHOTO[String(code ?? "").trim()] || "";
+}
+
 // What a tap on a home sector card does. Pure, so it is testable. `present` is the set of section ids rendered on the customer page.
 // Honest states: no real provider is implied; an empty section says so.
 export const SECTOR_ANCHORS = Object.freeze({

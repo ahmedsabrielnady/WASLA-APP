@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
-import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
+import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { authApi, dataApi } from "./supabase.js";
 import { customRequestCard, customRequestModal, customRequestTracker, customDraft } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
@@ -458,12 +458,19 @@ const SEC_ART = Object.freeze({
   delivery: '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#fff" fill-opacity=".16"/><rect x="26" y="30" width="34" height="30" rx="4" fill="#fff"/><path d="M60 40h12l8 10v10H60z" fill="#fff" fill-opacity=".9"/><circle cx="36" cy="64" r="7" fill="#fff" stroke="currentColor" stroke-width="4"/><circle cx="68" cy="64" r="7" fill="#fff" stroke="currentColor" stroke-width="4"/></svg>'
 });
 
+// A sector tile shows its photo when one ships with the build, otherwise its inline icon.
+function sectorArt(code, photoClass) {
+  const photo = sectorPhoto(code);
+  if (!photo) return icon(sectorIconSvg(code));
+  return `<img class="${photoClass}" src="${escapeHTML(photo)}" alt="" loading="lazy" decoding="async">`;
+}
+
 function sectorCardsB() {
   return SECTORS.map((sector) => {
     const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
     const soon = (sector.mode === "order" && !count) || sectorComingSoon(sector.code);
     return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${soon && sector.mode === "order" && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
-      <span class="secb-art">${icon(sectorIconSvg(sector.code))}</span>
+      <span class="secb-art">${sectorArt(sector.code, "secb-photo")}</span>
       <span class="secb-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
       ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
     </button>`;
@@ -529,7 +536,7 @@ function homeSectorGrid() {
   return `<div class="hm-grid">${codes.map((code) => {
     const sector = SECTORS.find((entry) => entry.code === code);
     if (!sector) return "";
-    return `<button type="button" class="hm-tile" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hm-ico">${icon(sectorIconSvg(code))}</span><strong>${escapeHTML(sector.title)}</strong>${sectorComingSoon(code) ? '<small class="hm-soon">قريبًا</small>' : ""}</button>`;
+    return `<button type="button" class="hm-tile" data-theme="${code}" data-action="sector" data-sector="${code}"><span class="hm-ico">${sectorArt(code, "hm-photo")}</span><strong>${escapeHTML(sector.title)}</strong>${sectorComingSoon(code) ? '<small class="hm-soon">قريبًا</small>' : ""}</button>`;
   }).join("")}</div>`;
 }
 function homeLastOrder() {
@@ -678,7 +685,7 @@ function sectorView() {
     clinic: ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
     education: ["مدرسين قريبين", "حصص أونلاين وحضوري", "الدفع للمدرس"]
   }[sector.code];
-  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${SEC_ART[sector.code] || ""}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
+  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${sectorPhoto(sector.code) ? sectorArt(sector.code, "sh-photo") : (SEC_ART[sector.code] || "")}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
   return `
     <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
       ${hero}
