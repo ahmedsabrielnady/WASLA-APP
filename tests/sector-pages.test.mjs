@@ -17,7 +17,8 @@ test("every non-order section has its own panels on its page", () => {
 
 test("order sections list only their own services", () => {
   assert.match(main, /function serviceCards\(onlySector = null\)/);
-  assert.match(main, /item\.sector !== onlySector/);
+  // Same rule, written as a positive filter: with no section chosen every service is listed.
+  assert.match(main, /\.filter\(\(item\) => !onlySector \|\| item\.sector === onlySector\)/);
   assert.match(main, /serviceCards\(sector\.code\)/);
 });
 

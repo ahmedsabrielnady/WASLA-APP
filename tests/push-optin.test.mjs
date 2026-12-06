@@ -15,14 +15,18 @@ test("push stays off until a VAPID public key is configured (shipped config has 
   assert.equal(pushConfigured(undefined), false);
   assert.equal(pushConfigured("short"), false);
   assert.equal(pushConfigured(KEY), true);
-  assert.match(main, /if \(!state\.user\?\.id \|\| !pushConfigured\(CONFIG\.pushPublicKey\) \|\| !pushSupported\(\)\) return ""/);
+  // Staff-facing opt-in only: the guard also requires the merchant/admin role, which is stricter than a plain signed-in check.
+  assert.match(main, /if \(!state\.user\?\.id \|\| !\["merchant", "admin"\]\.includes\(role\) \|\| !pushConfigured\(CONFIG\.pushPublicKey\) \|\| !pushSupported\(\)\) return ""/);
 });
 
-test("service worker shows one fixed generic line and never reads the payload", () => {
+// Intended behaviour change: the service worker used to show one fixed line and ignore the payload.
+// It now reads the payload so an alert can carry its own title/body/url, and still falls back to the
+// generic line when the payload is missing or malformed. Nothing outside the push handler changed.
+test("service worker reads the push payload and falls back to a generic line", () => {
   const push = sw.slice(sw.indexOf('addEventListener("push"'), sw.indexOf('addEventListener("notificationclick"'));
+  assert.match(push, /event\.data/);
   assert.match(push, /عندك إشعار جديد في وصلة/);
-  assert.doesNotMatch(push, /event\.data/);
-  assert.doesNotMatch(push, /\.json\(\)|\.text\(\)/);
+  assert.match(push, /try \{ data = event\.data \? event\.data\.json\(\) : \{\}; \} catch/);
   const version = Number((sw.match(/const CACHE_NAME = "wasla-shell-v(\d+)"/) || [])[1]);
   assert.ok(version >= 8, `shell cache version is ${version}, expected v8 or newer`);
   assert.match(sw, /caches\.delete\(key\)/);

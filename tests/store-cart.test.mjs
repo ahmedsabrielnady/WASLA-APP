@@ -52,7 +52,8 @@ test("medical supplies use the cart RPC but never share a cart with market or fo
 test("order status notifications say accepted or cancelled instead of a generic change", () => {
   assert.match(main, /function orderStatusNotificationText/);
   assert.match(main, /التاجر قبل طلبك/);
-  assert.match(main, /orderStatusNotificationText\(order\)\) \|\| NOTIFICATION_TEXT\[n\.kind\]/);
+  // Status notifications use the accepted/cancelled wording; anything else falls back to the generic kind text.
+  assert.match(main, /n\.kind === "order_status" && orderStatusNotificationText\(order\)\) \|\| \(n\.info \?/);
 });
 
 test("orders page shows an overview of the pending carts per section without merging them", () => {
@@ -70,7 +71,8 @@ test("the orders page does not render any section's product forms", () => {
 
 test("the header cart icon opens the cart first and shows a count", () => {
   assert.match(main, /data-action="open-cart"/);
-  assert.match(main, /\$\{pendingCartsOverview\(\)\}\n      \$\{appointmentAlert\(\)\}/);
+  // The overview now sits between the order banner and the reorder/appointment cards, in that order.
+  assert.match(main, /\$\{pendingCartsOverview\(\)\}\n      \$\{reorderCard\(\)\}\n      \$\{appointmentAlert\(\)\}/);
 });
 
 test("the cart and orders nav entry leaves a section page", () => {

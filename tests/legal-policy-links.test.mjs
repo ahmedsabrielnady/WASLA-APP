@@ -11,8 +11,10 @@ const [main, supabase, terms, privacy, cancellation] = await Promise.all([
 ]);
 
 test("registration and order consent controls link to the corresponding policy drafts", () => {
-  assert.ok((main.match(/href="\.\/terms\.html"/g) || []).length >= 2);
-  assert.ok((main.match(/href="\.\/privacy\.html"/g) || []).length >= 2);
+  // The policy pages live at the site root: consent links are written root-absolute ("/terms.html"),
+  // the footer links keep the older "./cancellation.html" form, which resolves to the same file.
+  assert.ok((main.match(/href="\/terms\.html"/g) || []).length >= 2);
+  assert.ok((main.match(/href="\/privacy\.html"/g) || []).length >= 2);
   assert.match(main, /href="\.\/cancellation\.html"/);
   assert.match(main, /data-action="customer-cancel-order"/);
   assert.match(main, /order\.status === "new"/);

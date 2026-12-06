@@ -71,7 +71,8 @@ test("location is saved only with explicit consent and the draft enforces it", (
 
 test("Leaflet is vendored, not loaded from a CDN", () => {
   const geo = read("../src/geo.js");
-  assert.match(geo, /\.\/vendor\/leaflet\/leaflet\.js/);
+  // The loader builds an absolute path: the page is served from the site root, so "/vendor/..." is the same file as "./vendor/...".
+  assert.match(geo, /\/vendor\/leaflet\/leaflet\.js/);
   assert.doesNotMatch(geo, /unpkg|cdn\./);
 });
 

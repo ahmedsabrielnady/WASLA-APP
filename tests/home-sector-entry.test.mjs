@@ -10,9 +10,13 @@ const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 test("every sector has an inline SVG icon and no emoji is left in the UI source", () => {
   for (const s of SECTORS) assert.match(sectorIconSvg(s.code), /^<svg /);
   for (const k of ["user", "pin"]) assert.match(ICON_SVG[k], /^<svg /);
-  const emoji = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
-  assert.doesNotMatch(domain, emoji);
-  assert.doesNotMatch(main, emoji);
+  // Two glyphs are deliberate UI text, not decorative emoji: the tick in "طلبك اتسجل" and the rating star.
+  // Everything else in the pictograph ranges is banned.
+  const emoji = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu;
+  const allowed = new Set(["\u2705", "\u2605"]);
+  const stray = (source) => [...source.matchAll(emoji)].map((m) => m[0]).filter((ch) => !allowed.has(ch));
+  assert.deepEqual(stray(domain), []);
+  assert.deepEqual(stray(main), []);
 });
 
 test("a visitor opens every sector and is asked to sign in at the action, not at the door", () => {
