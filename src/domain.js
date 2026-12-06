@@ -279,7 +279,15 @@ export function sectorIconSvg(code) { return ICON_SVG[code] || ICON_SVG.spark; }
  * a hole on the page: the icon is the fallback, not an empty box.
  */
 export const SECTOR_PHOTO = Object.freeze({
-  // market: "/assets/sectors/market.jpg",
+  clinic: "/assets/sectors/clinic.jpg",
+  nursing: "/assets/sectors/nursing.jpg",
+  food: "/assets/sectors/food.jpg",
+  market: "/assets/sectors/market.jpg",
+  shop: "/assets/sectors/shop.jpg",
+  maintenance: "/assets/sectors/maintenance.jpg",
+  education: "/assets/sectors/education.jpg",
+  car: "/assets/sectors/car.jpg",
+  delivery: "/assets/sectors/delivery.jpg"
 });
 
 export function sectorPhoto(code) {

@@ -1,0 +1,192 @@
+[
+  {
+    "kind": "products",
+    "slug": "dish-soap-1l",
+    "ar": "سائل غسيل أطباق ١ لتر",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/10574059/pexels-photo-10574059.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 33434,
+    "file": "/assets/products/dish-soap-1l.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "laundry-basket",
+    "ar": "سلة غسيل قماش",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/31390669/pexels-photo-31390669.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 110437,
+    "file": "/assets/products/laundry-basket.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "dinner-set-12",
+    "ar": "طقم أطباق عشاء ١٢ قطعة",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/7674567/pexels-photo-7674567.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 47734,
+    "file": "/assets/products/dinner-set-12.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "storage-jars-5",
+    "ar": "طقم برطمانات تخزين ٥ قطع",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/1414693/pexels-photo-1414693.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 53687,
+    "file": "/assets/products/storage-jars-5.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "spice-jars-6",
+    "ar": "طقم توابل ٦ برطمانات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/13013814/pexels-photo-13013814.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 135636,
+    "file": "/assets/products/spice-jars-6.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "steel-pots-5",
+    "ar": "طقم حلل ستانلس ٥ قطع",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/5782042/pexels-photo-5782042.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 68764,
+    "file": "/assets/products/steel-pots-5.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "cutlery-set-24",
+    "ar": "طقم ملاعق وشوك ستانلس ٢٤ قطعة",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/12492018/pexels-photo-12492018.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 78674,
+    "file": "/assets/products/cutlery-set-24.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "hangers-10",
+    "ar": "علاقات ملابس بلاستيك ١٠ قطع",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/10557065/pexels-photo-10557065.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 29290,
+    "file": "/assets/products/hangers-10.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "granite-pan-28",
+    "ar": "مقلاة جرانيت ٢٨ سم",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/4072992/pexels-photo-4072992.png?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 92021,
+    "file": "/assets/products/granite-pan-28.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "hand-vacuum",
+    "ar": "مكنسة يدوية للبيت والسيارة",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/9462133/pexels-photo-9462133.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 124280,
+    "file": "/assets/products/hand-vacuum.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "market",
+    "ar": "سوبر ماركت",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/40069127/pexels-photo-40069127.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 170597,
+    "file": "/assets/sectors/market.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "clinic",
+    "ar": "العيادات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/8460083/pexels-photo-8460083.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 77217,
+    "file": "/assets/sectors/clinic.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "delivery",
+    "ar": "التوصيل",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/6407553/pexels-photo-6407553.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 63313,
+    "file": "/assets/sectors/delivery.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "maintenance",
+    "ar": "الصيانة المنزلية",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/5691653/pexels-photo-5691653.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 134362,
+    "file": "/assets/sectors/maintenance.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "shop",
+    "ar": "تسوق",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/5926240/pexels-photo-5926240.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 50592,
+    "file": "/assets/sectors/shop.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "nursing",
+    "ar": "التمريض المنزلي",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/29372693/pexels-photo-29372693.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 76303,
+    "file": "/assets/sectors/nursing.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "education",
+    "ar": "التعليم",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/8617772/pexels-photo-8617772.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 93689,
+    "file": "/assets/sectors/education.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "car",
+    "ar": "خدمات السيارات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/4116231/pexels-photo-4116231.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 128414,
+    "file": "/assets/sectors/car.jpg"
+  },
+  {
+    "kind": "sectors",
+    "slug": "food",
+    "ar": "المطاعم",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/15876422/pexels-photo-15876422.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 115942,
+    "file": "/assets/sectors/food.jpg"
+  }
+]

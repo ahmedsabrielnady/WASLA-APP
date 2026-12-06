@@ -2588,9 +2588,14 @@ html[data-theme=dark] .hdr-count { box-shadow: 0 0 0 2px #0b1117; }
 .hm-tile strong { font-size: 12.5px; font-weight: 800; color: var(--ds-ink, #101c15); text-align: center; line-height: 1.25; }
 .hm-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--th) 14%, #fff); color: var(--th); }
 .hm-ico svg { width: 30px; height: 30px; }
-.hm-ico img.hm-photo { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
-.secb-art img.secb-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 18px; display: block; }
+.hm-ico img.hm-photo, .secb-art img.secb-photo, .sh .secb-art img.sh-photo, .secb .secb-art img.secb-photo {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.hm-ico img.hm-photo { border-radius: inherit; }
+.secb-art img.secb-photo { border-radius: 18px; }
 .sh .secb-art img.sh-photo { border-radius: 22px; }
+.secb .secb-art:has(img) { padding: 0; }
+.secb .secb-art img.secb-photo { border-radius: 12px; }
 .hm-reorder { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-lg, 18px); border: 1px solid var(--ds-line); background: #fff; box-shadow: var(--ds-shadow-s); }
 .hm-re-body { flex: 1 1 auto; min-width: 0; }
 .hm-re-body strong { display: block; font-size: 15px; font-weight: 800; color: var(--navy); overflow-wrap: anywhere; }
