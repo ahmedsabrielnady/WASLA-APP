@@ -57,6 +57,7 @@ const state = {
   deliveryPins: { pickup: null, dropoff: null, share: false },
   carts: { market: [], food: [], supplies: [] },
   merchantNames: {},
+  storeDir: {},
   merchantFees: {},
   lastOrderRef: "",
   productImport: null,
@@ -180,7 +181,14 @@ function canSeeRoadmap() {
 function offerTicker() {
   const offers = state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text).slice(0, 6);
   if (!offers.length) return "";
-  const item = (m, hidden) => `<button type="button" class="ad-card ticker-item" ${hidden ? 'aria-hidden="true" tabindex="-1"' : ""} data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector || "")}"><span class="ad-tag">إعلان</span><span>${escapeHTML(m.text)}</span></button>`;
+  // Only an offer with a real sector has somewhere to go. A plain announcement stays visible and
+  // is not a button, so tapping it can never open a page that does not exist.
+  const known = new Set(SECTORS.map((entry) => entry.code));
+  const item = (m, hidden) => {
+    const label = `<span class="ad-tag">إعلان</span><span>${escapeHTML(m.text)}</span>`;
+    if (!known.has(m.sector)) return `<span class="ad-card ticker-item" ${hidden ? 'aria-hidden="true"' : ""}>${label}</span>`;
+    return `<button type="button" class="ad-card ticker-item" ${hidden ? 'aria-hidden="true" tabindex="-1"' : ""} data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector)}">${label}</button>`;
+  };
   const once = offers.map((m) => item(m, false)).join("");
   const twice = offers.map((m) => item(m, true)).join("");
   return `<div class="ad-row ad-ticker" aria-label="إعلانات" style="--ticker-dur:${Math.max(18, offers.length * 9)}s"><div class="ad-track">${once}${twice}</div></div>`;
@@ -2208,6 +2216,7 @@ function productCard(p, category, sectorKey = "", opts = {}) {
   const inCart = (state.carts?.[category] || []).filter((line) => String(line.id) === String(p.id)).reduce((n, line) => n + (sheetProduct ? 1 : Number(line.qty) || 0), 0);
   const store = state.merchantNames?.[p.merchant_id];
   const sellerName = String(p.seller_name || store || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
+  const sellerSlug = String(state.storeDir?.[String(p.merchant_id)] || "");
   const aisle = (PRODUCT_AISLES.find((a) => a[0] === p.aisle) || [])[1] || "";
   const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
   const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
@@ -2224,7 +2233,7 @@ function productCard(p, category, sectorKey = "", opts = {}) {
     <div class="pc-tile product-art">${p.image_url ? `<img class="pc-img" src="${escapeHTML(p.image_url)}" alt="${escapeHTML(cleanName)}" loading="lazy" decoding="async">` : `<span class="pc-art">${category === "food" ? foodArt() : aisleArt(p.aisle || "other")}</span>`}${isDemo ? '<span class="pc-demo">تجريبي</span>' : ""}</div>
     <div class="pc-body">
       <h3>${escapeHTML(cleanName)}</h3>
-      ${opts.hideSeller ? "" : sellerName ? (sectorKey ? `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>` : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
+      ${opts.hideSeller ? "" : sellerName ? (sectorKey ? (sellerSlug ? `<a class="product-store seller-link" href="/?store=${encodeURIComponent(sellerSlug)}" data-action="open-store" data-slug="${escapeHTML(sellerSlug)}" aria-label="افتح متجر ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></a>` : `<button type="button" class="product-store seller-link" data-action="store-seller" data-category="${escapeHTML(sectorKey)}" data-seller="${escapeHTML(sellerName)}" data-seller-id="${escapeHTML(p.merchant_id || "")}" data-open="1" aria-label="اعرض منتجات البائع ${escapeHTML(sellerName)}">البائع ${escapeHTML(sellerName)}<span class="sl-chev" aria-hidden="true">›</span></button>`) : `<p class="product-store">البائع ${escapeHTML(sellerName)}</p>`) : ""}
       <p class="product-meta">${escapeHTML([wk ? "بالوزن" : p.unit, aisle].filter(Boolean).join(" · "))}</p>
       <div class="pc-price"><strong>${escapeHTML(formatEGP(price))}${wk ? " / كجم" : ""}</strong>${was}${low}</div>
       ${(() => { const rs = state.ratingStats?.byProduct?.[String(p.id)]; return rs && rs.n ? `<span class="pc-stars" aria-label="تقييم ${escapeHTML(String(rs.avg))} من ٥">★ ${escapeHTML(String(rs.avg))} <small>(${escapeHTML(String(rs.n))})</small></span>` : ""; })()}
@@ -3429,11 +3438,14 @@ function render() {
 async function loadCatalog() {
   state.loadError = "";
 
-  const [servicesResult, offersResult, synonymsResult] = await Promise.allSettled([
+  const [servicesResult, offersResult, synonymsResult, storeDirResult] = await Promise.allSettled([
     dataApi.getServices(),
     dataApi.getOffers(),
-    dataApi.getCategorySynonyms()
+    dataApi.getCategorySynonyms(),
+    dataApi.getStoreDirectory()
   ]);
+  // Merchant id to store slug. Supplemental: without it a seller link filters the shelf instead of opening the store.
+  state.storeDir = storeDirResult.status === "fulfilled" ? storeDirResult.value || {} : {};
   state.categorySynonyms = synonymsResult.status === "fulfilled" ? synonymsResult.value || {} : {};
 
   if (servicesResult.status === "fulfilled") {
@@ -5653,8 +5665,19 @@ root.addEventListener("click", async (event) => {
       showToast("حجز العيادات سيتاح بعد اعتماد جداول العمل الحقيقية.", "info");
     } else if (action === "coming-soon") {
       showToast("هذا القطاع لم يكتمل تشغيله بعد.", "info");
+    } else if (action === "open-store") {
+      const slug = String(button.dataset.slug || "").trim().toLowerCase();
+      if (!/^[a-z0-9-]{2,60}$/.test(slug)) throw new Error("المتجر مش متاح.");
+      await loadStore(slug);
     } else if (action === "sector" || action === "offer") {
       const code = button.dataset.sector;
+      // An advertisement that is not tied to a section has nothing to open; say so instead of
+      // walking into the sector view with an empty code.
+      if (!SECTORS.some((entry) => entry.code === code)) {
+        const offer = state.offers.find((o) => String(o.id) === button.dataset.offerId);
+        showToast(stripPictographs(offer?.text || "الإعلان مش مربوط بقسم."), "info");
+        return;
+      }
       state.activeOffer = action === "offer" ? (state.offers.find((o) => String(o.id) === button.dataset.offerId) || null) : null;
       if (code === "market" || code === "shop") { state.storeGroup = { ...(state.storeGroup || {}), [code]: "" }; state.storeSearch[code] = undefined; }
       const customer = state.profile?.role === "customer";

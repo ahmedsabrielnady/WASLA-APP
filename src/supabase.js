@@ -2129,10 +2129,32 @@ export const dataApi = {
   async getSellerProductIds(sellerName, token = null) {
     const name = String(sellerName || "").trim().slice(0, 80);
     if (!name) return [];
-    try {
-      const rows = await request(`/rest/v1/product_seller?${new URLSearchParams({ select: "product_id", seller_name: `eq.${name}`, limit: "200" })}`, { token });
+    const ids = async (filter) => {
+      const rows = await request(`/rest/v1/product_seller?${new URLSearchParams({ select: "product_id", seller_name: filter, limit: "200" })}`, { token });
       return (Array.isArray(rows) ? rows : []).map((row) => Number(row.product_id)).filter((n) => Number.isInteger(n));
+    };
+    try {
+      const exact = await ids(`eq.${name}`);
+      if (exact.length) return exact;
+      // The card shows the seller name without the "(تجريبي)" tag the row still carries, so a filter
+      // built from the display name has to fall back to a contains match before it calls the shelf empty.
+      const bare = name.replace(/\([^)]*\)/g, " ").replace(/\s{2,}/g, " ").trim();
+      if (!bare) return [];
+      return await ids(`ilike.*${bare}*`);
     } catch { return []; }
+  },
+
+  // Merchant id to store slug, so a product card can open the seller's own store page instead of
+  // only filtering the shelf. The public view is readable without a session.
+  async getStoreDirectory() {
+    try {
+      const rows = await request(`/rest/v1/store_public?${new URLSearchParams({ select: "id,store_slug", limit: "200" })}`, { token: null });
+      const map = {};
+      for (const row of Array.isArray(rows) ? rows : []) {
+        if (row?.id != null && row.store_slug) map[String(row.id)] = String(row.store_slug);
+      }
+      return map;
+    } catch { return {}; }
   },
 
   async searchProducts({ category, q, aisle, seller, offset = 0, limit = 24 }) {

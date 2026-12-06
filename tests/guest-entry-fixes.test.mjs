@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const supabase = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+
+test("an advertisement with no section is shown but cannot be tapped", () => {
+  const ticker = main.slice(main.indexOf("function offerTicker()"), main.indexOf("const SVGH ="));
+  assert.match(ticker, /const known = new Set\(SECTORS\.map\(\(entry\) => entry\.code\)\);/);
+  assert.match(ticker, /if \(!known\.has\(m\.sector\)\) return `<span class="ad-card ticker-item"/);
+  assert.match(ticker, /return `<button type="button" class="ad-card ticker-item"/);
+});
+
+test("the offer click never enters the sector view without a real section", () => {
+  const at = main.indexOf('action === "sector" || action === "offer"');
+  const handler = main.slice(at, at + 900);
+  assert.match(handler, /if \(!SECTORS\.some\(\(entry\) => entry\.code === code\)\)/);
+  assert.match(handler, /showToast\(stripPictographs\(offer\?\.text \|\| "الإعلان مش مربوط بقسم\."\), "info"\);/);
+  assert.match(handler, /return;/);
+});
+
+test("a seller link opens the merchant store when the slug is known", () => {
+  assert.match(main, /const sellerSlug = String\(state\.storeDir\?\.\[String\(p\.merchant_id\)\] \|\| ""\);/);
+  assert.match(main, /data-action="open-store" data-slug="\$\{escapeHTML\(sellerSlug\)\}"/);
+  assert.match(main, /action === "open-store"/);
+  assert.match(main, /await loadStore\(slug\);/);
+  assert.match(supabase, /async getStoreDirectory\(\)/);
+});
+
+test("the seller filter falls back to a contains match before calling the shelf empty", () => {
+  const at = supabase.indexOf("async getSellerProductIds(");
+  const fn = supabase.slice(at, at + 1100);
+  assert.match(fn, /const exact = await ids\(`eq\.\$\{name\}`\);/);
+  assert.match(fn, /if \(exact\.length\) return exact;/);
+  assert.match(fn, /ilike\.\*/);
+});
