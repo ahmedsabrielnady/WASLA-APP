@@ -615,6 +615,7 @@ function homeViewB() {
       <div class="search-suggest" id="home-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div>
     </section>
     ${offerTicker()}
+    ${CART_CATEGORIES.map((category) => cartBar(category)).join("")}
     ${pickedForYou()}
     ${customRequestCard()}
     <section class="hm-sec" id="sectors">
@@ -3284,7 +3285,10 @@ function applyRoute(route) {
     prefetchCustomerData();
   } else if (route.view === "orders") {
     state.view = "orders";
-    prefetchCustomerData();
+    // A guest's cart lives in storage, not in an account. Load the catalogue it points at so the
+    // cart can render, and leave signing in to the moment the order is confirmed.
+    if (!state.user?.id) ensureProducts().then(() => { restoreCarts(); renderIfIdle(); }).catch(() => {});
+    else prefetchCustomerData();
   } else {
     state.view = route.view;
   }
@@ -3792,8 +3796,11 @@ function prefetchCustomerData() {
 }
 
 async function refreshMyOrders() {
+  // A visitor with no account still has a cart to see. The orders screen shows it and asks for a
+  // sign-in only when the order is confirmed, so this must not open the login modal.
   if (!state.user?.id) {
-    openAuth("login");
+    if (!Array.isArray(state.products)) { try { await ensureProducts(); } catch { /* the empty cart still renders */ } }
+    restoreCarts();
     return;
   }
   if (state.profile?.role !== "customer") {

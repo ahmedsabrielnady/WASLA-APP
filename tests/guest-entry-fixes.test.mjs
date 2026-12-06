@@ -35,3 +35,12 @@ test("the seller filter falls back to a contains match before calling the shelf 
   assert.match(fn, /if \(exact\.length\) return exact;/);
   assert.match(fn, /ilike\.\*/);
 });
+
+test("a guest reaches their cart without a login wall", () => {
+  assert.match(main, /if \(!state\.user\?\.id\) ensureProducts\(\)\.then\(\(\) => \{ restoreCarts\(\); renderIfIdle\(\); \}\)/);
+  const at = main.indexOf("async function refreshMyOrders()");
+  const fn = main.slice(at, at + 700);
+  assert.match(fn, /if \(!state\.user\?\.id\) \{/);
+  assert.doesNotMatch(fn.slice(0, 400), /openAuth\("login"\)/);
+  assert.match(main, /\$\{CART_CATEGORIES\.map\(\(category\) => cartBar\(category\)\)\.join\(""\)\}/);
+});
