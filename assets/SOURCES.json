@@ -188,5 +188,15 @@
     "license": "Pexels License (free commercial use)",
     "bytes": 115942,
     "file": "/assets/sectors/food.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "floor-cleaner-2l",
+    "ar": "منظف أرضيات ٢ لتر",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/5217897/pexels-photo-5217897.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 54362,
+    "file": "/assets/products/floor-cleaner-2l.jpg"
   }
 ]
