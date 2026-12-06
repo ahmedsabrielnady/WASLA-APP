@@ -2596,6 +2596,39 @@ export const dataApi = {
     });
   },
 
+  // «مش لاقي حاجتي»: a signed-in user's short message to the platform owner. Returns the follow-up number.
+  async createSupportTicket({ body, orderId = null, category = "other" }) {
+    assertLiveWritesAllowed("إرسال رسالة لخدمة العملاء");
+    const text = String(body || "").trim();
+    if (text.length < 5) throw new Error("اكتب مشكلتك في كام كلمة على الأقل.");
+    if (text.length > 1000) throw new Error("الرسالة طويلة. اختصرها في ١٠٠٠ حرف.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول عشان تبعت رسالة لخدمة العملاء.");
+    const rows = await request("/rest/v1/rpc/support_ticket_create", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_body: text, p_order: orderId || null, p_category: category }
+    });
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    return { id: row?.out_id || null, ref: row?.out_ref || "" };
+  },
+
+  async getMySupportTickets() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const query = new URLSearchParams({ select: "ref,category,order_ref,body,status,created_at,answered_at", order: "created_at.desc", limit: "10" });
+    const rows = await request(`/rest/v1/support_tickets?${query}`, { token: session.access_token });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  // The real delivery fee of every public store, for the «رسوم التوصيل» answer.
+  async getStoreFees() {
+    try {
+      const rows = await request(`/rest/v1/store_public?${new URLSearchParams({ select: "display_name,delivery_fee_egp,store_slug", limit: "100" })}`, { token: null });
+      return Array.isArray(rows) ? rows.filter((r) => r && r.display_name) : [];
+    } catch { return []; }
+  },
+
   async customerCancelOrder(orderId, reason = "") {
     assertLiveWritesAllowed("إلغاء الطلب");
     if (!orderId) throw new Error("الطلب غير محدد.");

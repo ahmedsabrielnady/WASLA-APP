@@ -2065,6 +2065,47 @@ body.kb-open .cart-bar { display: none; }
 .support-links { display: flex; gap: 16px; justify-content: center; font-size: 13px; padding: 6px 0; }
 .support-links a { color: var(--ds-brand, #0e7a4a); }
 
+/* خدمة العملاء: a short list of real problems, each answered from the user's own orders */
+.sup-cases { display: grid; gap: 8px; }
+.sup-case { background: #fff; border: 1px solid var(--ds-line, #e3e9e4); border-radius: 16px; overflow: hidden; }
+.sup-case.is-open { border-color: #bcd9c8; }
+.sup-case-head { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; background: none; border: 0; font: inherit; font-weight: 800; font-size: 15px; color: inherit; cursor: pointer; text-align: right; }
+.sup-case-mark { font-size: 20px; line-height: 1; color: var(--ds-muted, #5b6b61); }
+.sup-case-body { padding: 0 14px 12px; display: grid; gap: 8px; }
+.sup-case-body p { margin: 0; font-size: 14px; line-height: 1.75; color: #37443c; }
+.sup-case-foot { padding-top: 2px; }
+.sup-fee-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sup-fee-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 7px 10px; border-radius: 12px; background: #f5f8f6; }
+.sup-orders { display: grid; gap: 8px; }
+.sup-order { border: 1px solid var(--ds-line, #e3e9e4); border-radius: 14px; padding: 10px 12px; display: grid; gap: 6px; }
+.sup-order-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.sup-order-meta { margin: 0; font-size: 12.5px; color: var(--ds-muted, #5b6b61); }
+.sup-order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sup-track { border-top: 1px dashed var(--ds-line, #e3e9e4); padding-top: 8px; }
+.sup-track p { margin: 0; font-size: 13px; }
+.sup-track-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sup-track-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.sup-track-list time { color: var(--ds-muted, #5b6b61); font-size: 12px; }
+.sup-ticket { display: grid; gap: 10px; }
+.sup-sub { margin: 4px 2px 0; font-size: 15px; }
+.sup-form { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: #fff; border: 1px solid var(--ds-line, #e3e9e4); }
+.sup-form label { display: grid; gap: 8px; font-weight: 700; font-size: 14px; }
+.sup-form textarea, .sup-form select { width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--ds-line, #e3e9e4); padding: 10px 12px; font: inherit; font-size: 14px; background: #fff; color: inherit; }
+.sup-form textarea { min-height: 96px; resize: vertical; }
+.sup-sent { padding: 14px 16px; border-radius: 18px; background: #e9f7ef; border: 1px solid #bfe6cf; display: grid; gap: 6px; }
+.sup-sent strong { font-size: 15px; }
+.sup-sent p { margin: 0; font-size: 14px; }
+.sup-sent bdi { font-weight: 800; font-size: 15px; }
+.sup-tickets { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sup-tickets li { border: 1px solid var(--ds-line, #e3e9e4); border-radius: 14px; padding: 10px 12px; display: grid; gap: 4px; background: #fff; }
+.sup-ticket-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sup-tickets small { color: var(--ds-muted, #5b6b61); font-size: 12px; }
+.sup-tickets p { margin: 0; font-size: 13.5px; line-height: 1.7; }
+.sup-tag { padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; background: #eef2f0; color: #37443c; }
+.sup-tag.sup-open { background: #fff4d6; color: #6b5200; }
+.sup-tag.sup-answered { background: #e3f2ff; color: #10456b; }
+.sup-tag.sup-closed { background: #eef2f0; color: #4a5a51; }
+
 .support-call{background:linear-gradient(135deg,#0f766e,#115e59);color:#fff;border-radius:20px;padding:18px;margin:14px 0;display:grid;gap:8px}
 .support-call strong{font-size:1.1rem}.support-call p{margin:0;opacity:.92}
 .support-call-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}

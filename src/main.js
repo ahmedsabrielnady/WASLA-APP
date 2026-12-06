@@ -5,6 +5,7 @@ import { setAnonymousView, authApi, dataApi } from "./supabase.js";
 import { customRequestCard, customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
+import { SUPPORT_CASES, buildSupportCase, TICKET_STATUS_LABEL, categoryLabel, ageText } from "./support.js";
 import { rankItems, normalizeArabic } from "./search.js";
 import { answer as assistantAnswer } from "./assistant.js";
 import { routeForState, parseRoute } from "./router.js";
@@ -108,6 +109,7 @@ const state = {
   trackingOrderId: "",
   trackingLoadingId: "",
   orderTracking: null,
+  support: null,
   operationsOrders: [],
   operationsServices: [],
   operationsCoverage: [],
@@ -208,6 +210,7 @@ function enterGuestPreview() {
   setAnonymousView(true);
   state.user = state.profile = state.session = null;
   state.myOrders = []; state.customRequests = []; state.notifications = []; state.loyalty = null;
+  state.support = null;
   state.menuOpen = false; state.modal = null; state.view = "home";
   state.products = null;
   restoreCarts();
@@ -302,6 +305,7 @@ function header() {
   const items = [];
   if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-invite', "عندي دعوة مقدم خدمة"]);
   if (authenticated && role === "admin") items.push(['orders', "سلتي وطلباتي"], ['preview-guest', "معاينة كعميل"]);
+  if (authenticated && seesCustomerUi()) items.push(['nav-support', "خدمة العملاء"]);
   if (isProvider) items.push(['provider', `طلبات مقدم الخدمة${providerAlertCount() ? ` (${providerAlertCount()})` : ""}`]);
   if (isStaff) items.push(['operations', "التشغيل"], ['crm', "العملاء CRM"]);
   if (canSeeRoadmap()) items.push(['roadmap', "خطة الإنجاز"]);
@@ -3206,19 +3210,140 @@ function supportContactCard() {
   return `<div class="support-call"><strong>كلمنا مباشرة</strong><p>رقم خدمة العملاء <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi></p><div class="support-call-btns"><a class="btn btn-primary" href="tel:${dial.tel}">اتصل</a><a class="btn btn-secondary" href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a></div></div>`;
 }
 
+// ── خدمة العملاء ────────────────────────────────────────────────────────────
+// Six common problems, each answered from the signed-in user's own orders and the stores' real
+// fees (src/support.js decides the answer). This half only draws it and sends «مش لاقي حاجتي».
+
+function supportState() {
+  if (!state.support || typeof state.support !== "object") state.support = {};
+  const s = state.support;
+  if (!s.tracking || typeof s.tracking !== "object") s.tracking = {};
+  if (!s.form || typeof s.form !== "object") s.form = { category: "other", order: "" };
+  if (s.case === undefined) s.case = "";
+  if (s.fees === undefined) s.fees = null;
+  if (s.tickets === undefined) s.tickets = null;
+  if (s.sent === undefined) s.sent = null;
+  return s;
+}
+
+let supportLoadPromise = null;
+function loadSupportData() {
+  const s = supportState();
+  if (supportLoadPromise) return supportLoadPromise;
+  // The stores' fees are public, so a guest gets the same real answer; tickets are the user's own.
+  const ticketsJob = state.user?.id ? dataApi.getMySupportTickets() : Promise.resolve(null);
+  supportLoadPromise = Promise.allSettled([dataApi.getStoreFees(), ticketsJob])
+    .then(([fees, tickets]) => {
+      if (fees.status === "fulfilled") s.fees = fees.value;
+      if (tickets.status === "fulfilled" && Array.isArray(tickets.value)) s.tickets = tickets.value;
+      const el = document.activeElement;
+      const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+      if (state.view === "support" && !typing) render();
+    })
+    .finally(() => { supportLoadPromise = null; });
+  return supportLoadPromise;
+}
+
+function supportOrderRow(order, key) {
+  const s = supportState();
+  const tracking = s.tracking[order.id];
+  const data = tracking?.data;
+  const events = Array.isArray(data?.events) ? data.events : [];
+  const status = data?.status || order.status;
+  const actions = [];
+  if (key === "where") {
+    actions.push(`<button type="button" class="btn btn-outline btn-small" data-action="support-track" data-order-id="${escapeHTML(order.id)}">${tracking ? "إخفاء المتابعة" : "تفاصيل المتابعة"}</button>`);
+  }
+  if (key === "cancel" && order.canCancel) {
+    actions.push(`<button type="button" class="btn btn-outline btn-small" data-action="support-cancel" data-order-id="${escapeHTML(order.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب</button>`);
+  } else if (key !== "where") {
+    actions.push(`<button type="button" class="btn btn-outline btn-small" data-action="support-compose" data-case="${escapeHTML(key)}" data-order-id="${escapeHTML(order.id)}">اكتب لنا عن الطلب ده</button>`);
+  }
+  const meta = [
+    order.ageMin === null || order.ageMin === undefined ? "" : `اتعمل ${ageText(order.ageMin)}`,
+    order.due > 0 ? `المطلوب عند الاستلام ${formatEGP(order.due)}` : "",
+    order.fee === null || order.fee === undefined ? "" : (order.fee > 0 ? `التوصيل ${formatEGP(order.fee)}` : "التوصيل بدون رسوم")
+  ].filter(Boolean);
+  return `<div class="sup-order">
+    <div class="sup-order-top"><strong dir="ltr">#${escapeHTML(String(order.ref || "").replace(/^[A-Za-z]+-/, ""))}</strong><span class="status-pill st-${escapeHTML(status)}"><i></i>${escapeHTML(statusLabel(status))}</span></div>
+    ${meta.length ? `<p class="sup-order-meta">${escapeHTML(meta.join(" · "))}</p>` : ""}
+    ${actions.length ? `<div class="sup-order-actions">${actions.join("")}</div>` : ""}
+    ${tracking ? `<div class="sup-track">${tracking.loading ? '<p class="muted">بنجهّز سجل الطلب…</p>' : (events.length ? `<ol class="sup-track-list">${events.map((entry) => `<li><span>${escapeHTML(statusLabel(entry.status))}</span><time>${escapeHTML(formatDate(entry.at))}</time></li>`).join("")}</ol>` : '<p class="muted">مفيش تحديثات إضافية على الطلب لسه.</p>')}</div>` : ""}
+  </div>`;
+}
+
+function supportCaseBody(view) {
+  const fees = view.key === "fees" && view.fees.length
+    ? `<ul class="sup-fee-list">${view.fees.map((f) => `<li><span>${escapeHTML(f.name)}</span><strong>${f.fee > 0 ? escapeHTML(formatEGP(f.fee)) : "بدون رسوم"}</strong></li>`).join("")}</ul>`
+    : "";
+  const login = view.needsLogin
+    ? '<button type="button" class="btn btn-primary btn-small" data-action="support-login">سجّل الدخول</button>'
+    : "";
+  const orders = view.orders.length ? `<div class="sup-orders">${view.orders.map((order) => supportOrderRow(order, view.key)).join("")}</div>` : "";
+  const compose = `<button type="button" class="btn btn-outline btn-small" data-action="support-compose" data-case="${escapeHTML(view.ticketCategory)}">مش لاقي حاجتي، اكتب لنا</button>`;
+  return `<div class="sup-case-body">
+    ${view.lines.map((line) => `<p>${escapeHTML(line)}</p>`).join("")}
+    ${login}${fees}${orders}
+    <div class="sup-case-foot">${compose}</div>
+  </div>`;
+}
+
+function supportTicketSection() {
+  const s = supportState();
+  const list = Array.isArray(s.tickets) ? s.tickets : null;
+  const listHTML = list === null
+    ? (state.user?.id ? '<p class="muted">بنجهّز رسائلك…</p>' : "")
+    : (list.length
+      ? `<ul class="sup-tickets">${list.map((ticket) => `<li>
+          <div class="sup-ticket-top"><strong dir="ltr">${escapeHTML(ticket.ref)}</strong><span class="sup-tag sup-${escapeHTML(ticket.status)}">${escapeHTML(TICKET_STATUS_LABEL[ticket.status] || ticket.status)}</span></div>
+          <small>${escapeHTML(categoryLabel(ticket.category))}${ticket.order_ref ? " · " + escapeHTML(ticket.order_ref) : ""} · ${escapeHTML(formatDate(ticket.created_at))}</small>
+          <p>${escapeHTML(ticket.body)}</p>
+        </li>`).join("")}</ul>`
+      : '<p class="muted">مفيش رسائل لسه.</p>');
+  const orders = (state.myOrders || []).map((order) => `<option value="${escapeHTML(order.id)}" ${String(s.form.order) === String(order.id) ? "selected" : ""}>${escapeHTML(order.ref || "")} · ${escapeHTML(statusLabel(order.status))}</option>`).join("");
+  const form = state.user?.id
+    ? `<form class="sup-form" data-form="support-ticket">
+        <label>اكتب المشكلة<textarea name="body" rows="4" maxlength="1000" required placeholder="قول لنا إيه اللي حصل بالظبط."></textarea></label>
+        <label>المشكلة في طلب معين؟<select name="order"><option value="">مفيش طلب محدد</option>${orders}</select></label>
+        <input type="hidden" name="category" value="${escapeHTML(s.form.category || "other")}">
+        <button type="submit" class="btn btn-primary" ${state.busy ? "disabled" : ""}>ابعت الرسالة</button>
+      </form>`
+    : '<p>الرسائل بتحتاج تسجيل دخول، عشان نعرف نربطها بطلبك ونرد عليك بنفس الرقم.</p><button type="button" class="btn btn-primary btn-small" data-action="support-login">سجّل الدخول</button>';
+  const sent = s.sent
+    ? `<div class="sup-sent" role="status">
+        <strong>وصلتنا رسالتك</strong>
+        <p>رقم المتابعة <bdi dir="ltr">${escapeHTML(s.sent.ref)}</bdi></p>
+        <p>هنرد عليك هنا في «رسائلك» على نفس الرقم.</p>
+        <button type="button" class="btn btn-outline btn-small" data-action="support-compose" data-case="other">ابعت رسالة تانية</button>
+      </div>`
+    : form;
+  return `<section class="sup-ticket" id="support-ticket">
+    <h2 class="support-h">مش لاقي حاجتي؟</h2>
+    ${sent}
+    ${state.user?.id ? `<h3 class="sup-sub">رسائلك</h3>${listHTML}` : ""}
+  </section>`;
+}
+
 function supportView() {
-  const faq = [
-    ["إزاي أطلب؟", "اختار القسم، ضيف اللي محتاجه للسلة، واكتب عنوانك وأكد الطلب. الدفع عند الاستلام ومفيش تحصيل داخل وصلة."],
-    ["التوصيل بكام؟", "رسوم التوصيل بتظهر في السلة وبتتدفع نقدًا للمندوب عند الاستلام."],
-    ["أقدر ألغي الطلب؟", "تقدر تلغي قبل ما المتجر يقبله. التفاصيل في صفحة الإلغاء والاسترداد."],
-    ["مين المسؤول عن الطلب؟", "كل متجر بيستلم طلب منفصل، ووصلة هي اللي بتتابع التوصيل."]
-  ];
+  const s = supportState();
+  const ctx = { signedIn: Boolean(state.user?.id), orders: state.myOrders || [], storeFees: s.fees || [], now: Date.now() };
+  const cards = SUPPORT_CASES.map((item) => {
+    const open = s.case === item.key;
+    const view = buildSupportCase(item.key, ctx);
+    return `<article class="sup-case${open ? " is-open" : ""}">
+      <button type="button" class="sup-case-head" data-action="support-case" data-case="${escapeHTML(item.key)}" aria-expanded="${open}">
+        <strong>${escapeHTML(item.title)}</strong><span class="sup-case-mark" aria-hidden="true">${open ? "−" : "+"}</span>
+      </button>
+      ${open ? supportCaseBody(view) : ""}
+    </article>`;
+  }).join("");
   return `
     <section class="support-page">
-      <div class="support-head"><span class="eyebrow">خدمة العملاء</span><h1>محتاج مساعدة؟</h1><p>هنا هتلاقي إجابات الأسئلة الشائعة وطريقة التواصل معانا.</p></div>
+      <div class="support-head"><span class="eyebrow">خدمة العملاء</span><h1>محتاج مساعدة؟</h1><p>اختار مشكلتك، والإجابة بتتكتب من طلباتك الحقيقية ومن بيانات المتاجر.</p></div>
       ${supportContactCard()}
-      <h2 class="support-h">أسئلة شائعة</h2>
-      <div class="support-faq">${faq.map((f) => `<details><summary>${escapeHTML(f[0])}</summary><p>${escapeHTML(f[1])}</p></details>`).join("")}</div>
+      <h2 class="support-h">اختار مشكلتك</h2>
+      <div class="sup-cases">${cards}</div>
+      ${supportTicketSection()}
       <div class="support-links"><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></div>
     </section>`;
 }
@@ -3465,7 +3590,7 @@ function render() {
     <main class="app-main">${view}</main>
     <footer class="site-footer">
       <div class="footer-brand">${BRAND_SVG}</div>
-      <nav class="footer-policy-links" aria-label="السياسات"><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
+      <nav class="footer-policy-links" aria-label="السياسات"><a href="/support" data-action="nav-support">خدمة العملاء</a><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
       <small>وصلة · شبين القناطر <span class="build-tag" dir="ltr">b${BUILD_ID}</span></small>
     </footer>
     ${bottomNav()}
@@ -5725,6 +5850,53 @@ root.addEventListener("click", async (event) => {
       state.menuOpen = false;
       render();
       window.scrollTo({ top: 0 });
+      loadSupportData();
+    } else if (action === "support-login") {
+      openAuth("login");
+    } else if (action === "support-case") {
+      const s = supportState();
+      const key = String(button.dataset.case || "");
+      s.case = s.case === key ? "" : key;
+      render();
+    } else if (action === "support-compose") {
+      const s = supportState();
+      s.form.category = String(button.dataset.case || "other");
+      s.form.order = String(button.dataset.orderId || "");
+      s.sent = null;
+      render();
+      document.getElementById("support-ticket")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      root.querySelector('textarea[name="body"]')?.focus({ preventScroll: true });
+    } else if (action === "support-track") {
+      const s = supportState();
+      const orderId = String(button.dataset.orderId || "");
+      if (!orderId) throw new Error("الطلب غير محدد.");
+      if (s.tracking[orderId]) { delete s.tracking[orderId]; render(); return; }
+      s.tracking[orderId] = { loading: true, data: null };
+      render();
+      try {
+        s.tracking[orderId] = { loading: false, data: await dataApi.getMyOrderTracking(orderId) };
+      } catch (error) {
+        delete s.tracking[orderId];
+        throw error;
+      }
+      render();
+    } else if (action === "support-cancel") {
+      if (!state.user?.id) throw new Error("سجل الدخول لإلغاء الطلب.");
+      if (CONFIG.isPublicPreview) throw new Error("إلغاء الطلبات متوقف في نسخة المعاينة.");
+      const orderId = String(button.dataset.orderId || "");
+      if (!orderId) throw new Error("الطلب غير محدد.");
+      if (!(await askConfirm("هل تريد إلغاء الطلب؟ يمكن الإلغاء قبل تأكيده فقط."))) return;
+      await runWithBusyState(state, async () => {
+        render();
+        await dataApi.customerCancelOrder(orderId, "إلغاء بطلب العميل من خدمة العملاء");
+        let refreshed = true;
+        try {
+          state.myOrders = await dataApi.getMyOrders(state.user.id);
+        } catch { refreshed = false; }
+        delete supportState().tracking[orderId];
+        showToast(refreshed ? "اتلغى الطلب." : "اتلغى الطلب، حدّث الصفحة عشان تشوف الحالة الجديدة.", refreshed ? "success" : "info");
+      });
+      render();
     } else if (action === "nav-account") {
       if (state.user?.id) { state.menuOpen = true; render(); } else openAuth("login");
     } else if (action === "request-service") {
@@ -5844,6 +6016,24 @@ root.addEventListener("submit", async (event) => {
       const text = String(new FormData(form).get("q") || "").trim();
       if (!text) return;
       await runAssistant(text);
+      return;
+    }
+    if (form.dataset.form === "support-ticket") {
+      if (!state.user?.id) { showToast("سجّل دخولك عشان تبعت رسالة.", "info"); openAuth("login"); return; }
+      const values = new FormData(form);
+      const body = String(values.get("body") || "").trim();
+      const orderId = String(values.get("order") || "").trim();
+      const category = String(values.get("category") || "other").trim() || "other";
+      if (body.length < 5) throw new Error("اكتب مشكلتك في كام كلمة على الأقل.");
+      if (body.length > 1000) throw new Error("الرسالة طويلة. اختصرها في ١٠٠٠ حرف.");
+      const created = await runWithBusyState(state, () => dataApi.createSupportTicket({ body, orderId: orderId || null, category }));
+      const s = supportState();
+      s.sent = { ref: created.ref };
+      s.form = { category: "other", order: "" };
+      s.tickets = await dataApi.getMySupportTickets().catch(() => s.tickets);
+      render();
+      showToast("وصلتنا رسالتك.", "success");
+      document.getElementById("support-ticket")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
