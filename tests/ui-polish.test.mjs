@@ -50,3 +50,8 @@ test("the policy pages say cash on delivery and cover store orders", () => {
   assert.match(cancellation, /طلب المتجر \(منتجات أو توصيل\)/);
   assert.match(cancellation, /خروجه للتوصيل/);
 });
+
+test("the cart bar does not stack body padding on top of the footer's own reserve", () => {
+  assert.match(css, /body\.has-bnav:has\(\.cart-bar\) \{ padding-bottom: 0; \}/);
+  assert.match(css, /\.site-footer \{ padding-bottom: calc\(168px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
+});

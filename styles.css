@@ -2912,7 +2912,9 @@ html[data-theme=dark] .cart-bar small { color: #c3ded1; opacity: 1; }
   .cart-bar b, .cart-bar small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cart-bar strong { flex: 0 0 auto; white-space: nowrap; }
   /* the cart bar is fixed: leave the footer's last row reachable above it */
-  body:has(.cart-bar:not(.is-hidden)) .site-footer { padding-bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
+  /* The footer already reserves the room, so the body padding the cart bar adds is dropped: together they left ~320px of blank white under the last line. Cart bar bottom 86 + its 56px height + a 18px gap. */
+  body.has-bnav:has(.cart-bar) { padding-bottom: 0; }
+  body:has(.cart-bar:not(.is-hidden)) .site-footer { padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
 }
 
 
