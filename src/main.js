@@ -6959,13 +6959,12 @@ async function init() {
       state.returnTo = state.view === "orders" ? "orders" : null;
       render();
     } else {
-      // Keep the requested screen, so the shared link survives the sign-in instead of being rewritten to "/":
-      // the sheet sits on top of the orders screen and the customer lands back on it after signing in.
+      // A visitor with no session at all keeps the cart screen and no sign-in sheet: the cart is theirs
+      // before they have an account, and signing in is asked for at the moment the order is confirmed.
       state.view = "orders";
       state.returnTo = "orders";
-      state.authNotice = "سجّل دخولك عشان تشوف طلباتك.";
-      state.authMode = "login";
-      state.modal = "auth";
+      try { await ensureProducts(); } catch { /* the empty cart still renders */ }
+      restoreCarts();
       render();
     }
   } else if (state.view === "orders" && state.profile && state.profile.role !== "customer") {
