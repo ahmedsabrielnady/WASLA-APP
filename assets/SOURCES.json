@@ -258,5 +258,15 @@
     "license": "Pexels License (free commercial use)",
     "bytes": 76400,
     "file": "/assets/aisles/cleaning.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "fruit",
+    "ar": "فاكهة",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/30505134/pexels-photo-30505134.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 244666,
+    "file": "/assets/aisles/fruit.jpg"
   }
 ]

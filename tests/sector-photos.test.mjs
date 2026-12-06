@@ -34,7 +34,7 @@ test("a store group photo is only advertised for a real group code and a shipped
 
 test("a store group without a photo falls back to its aisle icon", () => {
   assert.equal(aislePhoto("veg"), AISLE_PHOTO.veg);
-  assert.equal(aislePhoto("fruit"), "");
+  assert.equal(aislePhoto("no-such-group"), "");
   assert.equal(aislePhoto(null), "");
   assert.equal(aislePhoto(undefined), "");
 });

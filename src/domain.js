@@ -298,6 +298,7 @@ export function sectorPhoto(code) {
 // and falls back to its aisle icon otherwise. Keyed by the STORE_SECTORS group code, not the aisle code.
 export const AISLE_PHOTO = Object.freeze({
   grocery: "/assets/aisles/legumes.jpg",
+  fruit: "/assets/aisles/fruit.jpg",
   veg: "/assets/aisles/vegetables.jpg",
   meat: "/assets/aisles/meat.jpg",
   care: "/assets/aisles/cleaning.jpg"
