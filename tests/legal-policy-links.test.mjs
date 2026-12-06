@@ -40,8 +40,8 @@ test("the live policy pages carry no internal draft notes and invent no contact 
   }
   // The cancellation policy still states the real rule: a new order can be cancelled before confirmation.
   assert.match(cancellation, /إلغاء الطلب ذاتيًا/);
-  assert.match(cancellation, /قبل أن يقبله المتجر/);
-  assert.match(terms, /الدفع نقدًا للمندوب/);
+  assert.match(cancellation, /قبل ما المتجر يقبله/);
+  assert.match(terms, /الدفع كاش عند الاستلام/);
   assert.match(terms, /طلبات المتاجر والتوصيل/);
   // Retention is described as need-to-operate, with no invented fixed period.
   assert.match(privacy, /تُحفظ بيانات الطلب للمدة اللازمة لتشغيل الخدمة/);

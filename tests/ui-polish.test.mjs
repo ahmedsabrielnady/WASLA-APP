@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const terms = readFileSync(new URL("../terms.html", import.meta.url), "utf8");
+const cancellation = readFileSync(new URL("../cancellation.html", import.meta.url), "utf8");
+
+test("a sector page carries exactly one h1", () => {
+  // The visible hero heading is the page heading; the screen-reader heading only stands in when the hero is absent.
+  assert.match(main, /<h1>\$\{escapeHTML\(sector\.title\)\}<\/h1>/);
+  assert.match(main, /\$\{hero \? "" : `<h1 class="sr-only">\$\{escapeHTML\(sector\.title\)\}<\/h1>`\}/);
+  assert.doesNotMatch(main, /<button class="back-link" data-action="home">› كل الأقسام<\/button>\s*<h1 class="sr-only">/);
+});
+
+test("a store link has a real page heading", () => {
+  const head = main.slice(main.indexOf("function storeHeadCard("), main.indexOf("function storeHeadCard(") + 500);
+  assert.match(head, /<h1>\$\{escapeHTML\(title\)\}<\/h1>/);
+  assert.doesNotMatch(head, /<strong>\$\{escapeHTML\(title\)\}<\/strong>/);
+  assert.match(css, /\.store-head-body h1 \{/);
+});
+
+test("the cart bar states the delivery fee truthfully", () => {
+  const bar = main.slice(main.indexOf("function cartBar("), main.indexOf("function cartBar(") + 900);
+  assert.match(bar, /const fee = \[\.\.\.new Set\(lines\.map\(\(l\) => l\.merchant\)\)\]\.reduce\(\(n, id\) => n \+ merchantFee\(id\), 0\);/);
+  assert.match(bar, /const feeNote = fee > 0 \? `شامل توصيل \$\{formatEGP\(fee\)\}` : "بدون رسوم توصيل";/);
+  assert.doesNotMatch(bar, /شامل التوصيل النقدي/);
+});
+
+test("a grocery word is not thrown onto an empty تسوق shelf", () => {
+  const at = main.indexOf('if (form.dataset.form === "home-search")');
+  const handler = main.slice(at, at + 1800);
+  assert.match(handler, /const marketIds = \(state\.storeSearch\.market && state\.storeSearch\.market\.ids\) \|\| \[\];/);
+  assert.match(handler, /const shopRows = await dataApi\.searchProductsRanked\(\{ category: "shop", q: term, limit: 24 \}\)/);
+  assert.match(handler, /if \(shopRows\.length\) \{/);
+});
+
+test("the bottom tab bar is a full-width bar on a wide screen, not a floating pill", () => {
+  assert.match(css, /@media \(min-width: 900px\) \{\s*\.bnav \{ max-width: none;/);
+  assert.match(css, /body\.has-bnav \.site-footer \{ padding-bottom: calc\(96px \+ env\(safe-area-inset-bottom\)\); \}/);
+});
+
+test("the policy pages say cash on delivery and cover store orders", () => {
+  assert.match(terms, /الدفع كاش عند الاستلام/);
+  assert.match(terms, /مندوب التوصيل/);
+  assert.match(cancellation, /الدفع كاش عند الاستلام/);
+  assert.match(cancellation, /طلب المتجر \(منتجات أو توصيل\)/);
+  assert.match(cancellation, /خروجه للتوصيل/);
+});

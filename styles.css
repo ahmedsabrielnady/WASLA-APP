@@ -3028,3 +3028,16 @@ html[data-theme=dark] .resume-order-txt small { color: #9fb6ac; }
 .custom-file-row { display: flex; flex-direction: column; gap: 6px; }
 .custom-file-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .custom-file-btn { cursor: pointer; display: inline-flex; align-items: center; }
+
+/* The store name is the page heading on a store link; the card keeps its own look. */
+.store-head-body h1 { display: block; margin: 0; color: var(--navy); font-size: 16.5px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+html[data-theme=dark] .store-head-body h1 { color: #eaf3ee; }
+
+/* A 560px pill floating in the middle of a wide screen is a phone bar that lost its phone.
+   On a desktop it becomes a full-width bar anchored to the bottom edge, so it reads as chrome
+   and never looks like it is sitting on top of the page. */
+@media (min-width: 900px) {
+  .bnav { max-width: none; margin: 0; border-radius: 0; padding: 8px max(18px, calc((100% - 1080px) / 2)) calc(8px + env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--ds-line, #e3e9e4); }
+  .bnav-tab { min-height: 46px; }
+  body.has-bnav .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}

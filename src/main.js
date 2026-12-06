@@ -700,7 +700,7 @@ function sectorView() {
       ${hero}
       <div class="sector-back">
         <button class="back-link" data-action="home">› كل الأقسام</button>
-        <h1 class="sr-only">${escapeHTML(sector.title)}</h1>
+        ${hero ? "" : `<h1 class="sr-only">${escapeHTML(sector.title)}</h1>`}
       </div>
       ${offerBanner}
     </section>
@@ -2123,7 +2123,7 @@ function storeHeadCard(title) {
   const initial = String(title || "و").trim().charAt(0);
   return `<div class="store-head-card">
     <span class="store-head-avatar" aria-hidden="true">${escapeHTML(initial)}</span>
-    <div class="store-head-body"><strong>${escapeHTML(title)}</strong><small>توصيل لبابك · الدفع عند الاستلام</small></div>
+    <div class="store-head-body"><h1>${escapeHTML(title)}</h1><small>توصيل لبابك · الدفع عند الاستلام</small></div>
     <span class="store-head-badge">شبين القناطر</span>
   </div>`;
 }
@@ -2247,8 +2247,12 @@ function cartBar(category) {
   const lines = cartLines(category);
   if (!lines.length) return "";
   const count = lines.reduce((n, l) => n + l.qty, 0);
-  const total = lines.reduce((n, l) => n + l.total, 0) + [...new Set(lines.map((l) => l.merchant))].reduce((n, id) => n + merchantFee(id), 0);
-  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>شامل التوصيل النقدي</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
+  const fee = [...new Set(lines.map((l) => l.merchant))].reduce((n, id) => n + merchantFee(id), 0);
+  const total = lines.reduce((n, l) => n + l.total, 0) + fee;
+  // The bar used to say «شامل التوصيل» over a total that carried no delivery fee at all, and it would
+  // have stayed silent the day a merchant added one. It now says which of the two is true.
+  const feeNote = fee > 0 ? `شامل توصيل ${formatEGP(fee)}` : "بدون رسوم توصيل";
+  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>${escapeHTML(feeNote)}</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
 }
 
 function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
@@ -5767,11 +5771,17 @@ root.addEventListener("submit", async (event) => {
       openSectorPage("market");
       state.sectorLoading = true; render(); await ensureProducts();
       await runStoreSearch("market", true, { q: term });
-      if (!((state.storeSearch.market && state.storeSearch.market.ids) || []).length) {
-        state.storeSearch.shop = { q: term };
-        openSectorPage("shop");
-        state.sectorLoading = true; render(); await ensureProducts();
-        await runStoreSearch("shop", true, { q: term });
+      const marketIds = (state.storeSearch.market && state.storeSearch.market.ids) || [];
+      if (!marketIds.length) {
+        // Only leave سوبر ماركت when تسوق really has something for this word. A grocery word used to
+        // be dropped on an empty تسوق shelf, which is both the wrong section and a false «مفيش حاجة».
+        const shopRows = await dataApi.searchProductsRanked({ category: "shop", q: term, limit: 24 }).then((r) => r.rows).catch(() => []);
+        if (shopRows.length) {
+          state.storeSearch.shop = { q: term };
+          openSectorPage("shop");
+          state.sectorLoading = true; render(); await ensureProducts();
+          await runStoreSearch("shop", true, { q: term });
+        }
       }
       // The search owns the screen now; a stuck loading flag would leave skeletons behind it.
       state.sectorLoading = false;
