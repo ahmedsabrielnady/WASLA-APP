@@ -69,3 +69,19 @@ test("the build tag in the footer matches the service worker version and the pro
   assert.match(main, /function canSeeRoadmap\(\) \{\s*return false;/);
   assert.doesNotMatch(main, /^\s*loadRoadmap\(\)$/m);
 });
+
+test("admin passes the customer gates and has a reversible preview-as-customer mode", async () => {
+  assert.match(main, /function isCustomerLike\(\) \{ return \["customer", "admin"\]\.includes\(state\.profile\?\.role\); \}/);
+  assert.match(main, /const canSeeOrders = seesCustomerUi\(\);/);
+  assert.match(main, /items\.push\(\['orders', "سلتي وطلباتي"\], \['preview-guest', "معاينة كعميل"\]\)/);
+  // entry keeps the real session and visitor cart keys; exit puts them back; requests go out as a visitor while on
+  assert.match(main, /setAnonymousView\(true\)/);
+  assert.match(main, /setAnonymousView\(false\)/);
+  assert.match(main, /savedGuest/);
+  assert.match(main, /data-action="exit-preview">رجوع لحسابي/);
+  assert.match(main, /if \(state\.previewGuest\) \{ showToast\("ده وضع معاينة العميل/);
+  const supa = (await import("node:fs")).readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+  assert.match(supa, /if \(anonymousView\) return null;/);
+  // other roles are unchanged
+  assert.doesNotMatch(main, /\["customer", "admin", "staff"/);
+});

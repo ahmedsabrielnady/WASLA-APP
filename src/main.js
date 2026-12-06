@@ -1,7 +1,7 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
 import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
-import { authApi, dataApi } from "./supabase.js";
+import { setAnonymousView, authApi, dataApi } from "./supabase.js";
 import { customRequestCard, customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
@@ -178,7 +178,52 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 42;
+const BUILD_ID = 43;
+
+// "Preview as customer": the founder sees the app exactly as a first-time visitor does, in the same browser,
+// without signing out. The real session stays saved and untouched; requests go out as a visitor while the mode is on.
+// The visitor cart keys are saved on entry and put back on exit, so nothing the founder does here leaks into the account.
+const CART_GUEST_KEYS = () => CART_CATEGORIES.map((c) => `${CART_STORAGE_PREFIX}guest:${c}`);
+function enterGuestPreview() {
+  if (state.previewGuest || state.profile?.role !== "admin") return;
+  const savedGuest = {};
+  try { CART_GUEST_KEYS().forEach((k) => { savedGuest[k] = localStorage.getItem(k); }); } catch { /* memory only */ }
+  state.previewGuest = {
+    user: state.user, profile: state.profile, session: state.session, view: state.view,
+    myOrders: state.myOrders, customRequests: state.customRequests, notifications: state.notifications, loyalty: state.loyalty,
+    carts: state.carts, savedGuest
+  };
+  try { CART_GUEST_KEYS().forEach((k) => localStorage.removeItem(k)); } catch { /* memory only */ }
+  setAnonymousView(true);
+  state.user = state.profile = state.session = null;
+  state.myOrders = []; state.customRequests = []; state.notifications = []; state.loyalty = null;
+  state.menuOpen = false; state.modal = null; state.view = "home";
+  state.products = null;
+  restoreCarts();
+  render();
+  ensureProducts().then(() => { if (state.previewGuest) { restoreCarts(); render(); } }).catch(() => {});
+  window.scrollTo({ top: 0 });
+}
+function exitGuestPreview() {
+  const saved = state.previewGuest;
+  if (!saved) return;
+  state.previewGuest = null;
+  setAnonymousView(false);
+  state.user = saved.user; state.profile = saved.profile; state.session = saved.session;
+  state.myOrders = saved.myOrders; state.customRequests = saved.customRequests; state.notifications = saved.notifications; state.loyalty = saved.loyalty;
+  try { CART_GUEST_KEYS().forEach((k) => localStorage.removeItem(k)); } catch { /* memory only */ }
+  state.carts = saved.carts;
+  state.menuOpen = false; state.modal = null; state.view = "home";
+  try { Object.entries(saved.savedGuest).forEach(([k, v]) => { if (v !== null) localStorage.setItem(k, v); }); } catch { /* memory only */ }
+  state.products = null;
+  render();
+  ensureProducts().then(() => { if (!state.previewGuest) { restoreCarts(); render(); } }).catch(() => {});
+  window.scrollTo({ top: 0 });
+}
+// The founder (admin) sees and can use every customer screen: the role gates that used to shut the admin out of
+// the customer app let the admin through. Staff, provider and courier roles are unchanged.
+function isCustomerLike() { return ["customer", "admin"].includes(state.profile?.role); }
+function seesCustomerUi() { return !state.user || isCustomerLike(); }
 
 function offerTicker() {
   const offers = state.offers.map((offer) => ({ id: offer.id, sector: offer.sector, text: stripPictographs(offer.text) })).filter((m) => m.text).slice(0, 6);
@@ -245,6 +290,7 @@ function header() {
   const initial = escapeHTML(String(displayName).trim().charAt(0) || "؟");
   const items = [];
   if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-invite', "عندي دعوة مقدم خدمة"]);
+  if (authenticated && role === "admin") items.push(['orders', "سلتي وطلباتي"], ['preview-guest', "معاينة كعميل"]);
   if (isProvider) items.push(['provider', `طلبات مقدم الخدمة${providerAlertCount() ? ` (${providerAlertCount()})` : ""}`]);
   if (isStaff) items.push(['operations', "التشغيل"], ['crm', "العملاء CRM"]);
   if (canSeeRoadmap()) items.push(['roadmap', "خطة الإنجاز"]);
@@ -524,7 +570,7 @@ function homeShortDate(value) {
   try { return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(date); } catch { return ""; }
 }
 function homeActiveOrder() {
-  if (!state.user?.id || state.profile?.role !== "customer") return null;
+  if (!state.user?.id || !isCustomerLike()) return null;
   return (state.myOrders || []).filter((order) => order && ACTIVE_ORDER_STATUSES.includes(order.status))[0] || null;
 }
 function homeActiveBar() {
@@ -550,7 +596,7 @@ function homeSectorGrid() {
   }).join("")}</div>`;
 }
 function homeLastOrder() {
-  if (!state.user?.id || state.profile?.role !== "customer") return "";
+  if (!state.user?.id || !isCustomerLike()) return "";
   const orders = (state.myOrders || [])
     .filter((order) => order && order.product_id != null && order.status !== "cancelled")
     .slice()
@@ -600,7 +646,7 @@ function pickedForYou() {
 }
 
 function homeViewB() {
-  const canSeeOrders = !state.user || state.profile?.role === "customer";
+  const canSeeOrders = seesCustomerUi();
   return `
     ${homeActiveBar()}
     <section class="hm-hero">
@@ -638,7 +684,7 @@ function homeView() {
       <p class="home-sub">دكاترة ومدرسين وفنيين وماركت وأكل. اطلب من موبايلك وادفع عند الاستلام.</p>
       <div class="home-actions">
         <a class="btn btn-light" href="#sectors">استكشف الأقسام</a>
-        ${(!state.user || state.profile?.role === "customer") ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
+        ${seesCustomerUi() ? '<button class="btn btn-ghost" data-action="orders">طلباتي</button>' : ""}
       </div>
     </section>
 
@@ -1797,7 +1843,7 @@ function healthProviderSection() {
 const LAB_STATUS_LABELS = { requested: "تم الطلب", sample_done: "تم أخذ العينة", result_ready: "النتيجة جاهزة", cancelled: "ملغي" };
 
 function healthTimelineSection() {
-  if (state.profile?.role !== "customer") return "";
+  if (!isCustomerLike()) return "";
   const items = [];
   for (const o of state.myOrders || []) if (o.sector === "clinic" || o.sector === "nursing") items.push({ at: o.created_at, label: o.sector === "nursing" ? "طلب تمريض" : "حجز عيادة", detail: o.ref || "" });
   for (const n of (state.medicalNotes?.notes) || []) items.push({ at: n.created_at, label: "ملاحظة من الطبيب", detail: n.note });
@@ -1815,7 +1861,7 @@ function healthTimelineSection() {
 }
 
 function labRequestsSection() {
-  if (!Array.isArray(state.labRequests) || !state.labRequests.length || state.profile?.role !== "customer") return "";
+  if (!Array.isArray(state.labRequests) || !state.labRequests.length || !isCustomerLike()) return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const cards = state.labRequests.map((r) => `
     <article class="order-card" id="lab-${escapeHTML(r.id)}">
@@ -1861,7 +1907,7 @@ function labPriceSection() {
     <article class="order-card">
       <div class="order-card-top"><strong>${escapeHTML(t.name)}</strong><span class="status-pill">${t.kind === "radiology" ? "أشعة" : "تحليل"}</span></div>
       <div class="order-meta"><span>${escapeHTML(t.provider?.display_name || "")}</span><strong>${escapeHTML(formatEGP(t.price_egp))}</strong></div>
-      ${state.profile?.role === "customer" ? `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="request-lab-test" data-test-id="${escapeHTML(t.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>اطلب الخدمة دي</button></div>` : ""}
+      ${isCustomerLike() ? `<div class="order-card-actions"><button class="btn btn-outline btn-small" data-action="request-lab-test" data-test-id="${escapeHTML(t.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>اطلب الخدمة دي</button></div>` : ""}
     </article>`);
   return `
     <section class="page-panel health-panel" id="lab-prices">
@@ -2228,7 +2274,7 @@ function productCard(p, category, sectorKey = "", opts = {}) {
   const was = p.discount_price_egp != null && p.price_egp > p.discount_price_egp ? `<s class="was">${escapeHTML(formatEGP(p.price_egp))}</s>` : "";
   const isDemo = /\(تجريبي\)/.test(String(p.name || "")) || /\(تجريبي\)/.test(String(store || ""));
   const cleanName = String(p.name || "").replace(/\s*\(تجريبي\)\s*/g, " ").trim();
-  const cantBuy = Boolean(state.user?.id) && state.profile?.role !== "customer";
+  const cantBuy = Boolean(state.user?.id) && !isCustomerLike();
   const ctrl = cantBuy ? "" : sheetProduct
     ? `<button type="button" class="add-btn" aria-label="اختر ${escapeHTML(cleanName)} وأضفه للسلة" data-action="ps-open" data-category="${category}" data-product="${escapeHTML(p.id)}">${inCart ? escapeHTML(String(inCart)) : "+"}</button>`
     : inCart
@@ -3141,7 +3187,7 @@ const NAV_ICON = {
 };
 
 function showBottomNav() {
-  if (state.user?.id && state.profile?.role !== "customer") return false;
+  if (state.user?.id && !seesCustomerUi()) return false;
   if (!state.user?.id && !state.profile && state.authLoading) return false;
   return !["operations", "crm", "provider", "roadmap"].includes(state.view);
 }
@@ -3420,6 +3466,7 @@ function render() {
     : homeView();
 
   root.innerHTML = `
+    ${state.previewGuest ? '<div class="guest-preview-bar" role="status"><span>معاينة كعميل</span><button type="button" data-action="exit-preview">رجوع لحسابي</button></div>' : ""}
     ${header()}
     ${CONFIG.isTestBackend ? `<div class="preview-banner" role="note">بيئة اختبار: بيانات تجريبية فقط، ولا تدخل أي بيانات حقيقية. ${CONFIG.isPublicPreview ? "الكتابة متوقفة من هذا العنوان." : "الدخول بحسابات الاختبار فقط."}</div>` : CONFIG.isPublicPreview ? '<div class="preview-banner" role="note">نسخة معاينة — يمكنك تصفح الخدمات وتسجيل الدخول للقراءة، لكن إنشاء الحسابات والطلبات وحفظ الموافقات متوقف لحماية قاعدة البيانات الحية.</div>' : ""}
     <main class="app-main">${view}</main>
@@ -3550,6 +3597,7 @@ async function submitRoadmapMilestone(form) {
 }
 
 async function loadAccount() {
+  if (state.previewGuest) return;
   try {
     state.session = await authApi.getSession();
     if (!state.session) return;
@@ -3589,6 +3637,7 @@ async function loadAccount() {
 }
 
 function openAuth(mode = "login") {
+  if (state.previewGuest) { showToast("ده وضع معاينة العميل. ارجع لحسابك الأول.", "info"); return; }
   state.authMode = mode;
   state.modal = "auth";
   render();
@@ -3596,7 +3645,7 @@ function openAuth(mode = "login") {
 }
 
 function openOrder(item) {
-  if (state.user && state.profile?.role !== "customer") {
+  if (state.user && !isCustomerLike()) {
     showToast("إرسال الطلبات متاح لحسابات العملاء فقط.", "error");
     return;
   }
@@ -3800,7 +3849,7 @@ function renderIfIdle() {
 }
 
 function prefetchCustomerData() {
-  if (!state.user?.id || state.profile?.role !== "customer") return;
+  if (!state.user?.id || !isCustomerLike()) return;
   if (state.customerDataAt && Date.now() - state.customerDataAt < CUSTOMER_DATA_TTL_MS) return;
   loadCustomerData().then(renderIfIdle).catch(() => { /* the section open path reports errors */ });
 }
@@ -3813,7 +3862,7 @@ async function refreshMyOrders() {
     restoreCarts();
     return;
   }
-  if (state.profile?.role !== "customer") {
+  if (!isCustomerLike()) {
     showToast("سجل الطلبات متاح لحسابات العملاء فقط.", "error");
     return;
   }
@@ -4829,6 +4878,10 @@ root.addEventListener("click", async (event) => {
     } else if (action === "roadmap" || action === "reload-roadmap") {
       if (!canSeeRoadmap()) return;
       await refreshRoadmap();
+    } else if (action === "preview-guest") {
+      enterGuestPreview();
+    } else if (action === "exit-preview") {
+      exitGuestPreview();
     } else if (action === "toggle-theme") {
       setTheme(isDarkTheme() ? "light" : "dark");
       render();
@@ -4849,7 +4902,7 @@ root.addEventListener("click", async (event) => {
       // «طلباتي» is the visitor's cart as well: with no account the hero button and the bottom tab must
       // land on /orders and show the cart they filled, not do nothing. A staff or provider account keeps
       // whatever screen it is on; its own orders live elsewhere.
-      if ((action === "orders" || action === "open-cart") && (!state.user || state.profile?.role === "customer")) state.view = "orders";
+      if ((action === "orders" || action === "open-cart") && seesCustomerUi()) state.view = "orders";
       if (state.profile?.role === "customer") {
         try { state.customRequests = await dataApi.customRequestMine(); } catch { /* keep the list already on screen */ }
       }
@@ -4988,7 +5041,7 @@ root.addEventListener("click", async (event) => {
       render();
     } else if (action === "enroll-session") {
       if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الحصة.", "info"); openAuth("login"); return; }
-      if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
+      if (!isCustomerLike()) throw new Error("التسجيل متاح لحسابات العملاء فقط.");
       if (!(await askConfirm("تأكيد التسجيل في الحصة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية."))) return;
       await runWithBusyState(state, async () => {
         render();
@@ -5002,7 +5055,7 @@ root.addEventListener("click", async (event) => {
       render();
     } else if (action === "enroll-course") {
       if (!state.user?.id) { showToast("سجّل دخولك عشان تسجل في الدورة.", "info"); openAuth("login"); return; }
-      if (state.profile?.role !== "customer") throw new Error("التسجيل متاح لحسابات العملاء فقط.");
+      if (!isCustomerLike()) throw new Error("التسجيل متاح لحسابات العملاء فقط.");
       if (!(await askConfirm("تأكيد التسجيل في الدورة؟ بالتسجيل توافق على الشروط وسياسة الخصوصية. الدفع للمدرس مباشرة."))) return;
       await runWithBusyState(state, async () => {
         render();
@@ -5072,7 +5125,7 @@ root.addEventListener("click", async (event) => {
     } else if (action === "cart-step") {
       try {
         if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-        if (state.user?.id && state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
+        if (state.user?.id && !isCustomerLike()) throw new Error("الطلب متاح لحسابات العملاء فقط.");
         const category = button.dataset.category;
         if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
         const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
@@ -5290,7 +5343,7 @@ root.addEventListener("click", async (event) => {
       });
       render();
     } else if (action === "cancel-enrollment") {
-      if (state.profile?.role !== "customer") throw new Error("هذه العملية للعملاء فقط.");
+      if (!isCustomerLike()) throw new Error("هذه العملية للعملاء فقط.");
       await runWithBusyState(state, async () => {
         render();
         await dataApi.cancelEnrollment(button.dataset.enrollmentId);
@@ -5636,7 +5689,7 @@ root.addEventListener("click", async (event) => {
         render();
       }
     } else if (action === "provider-invite") {
-      if (!state.user || state.profile?.role !== "customer") throw new Error("تسجيل الانضمام متاح لحسابات العملاء فقط.");
+      if (!state.user || !isCustomerLike()) throw new Error("تسجيل الانضمام متاح لحسابات العملاء فقط.");
       state.modal = "provider-invite";
       render();
     } else if (action === "set-nursing-credential") {
@@ -5703,7 +5756,7 @@ root.addEventListener("click", async (event) => {
       }
       state.activeOffer = action === "offer" ? (state.offers.find((o) => String(o.id) === button.dataset.offerId) || null) : null;
       if (code === "market" || code === "shop") { state.storeGroup = { ...(state.storeGroup || {}), [code]: "" }; state.storeSearch[code] = undefined; }
-      const customer = state.profile?.role === "customer";
+      const customer = isCustomerLike();
       let plan = sectorEntryPlan({ code, signedIn: Boolean(state.user?.id), isCustomer: customer, present: new Set() });
       if (plan.kind === "services") {
         openSectorPage(code);
@@ -5803,7 +5856,7 @@ root.addEventListener("submit", async (event) => {
     if (form.dataset.form === "auth") { await submitAuth(form); render(); }
     if (form.dataset.form === "delivery-request") {
       if (CONFIG.isPublicPreview) throw new Error("طلبات التوصيل متوقفة في نسخة المعاينة.");
-      if (state.profile?.role !== "customer") throw new Error("طلب التوصيل متاح لحسابات العملاء فقط.");
+      if (!isCustomerLike()) throw new Error("طلب التوصيل متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
       if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
       const contactPhone = String(values.contact_phone || "").replace(/[\s-]/g, "");
@@ -5830,7 +5883,7 @@ root.addEventListener("submit", async (event) => {
     if (form.dataset.form === "clinic-book" && !CONFIG.clinicBookingEnabled) { showToast("حجز العيادات غير متاح دلوقتي.", "error"); return; }
     if (form.dataset.form === "clinic-book") {
       if (CONFIG.isPublicPreview) throw new Error("الحجز متوقف في نسخة المعاينة.");
-      if (state.profile?.role !== "customer") throw new Error("الحجز متاح لحسابات العملاء فقط.");
+      if (!isCustomerLike()) throw new Error("الحجز متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
       if (!values.doctor || !values.slot) throw new Error("اختر الطبيب والموعد.");
       if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
@@ -6099,7 +6152,7 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "cart-add") {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-      if (state.user?.id && state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
+      if (state.user?.id && !isCustomerLike()) throw new Error("الطلب متاح لحسابات العملاء فقط.");
       const category = form.dataset.category;
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
       const values = Object.fromEntries(new FormData(form).entries());
@@ -6126,7 +6179,7 @@ root.addEventListener("submit", async (event) => {
     if (form.dataset.form === "cart-checkout") {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
       if (!state.user?.id) { showToast("سجّل دخولك عشان تكمّل الطلب. سلة الطلب محفوظة.", "info"); openAuth("login"); return; }
-      if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
+      if (!isCustomerLike()) throw new Error("الطلب متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
       if (values.terms !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
       const category = form.dataset.category;
@@ -6184,7 +6237,7 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "store-order") {
       if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-      if (state.profile?.role !== "customer") throw new Error("الطلب متاح لحسابات العملاء فقط.");
+      if (!isCustomerLike()) throw new Error("الطلب متاح لحسابات العملاء فقط.");
       const values = Object.fromEntries(new FormData(form).entries());
       if (!values.product) throw new Error("اختر المنتج.");
       if (values.terms !== "on" || values.privacy !== "on") throw new Error("يجب الموافقة على الشروط وسياسة الخصوصية.");
@@ -6319,7 +6372,7 @@ root.addEventListener("submit", async (event) => {
     }
     if (form.dataset.form === "provider-invite") {
       if (CONFIG.isPublicPreview) throw new Error("تفعيل حسابات مقدمي الخدمة متوقف في نسخة المعاينة.");
-      if (!state.user || state.profile?.role !== "customer") throw new Error("سجل الدخول بحساب عميل أولًا.");
+      if (!state.user || !isCustomerLike()) throw new Error("سجل الدخول بحساب عميل أولًا.");
       const values = Object.fromEntries(new FormData(form).entries());
       if (String(values.code || "").trim().length < 6
         || String(values.display_name || "").trim().length < 2
@@ -6988,7 +7041,7 @@ async function init() {
       restoreCarts();
       render();
     }
-  } else if (state.view === "orders" && state.profile && state.profile.role !== "customer") {
+  } else if (state.view === "orders" && state.profile && !isCustomerLike()) {
     // A signed-in account that has no orders screen of its own goes home; a guest stays on the link.
     state.view = "home";
   }

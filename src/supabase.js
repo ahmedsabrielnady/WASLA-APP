@@ -135,7 +135,12 @@ async function request(path, options = {}) {
   return data;
 }
 
+// The founder's "preview as customer" mode asks every request to go out as a visitor, without touching the saved session.
+let anonymousView = false;
+export function setAnonymousView(on) { anonymousView = Boolean(on); }
+
 async function getValidSession() {
+  if (anonymousView) return null;
   let session = getStoredSession();
   if (!session) return null;
 

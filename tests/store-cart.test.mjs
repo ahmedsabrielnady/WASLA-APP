@@ -79,5 +79,5 @@ test("the cart and orders nav entry leaves a section page", () => {
   // Intentional behaviour change (2026-12-06): this used to switch the view only for a signed-in
   // customer, so a visitor's «طلباتي» button and tab did nothing at all. A visitor now lands on the
   // same orders screen that /orders serves them, with the cart they filled.
-  assert.match(main, /if \(\(action === "orders" \|\| action === "open-cart"\) && \(!state\.user \|\| state\.profile\?\.role === "customer"\)\) state\.view = "orders";/);
+  assert.match(main, /if \(\(action === "orders" \|\| action === "open-cart"\) && seesCustomerUi\(\)\) state\.view = "orders";/);
 });

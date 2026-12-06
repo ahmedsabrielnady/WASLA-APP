@@ -50,7 +50,7 @@ test("a visitor's «طلباتي» button and tab open the cart screen", () => {
   assert.ok(at > 0, "the orders action branch exists");
   const handler = main.slice(at, at + 1400);
   // A visitor with no account is sent to the orders screen, the same screen /orders serves them.
-  assert.match(handler, /if \(\(action === "orders" \|\| action === "open-cart"\) && \(!state\.user \|\| state\.profile\?\.role === "customer"\)\) state\.view = "orders";/);
+  assert.match(handler, /if \(\(action === "orders" \|\| action === "open-cart"\) && seesCustomerUi\(\)\) state\.view = "orders";/);
   // The customer path renders inside refreshMyOrders; the visitor path must still paint.
   assert.match(handler, /if \(!state\.user\) render\(\);/);
   // Both entry points use the same action.

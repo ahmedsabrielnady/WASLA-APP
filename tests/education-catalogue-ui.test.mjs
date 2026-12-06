@@ -63,5 +63,5 @@ test("course enrollment validates ids, translates server refusals and never writ
     await assert.rejects(dataApi.enrollInCourse(CID), expected);
   }
   assert.match(main, /data-action="enroll-course"/);
-  assert.match(main, /state\.profile\?\.role !== "customer"\) throw new Error\("التسجيل متاح لحسابات العملاء فقط/);
+  assert.match(main, /!isCustomerLike\(\)\) throw new Error\("التسجيل متاح لحسابات العملاء فقط/);
 });
