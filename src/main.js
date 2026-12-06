@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 46;
+const BUILD_ID = 47;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3326,6 +3326,9 @@ function supportTicketSection() {
 
 function supportView() {
   const s = supportState();
+  // A direct /support load or a refresh never passes through the nav action, so the real fees and the
+  // user's own tickets are asked for here too. The guard inside loadSupportData stops a second fetch.
+  if (s.fees === null || (state.user?.id && s.tickets === null)) loadSupportData();
   const ctx = { signedIn: Boolean(state.user?.id), orders: state.myOrders || [], storeFees: s.fees || [], now: Date.now() };
   const cards = SUPPORT_CASES.map((item) => {
     const open = s.case === item.key;
