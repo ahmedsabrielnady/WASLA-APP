@@ -40,8 +40,11 @@ test("the cover is the shelf, then the group, then the sector", () => {
 test("the sector hero shows the cover of the section you are standing in", () => {
   const start = main.indexOf("const storeDef = STORE_SECTORS[sector.code];");
   assert.ok(start > -1);
-  const block = main.slice(start, start + 1400);
+  const block = main.slice(start, start + 2600);
   assert.match(block, /sectionPhoto\(\{ sector: sector\.code, group: activeGroup\.code, aisle: oneAisle \}\)/);
-  assert.match(block, /sectorArt\(sector\.code, "sh-photo", coverPhoto\)/, "the hero paints that photo");
+  assert.match(block, /const heroPhoto = coverPhoto \|\| sectorPhoto\(sector\.code\)/, "the cover falls back to the sector photo");
+  assert.match(block, /<img class="sh-cover" src="\$\{escapeHTML\(heroPhoto\)\}"/, "the hero paints that photo across the whole card");
+  assert.match(block, /<span class="sh-veil"/, "a veil keeps the text readable on the photo");
+  assert.match(block, /<div class="sh-body"><h1>/, "the title sits in the veil body");
   assert.match(block, /`\$\{sector\.title\} › \$\{activeGroup\.label\}`/, "the headline names the group");
 });

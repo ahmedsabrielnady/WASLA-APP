@@ -104,9 +104,9 @@
     "slug": "market",
     "ar": "سوبر ماركت",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/40069127/pexels-photo-40069127.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/20114509/pexels-photo-20114509.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 170597,
+    "bytes": 217172,
     "file": "/assets/sectors/market.jpg"
   },
   {
@@ -114,9 +114,9 @@
     "slug": "clinic",
     "ar": "العيادات",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/8460083/pexels-photo-8460083.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/8460083/pexels-photo-8460083.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 77217,
+    "bytes": 90431,
     "file": "/assets/sectors/clinic.jpg"
   },
   {
@@ -124,9 +124,9 @@
     "slug": "delivery",
     "ar": "التوصيل",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/6407553/pexels-photo-6407553.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/6407553/pexels-photo-6407553.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 63313,
+    "bytes": 74011,
     "file": "/assets/sectors/delivery.jpg"
   },
   {
@@ -134,9 +134,9 @@
     "slug": "maintenance",
     "ar": "الصيانة المنزلية",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/5691653/pexels-photo-5691653.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/5691653/pexels-photo-5691653.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 134362,
+    "bytes": 144047,
     "file": "/assets/sectors/maintenance.jpg"
   },
   {
@@ -144,9 +144,9 @@
     "slug": "shop",
     "ar": "تسوق",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/5926240/pexels-photo-5926240.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/5926240/pexels-photo-5926240.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 50592,
+    "bytes": 67262,
     "file": "/assets/sectors/shop.jpg"
   },
   {
@@ -154,9 +154,9 @@
     "slug": "nursing",
     "ar": "التمريض المنزلي",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/29372693/pexels-photo-29372693.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/29372693/pexels-photo-29372693.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 76303,
+    "bytes": 94908,
     "file": "/assets/sectors/nursing.jpg"
   },
   {
@@ -164,9 +164,9 @@
     "slug": "education",
     "ar": "التعليم",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/8617772/pexels-photo-8617772.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/9159042/pexels-photo-9159042.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 93689,
+    "bytes": 93458,
     "file": "/assets/sectors/education.jpg"
   },
   {
@@ -174,9 +174,9 @@
     "slug": "car",
     "ar": "خدمات السيارات",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/4116231/pexels-photo-4116231.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/4116231/pexels-photo-4116231.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 128414,
+    "bytes": 167943,
     "file": "/assets/sectors/car.jpg"
   },
   {
@@ -184,9 +184,9 @@
     "slug": "food",
     "ar": "المطاعم",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/15876422/pexels-photo-15876422.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/15876422/pexels-photo-15876422.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 115942,
+    "bytes": 143065,
     "file": "/assets/sectors/food.jpg"
   },
   {
@@ -224,9 +224,9 @@
     "slug": "legumes",
     "ar": "بقالة",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/4224259/pexels-photo-4224259.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/4224259/pexels-photo-4224259.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 141162,
+    "bytes": 163551,
     "file": "/assets/aisles/legumes.jpg"
   },
   {
@@ -234,9 +234,9 @@
     "slug": "vegetables",
     "ar": "خضار",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/38952593/pexels-photo-38952593.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/40728713/pexels-photo-40728713.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 180607,
+    "bytes": 183765,
     "file": "/assets/aisles/vegetables.jpg"
   },
   {
@@ -244,9 +244,9 @@
     "slug": "meat",
     "ar": "لحوم ودواجن",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/39916946/pexels-photo-39916946.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/39916946/pexels-photo-39916946.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 92814,
+    "bytes": 93085,
     "file": "/assets/aisles/meat.jpg"
   },
   {
@@ -254,9 +254,9 @@
     "slug": "cleaning",
     "ar": "منظفات وعناية",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/10558189/pexels-photo-10558189.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/6196694/pexels-photo-6196694.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 76400,
+    "bytes": 73947,
     "file": "/assets/aisles/cleaning.jpg"
   },
   {
@@ -264,9 +264,9 @@
     "slug": "fruit",
     "ar": "فاكهة",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/30505134/pexels-photo-30505134.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/6978242/pexels-photo-6978242.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 244666,
+    "bytes": 191435,
     "file": "/assets/aisles/fruit.jpg"
   },
   {
@@ -274,9 +274,9 @@
     "slug": "dairy",
     "ar": "ألبان وأجبان",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/20489330/pexels-photo-20489330.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/4578396/pexels-photo-4578396.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 204432,
+    "bytes": 91214,
     "file": "assets/aisles/dairy.jpg"
   },
   {
@@ -284,9 +284,9 @@
     "slug": "canned",
     "ar": "معلبات",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/19723918/pexels-photo-19723918.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/19723918/pexels-photo-19723918.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 121649,
+    "bytes": 138323,
     "file": "assets/aisles/canned.jpg"
   },
   {
@@ -294,9 +294,9 @@
     "slug": "drinks",
     "ar": "مشروبات",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/14411720/pexels-photo-14411720.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/31823001/pexels-photo-31823001.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 129560,
+    "bytes": 100252,
     "file": "assets/aisles/drinks.jpg"
   },
   {
@@ -304,9 +304,9 @@
     "slug": "snacks",
     "ar": "سناكس وحلويات",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/35469107/pexels-photo-35469107.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/35469107/pexels-photo-35469107.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 166922,
+    "bytes": 156466,
     "file": "assets/aisles/snacks.jpg"
   },
   {
@@ -314,9 +314,9 @@
     "slug": "bakery",
     "ar": "مخبوزات",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/30596423/pexels-photo-30596423.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/30596423/pexels-photo-30596423.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 54396,
+    "bytes": 57128,
     "file": "assets/aisles/bakery.jpg"
   },
   {
@@ -324,9 +324,9 @@
     "slug": "coffee",
     "ar": "بن وشاي",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/2283596/pexels-photo-2283596.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/2283596/pexels-photo-2283596.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 225610,
+    "bytes": 263769,
     "file": "assets/aisles/coffee.jpg"
   },
   {
@@ -334,9 +334,9 @@
     "slug": "grains",
     "ar": "أرز ومكرونة",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/8581018/pexels-photo-8581018.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/8581018/pexels-photo-8581018.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 60099,
+    "bytes": 60917,
     "file": "assets/aisles/grains.jpg"
   },
   {
@@ -344,9 +344,9 @@
     "slug": "oils",
     "ar": "زيوت وسمن",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/6937407/pexels-photo-6937407.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/25745506/pexels-photo-25745506.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 88054,
+    "bytes": 110323,
     "file": "assets/aisles/oils.jpg"
   },
   {
@@ -354,9 +354,9 @@
     "slug": "personal",
     "ar": "عناية شخصية",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/3735631/pexels-photo-3735631.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/6690839/pexels-photo-6690839.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 59831,
+    "bytes": 22864,
     "file": "assets/aisles/personal.jpg"
   },
   {
@@ -364,9 +364,9 @@
     "slug": "baby",
     "ar": "مستلزمات أطفال",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/6849259/pexels-photo-6849259.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/6849259/pexels-photo-6849259.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 54570,
+    "bytes": 46074,
     "file": "assets/aisles/baby.jpg"
   },
   {
@@ -374,9 +374,9 @@
     "slug": "household",
     "ar": "أدوات منزلية",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/30981355/pexels-photo-30981355.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/30981355/pexels-photo-30981355.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 124847,
+    "bytes": 123295,
     "file": "assets/aisles/household.jpg"
   },
   {
@@ -384,9 +384,9 @@
     "slug": "clothing",
     "ar": "ملابس",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/34334481/pexels-photo-34334481.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/28576633/pexels-photo-28576633.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 89854,
+    "bytes": 76665,
     "file": "assets/aisles/clothing.jpg"
   },
   {
@@ -394,9 +394,9 @@
     "slug": "other",
     "ar": "منوعات",
     "source": "Pexels",
-    "url": "https://images.pexels.com/photos/35309469/pexels-photo-35309469.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "url": "https://images.pexels.com/photos/35645871/pexels-photo-35645871.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop",
     "license": "Pexels License (free commercial use)",
-    "bytes": 85344,
+    "bytes": 133192,
     "file": "assets/aisles/other.jpg"
   }
 ]

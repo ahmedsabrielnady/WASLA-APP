@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 51;
+const BUILD_ID = 52;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -784,7 +784,15 @@ function sectorView() {
   // The shelf keeps its own cover and names itself on the line below.
   const heroTitle = activeGroup ? `${sector.title} › ${activeGroup.label}` : sector.title;
   const heroBlurb = activeGroup ? (shelfDiffers ? `رف ${aisleLabel(oneAisle)}` : (activeGroup.sub || `قسم ${activeGroup.label}`)) : (SECTOR_BLURB[sector.code] || sector.description);
-  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${coverPhoto || sectorPhoto(sector.code) ? sectorArt(sector.code, "sh-photo", coverPhoto) : (SEC_ART[sector.code] || "")}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(heroTitle)}</h1><p>${escapeHTML(heroBlurb)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
+  // The cover is a wide photo across the whole card, with the title sitting on a dark veil under it,
+  // not a small square on the corner (Ahmed, 70092900: «صورة بالعرض… وتكون احترافية»).
+  const heroPhoto = coverPhoto || sectorPhoto(sector.code);
+  const hero = HOME_B && trust ? `<div class="sh ${heroPhoto ? "has-cover" : ""}" data-theme="${escapeHTML(sector.code)}">
+      ${heroPhoto ? `<img class="sh-cover" src="${escapeHTML(heroPhoto)}" alt="" decoding="async">` : `<span class="secb-art">${SEC_ART[sector.code] || ""}</span>`}
+      <span class="sh-veil" aria-hidden="true"></span>
+      <button class="sh-back" data-action="home">› كل الأقسام</button>
+      <div class="sh-body"><h1>${escapeHTML(heroTitle)}</h1><p>${escapeHTML(heroBlurb)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>
+    </div>` : "";
   return `
     <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
       ${hero}
