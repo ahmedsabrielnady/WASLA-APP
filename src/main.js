@@ -7048,7 +7048,30 @@ async function init() {
   else await replaySharedQuery();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
+    // A phone keeps the app alive in memory for days, so a new deploy never reached it: the new worker
+    // took over but the page kept running the old scripts. Now the page asks for the worker file again
+    // every time it comes back to the front, and reloads once when a new worker takes control.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloaded = false;
+    const reloadIfIdle = () => {
+      if (reloaded) return;
+      const el = document.activeElement;
+      const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+      if (typing || state.modal || state.psheet) { window.__waslaReloadPending = true; return; }
+      reloaded = true;
+      location.reload();
+    };
+    if (hadController) navigator.serviceWorker.addEventListener("controllerchange", reloadIfIdle);
+    navigator.serviceWorker.register("/sw.js").then((registration) => {
+      let last = Date.now();
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") return;
+        if (window.__waslaReloadPending) { window.__waslaReloadPending = false; reloadIfIdle(); return; }
+        if (Date.now() - last < 60000) return;
+        last = Date.now();
+        registration.update().catch(() => { /* offline: keep the version on screen */ });
+      });
+    }).catch(() => {
       // Offline install is optional; the online app remains usable.
     });
   }

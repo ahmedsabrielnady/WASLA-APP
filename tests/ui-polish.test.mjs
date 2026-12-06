@@ -55,3 +55,9 @@ test("the cart bar does not stack body padding on top of the footer's own reserv
   assert.match(css, /body\.has-bnav:has\(\.cart-bar\) \{ padding-bottom: 0; \}/);
   assert.match(css, /\.site-footer \{ padding-bottom: calc\(168px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
 });
+
+test("a new deploy reaches a page that is already open", () => {
+  assert.match(main, /navigator\.serviceWorker\.addEventListener\("controllerchange", reloadIfIdle\)/);
+  assert.match(main, /registration\.update\(\)/);
+  assert.match(main, /if \(typing \|\| state\.modal \|\| state\.psheet\)/);
+});
