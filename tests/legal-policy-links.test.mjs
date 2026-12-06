@@ -30,9 +30,17 @@ test("consent records a policy version and the policy pages carry no draft frami
   }
 });
 
-test("privacy draft does not invent a retention period or a support contact", () => {
-  assert.match(privacy, /مدة الاحتفاظ النهائية/);
-  assert.match(privacy, /لم تُدرج بعد بيانات مسؤول الخصوصية/);
+test("the live policy pages carry no internal draft notes and invent no contact details", () => {
+  for (const page of [terms, privacy, cancellation]) {
+    assert.doesNotMatch(page, /مسودة/);
+    assert.doesNotMatch(page, /قبل الاعتماد|قبل الإطلاق/);
+    assert.doesNotMatch(page, /يلزم استكمال|يجب حسمها|لم تُدرج بعد|لم تدرج بعد/);
+    assert.doesNotMatch(page, /\+?20?1[0-9]{9}/);
+    assert.doesNotMatch(page, /[\w.+-]+@[\w-]+\.[\w.]+/);
+  }
+  // The cancellation policy still states the real rule: a new order can be cancelled before confirmation.
   assert.match(cancellation, /إلغاء الطلب ذاتيًا/);
   assert.match(cancellation, /قبل تأكيده/);
+  // Retention is described as need-to-operate, with no invented fixed period.
+  assert.match(privacy, /تُحفظ بيانات الطلب للمدة اللازمة لتشغيل الخدمة/);
 });
