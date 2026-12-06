@@ -178,7 +178,18 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 43;
+const BUILD_ID = 44;
+
+// The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
+// the part before the @. A long first name is cut with an ellipsis so the header never wraps.
+function firstNameOf(raw) {
+  let text = String(raw || "").trim();
+  if (text.includes("@")) text = text.split("@")[0].replace(/[._\-+\d]+/g, " ").trim();
+  const word = (text.split(/\s+/)[0] || "").trim();
+  if (!word) return "حسابي";
+  const chars = Array.from(word);
+  return chars.length > 9 ? chars.slice(0, 8).join("") + "…" : word;
+}
 
 // "Preview as customer": the founder sees the app exactly as a first-time visitor does, in the same browser,
 // without signing out. The real session stays saved and untouched; requests go out as a visitor while the mode is on.
@@ -287,7 +298,7 @@ function header() {
   const role = state.profile?.role;
   const isStaff = ["staff", "admin"].includes(role);
   const isProvider = ["doctor", "technician", "teacher", "courier", "merchant"].includes(role);
-  const initial = escapeHTML(String(displayName).trim().charAt(0) || "؟");
+  const initial = escapeHTML(firstNameOf(displayName));
   const items = [];
   if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-invite', "عندي دعوة مقدم خدمة"]);
   if (authenticated && role === "admin") items.push(['orders', "سلتي وطلباتي"], ['preview-guest', "معاينة كعميل"]);
@@ -296,7 +307,7 @@ function header() {
   if (canSeeRoadmap()) items.push(['roadmap', "خطة الإنجاز"]);
   if (authenticated && shouldShowLinkGoogle({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, user: state.user })) items.push(['link-google', "ربط حساب Google"]);
   const sheet = authenticated && state.menuOpen ? `<div class="menu-scrim" data-action="menu"></div><div class="menu-sheet" role="menu"><span class="menu-grab"></span>
-      <div class="menu-who"><span class="avatar">${initial}</span><div><strong>${escapeHTML(displayName)}</strong><small>${escapeHTML(roleLabel(role))}</small></div></div>
+      <div class="menu-who"><span class="avatar" aria-hidden="true">${escapeHTML(Array.from(firstNameOf(displayName))[0] || "؟")}</span><div><strong>${escapeHTML(displayName)}</strong><small>${escapeHTML(roleLabel(role))}</small></div></div>
       ${items.map(([act, label]) => `<button role="menuitem" class="${act === "provider-invite" ? "menu-divide" : ""}" data-action="${act}">${label}</button>`).join("")}
       <button role="menuitem" class="menu-out" data-action="logout">تسجيل الخروج</button></div>` : "";
   const unread = unreadNotifCount();
@@ -311,7 +322,7 @@ function header() {
         <button class="hdr-icon hdr-assist" data-action="assist-open" aria-label="مساعد وصلة" title="مساعد وصلة">${ASSIST_SVG}</button>
         <button class="hdr-icon hdr-theme" data-action="toggle-theme" aria-label="${isDarkTheme() ? "الوضع الفاتح" : "الوضع الداكن"}" aria-pressed="${isDarkTheme() ? "true" : "false"}">${isDarkTheme() ? SUN_SVG : MOON_SVG}</button>
         ${authenticated
-          ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
+          ? `<button class="hdr-avatar" data-action="menu" aria-label="الحساب، ${initial}" aria-expanded="${state.menuOpen ? "true" : "false"}">${initial}</button>`
           : ""}
       </div>
       ${sheet}

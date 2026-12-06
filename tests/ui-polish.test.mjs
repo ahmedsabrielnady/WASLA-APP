@@ -85,3 +85,15 @@ test("admin passes the customer gates and has a reversible preview-as-customer m
   // other roles are unchanged
   assert.doesNotMatch(main, /\["customer", "admin", "staff"/);
 });
+
+test("the account chip shows the first name for every role", () => {
+  const src = main.slice(main.indexOf("function firstNameOf"), main.indexOf("\n}\n", main.indexOf("function firstNameOf")) + 3);
+  const firstNameOf = new Function(src + "; return firstNameOf;")();
+  assert.equal(firstNameOf("أحمد صبري"), "أحمد");
+  assert.equal(firstNameOf("  Sara  Ali "), "Sara");
+  assert.equal(firstNameOf("ismail.hassan92@mail.com"), "ismail");
+  assert.equal(firstNameOf("عبدالرحمنمحمدالسيد"), "عبدالرحم…");
+  assert.equal(firstNameOf(""), "حسابي");
+  assert.equal(firstNameOf("@x"), "حسابي");
+  assert.match(main, /const initial = escapeHTML\(firstNameOf\(displayName\)\)/);
+});
