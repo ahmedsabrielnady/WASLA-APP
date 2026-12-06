@@ -9,7 +9,9 @@ const cancellation = readFileSync(new URL("../cancellation.html", import.meta.ur
 
 test("a sector page carries exactly one h1", () => {
   // The visible hero heading is the page heading; the screen-reader heading only stands in when the hero is absent.
-  assert.match(main, /<h1>\$\{escapeHTML\(sector\.title\)\}<\/h1>/);
+  // The hero heading names the group you are standing in («سوبر ماركت › فاكهة»), so it is built from heroTitle.
+  assert.match(main, /<h1>\$\{escapeHTML\(heroTitle\)\}<\/h1>/);
+  assert.match(main, /const heroTitle = activeGroup \? `\$\{sector\.title\} › \$\{activeGroup\.label\}` : sector\.title;/);
   assert.match(main, /\$\{hero \? "" : `<h1 class="sr-only">\$\{escapeHTML\(sector\.title\)\}<\/h1>`\}/);
   assert.doesNotMatch(main, /<button class="back-link" data-action="home">› كل الأقسام<\/button>\s*<h1 class="sr-only">/);
 });

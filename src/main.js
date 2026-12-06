@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
-import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, homeSectorTiles, tickerSeconds, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
+import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, sectionPhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, homeSectorTiles, tickerSeconds, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { setAnonymousView, authApi, dataApi } from "./supabase.js";
 import { customRequestCard, customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 49;
+const BUILD_ID = 50;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -551,8 +551,8 @@ const SEC_ART = Object.freeze({
 });
 
 // A sector tile shows its photo when one ships with the build, otherwise its inline icon.
-function sectorArt(code, photoClass) {
-  const photo = sectorPhoto(code);
+function sectorArt(code, photoClass, photoOverride = "") {
+  const photo = photoOverride || sectorPhoto(code);
   if (!photo) return icon(sectorIconSvg(code));
   return `<img class="${photoClass}" src="${escapeHTML(photo)}" alt="" loading="lazy" decoding="async">`;
 }
@@ -772,7 +772,19 @@ function sectorView() {
     clinic: ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
     education: ["مدرسين قريبين", "حصص أونلاين وحضوري", "الدفع للمدرس"]
   }[sector.code];
-  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${sectorPhoto(sector.code) ? sectorArt(sector.code, "sh-photo") : (SEC_ART[sector.code] || "")}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(sector.title)}</h1><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
+  // The cover follows the shopper: inside فاكهة it shows fruit, inside the ألبان shelf it shows dairy.
+  const storeDef = STORE_SECTORS[sector.code];
+  const activeGroup = storeDef ? storeGroup(sector.code, state.storeGroup?.[sector.code]) : null;
+  const aislePick = storeDef ? String(state.storeSearch?.[sector.code]?.aisle || "") : "";
+  const oneAisle = aislePick && !aislePick.includes(",") ? aislePick : "";
+  // A one-shelf group (فاكهة, أدوات منزلية) would otherwise read «فاكهة › فاكهة».
+  const shelfDiffers = Boolean(oneAisle) && aisleLabel(oneAisle) !== activeGroup?.label;
+  const coverPhoto = activeGroup ? sectionPhoto({ sector: sector.code, group: activeGroup.code, aisle: oneAisle }) : "";
+  // The headline stays two levels deep: a three-level line wraps over the cover photo at 390px.
+  // The shelf keeps its own cover and names itself on the line below.
+  const heroTitle = activeGroup ? `${sector.title} › ${activeGroup.label}` : sector.title;
+  const heroBlurb = activeGroup ? (shelfDiffers ? `رف ${aisleLabel(oneAisle)}` : (activeGroup.sub || `قسم ${activeGroup.label}`)) : (SECTOR_BLURB[sector.code] || sector.description);
+  const hero = HOME_B && trust ? `<div class="sh" data-theme="${escapeHTML(sector.code)}"><span class="secb-art">${coverPhoto || sectorPhoto(sector.code) ? sectorArt(sector.code, "sh-photo", coverPhoto) : (SEC_ART[sector.code] || "")}</span><button class="sh-back" data-action="home">› كل الأقسام</button><h1>${escapeHTML(heroTitle)}</h1><p>${escapeHTML(heroBlurb)}</p><div class="sh-chips">${trust.map((t) => `<span>${escapeHTML(t)}</span>`).join("")}</div></div>` : "";
   return `
     <section class="sector-page ${hero ? "has-sh" : ""}" id="sector-${escapeHTML(sector.code)}" data-sector-page="${escapeHTML(sector.code)}">
       ${hero}

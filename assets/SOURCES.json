@@ -268,5 +268,135 @@
     "license": "Pexels License (free commercial use)",
     "bytes": 244666,
     "file": "/assets/aisles/fruit.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "dairy",
+    "ar": "ألبان وأجبان",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/20489330/pexels-photo-20489330.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 204432,
+    "file": "assets/aisles/dairy.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "canned",
+    "ar": "معلبات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/19723918/pexels-photo-19723918.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 121649,
+    "file": "assets/aisles/canned.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "drinks",
+    "ar": "مشروبات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/14411720/pexels-photo-14411720.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 129560,
+    "file": "assets/aisles/drinks.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "snacks",
+    "ar": "سناكس وحلويات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/35469107/pexels-photo-35469107.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 166922,
+    "file": "assets/aisles/snacks.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "bakery",
+    "ar": "مخبوزات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/30596423/pexels-photo-30596423.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 54396,
+    "file": "assets/aisles/bakery.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "coffee",
+    "ar": "بن وشاي",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/2283596/pexels-photo-2283596.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 225610,
+    "file": "assets/aisles/coffee.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "grains",
+    "ar": "أرز ومكرونة",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/8581018/pexels-photo-8581018.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 60099,
+    "file": "assets/aisles/grains.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "oils",
+    "ar": "زيوت وسمن",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/6937407/pexels-photo-6937407.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 88054,
+    "file": "assets/aisles/oils.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "personal",
+    "ar": "عناية شخصية",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/3735631/pexels-photo-3735631.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 59831,
+    "file": "assets/aisles/personal.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "baby",
+    "ar": "مستلزمات أطفال",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/6849259/pexels-photo-6849259.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 54570,
+    "file": "assets/aisles/baby.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "household",
+    "ar": "أدوات منزلية",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/30981355/pexels-photo-30981355.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 124847,
+    "file": "assets/aisles/household.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "clothing",
+    "ar": "ملابس",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/34334481/pexels-photo-34334481.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 89854,
+    "file": "assets/aisles/clothing.jpg"
+  },
+  {
+    "kind": "aisles",
+    "slug": "other",
+    "ar": "منوعات",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/35309469/pexels-photo-35309469.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 85344,
+    "file": "assets/aisles/other.jpg"
   }
 ]

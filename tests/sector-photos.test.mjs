@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { SECTORS, SECTOR_PHOTO, sectorPhoto, AISLE_PHOTO, aislePhoto } from "../src/domain.js";
-import { STORE_SECTORS } from "../src/product-import.js";
+import { PRODUCT_AISLES, STORE_SECTORS } from "../src/product-import.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -23,10 +23,11 @@ test("a sector without a photo falls back to its inline icon", () => {
   assert.equal(sectorPhoto(undefined), "");
 });
 
-test("a store group photo is only advertised for a real group code and a shipped file", () => {
+test("a store photo is only advertised for a real group or shelf code and a shipped file", () => {
   const codes = new Set(Object.values(STORE_SECTORS).flatMap((def) => def.groups.map((g) => g.code)));
+  for (const [code] of PRODUCT_AISLES) codes.add(code);
   for (const [code, path] of Object.entries(AISLE_PHOTO)) {
-    assert.ok(codes.has(code), `${code} is not a store group code`);
+    assert.ok(codes.has(code), `${code} is neither a store group nor a shelf code`);
     assert.match(path, /^\/assets\/aisles\/[a-z0-9-]+\.jpg$/);
     assert.ok(existsSync(join(root, path.slice(1))), `${path} is missing from the build`);
   }

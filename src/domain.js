@@ -313,15 +313,48 @@ export function sectorPhoto(code) {
 // A store group tile (بقالة، خضار، لحوم، منظفات…) shows a real photo when one ships with the build,
 // and falls back to its aisle icon otherwise. Keyed by the STORE_SECTORS group code, not the aisle code.
 export const AISLE_PHOTO = Object.freeze({
+  // Store groups (STORE_SECTORS group codes) — the tiles a shopper picks first.
   grocery: "/assets/aisles/legumes.jpg",
   fruit: "/assets/aisles/fruit.jpg",
   veg: "/assets/aisles/vegetables.jpg",
   meat: "/assets/aisles/meat.jpg",
-  care: "/assets/aisles/cleaning.jpg"
+  care: "/assets/aisles/cleaning.jpg",
+  home: "/assets/aisles/household.jpg",
+  clothes: "/assets/aisles/clothing.jpg",
+  misc: "/assets/aisles/other.jpg",
+  // The shelves inside a group (PRODUCT_AISLES codes) — the photo that belongs to that shelf alone.
+  dairy: "/assets/aisles/dairy.jpg",
+  grains: "/assets/aisles/grains.jpg",
+  oils: "/assets/aisles/oils.jpg",
+  canned: "/assets/aisles/canned.jpg",
+  drinks: "/assets/aisles/drinks.jpg",
+  snacks: "/assets/aisles/snacks.jpg",
+  bakery: "/assets/aisles/bakery.jpg",
+  coffee: "/assets/aisles/coffee.jpg",
+  produce: "/assets/aisles/vegetables.jpg",
+  cleaning: "/assets/aisles/cleaning.jpg",
+  personal: "/assets/aisles/personal.jpg",
+  baby: "/assets/aisles/baby.jpg",
+  household: "/assets/aisles/household.jpg",
+  clothing: "/assets/aisles/clothing.jpg",
+  other: "/assets/aisles/other.jpg"
 });
 
 export function aislePhoto(code) {
   return AISLE_PHOTO[String(code ?? "").trim()] || "";
+}
+
+/**
+ * The cover for the section a shopper is standing in: the shelf they picked, else their group,
+ * else the sector. A shelf or group with no photo falls back upward instead of borrowing a
+ * lookalike, and a sector with no photo falls back to its icon.
+ */
+export function sectionPhoto({ sector = "", group = "", aisle = "" } = {}) {
+  const shelf = aislePhoto(aisle);
+  if (shelf) return shelf;
+  const grp = aislePhoto(group);
+  if (grp) return grp;
+  return sectorPhoto(sector);
 }
 
 // What a tap on a home sector card does. Pure, so it is testable. `present` is the set of section ids rendered on the customer page.
