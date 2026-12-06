@@ -198,5 +198,25 @@
     "license": "Pexels License (free commercial use)",
     "bytes": 54362,
     "file": "/assets/products/floor-cleaner-2l.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "brush-black",
+    "ar": "فرشاة شعر سوداء",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/8468143/pexels-photo-8468143.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 106626,
+    "file": "/assets/products/brush-black.jpg"
+  },
+  {
+    "kind": "products",
+    "slug": "makeup-sponges",
+    "ar": "إسفنج مكياج",
+    "source": "Pexels",
+    "url": "https://images.pexels.com/photos/7712475/pexels-photo-7712475.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    "license": "Pexels License (free commercial use)",
+    "bytes": 42473,
+    "file": "/assets/products/makeup-sponges.jpg"
   }
 ]
