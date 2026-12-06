@@ -44,3 +44,20 @@ test("a guest reaches their cart without a login wall", () => {
   assert.doesNotMatch(fn.slice(0, 400), /openAuth\("login"\)/);
   assert.match(main, /\$\{CART_CATEGORIES\.map\(\(category\) => cartBar\(category\)\)\.join\(""\)\}/);
 });
+
+test("a visitor's «طلباتي» button and tab open the cart screen", () => {
+  const at = main.indexOf('} else if (action === "orders" || action === "open-cart" || action === "reload-orders") {');
+  assert.ok(at > 0, "the orders action branch exists");
+  const handler = main.slice(at, at + 1400);
+  // A visitor with no account is sent to the orders screen, the same screen /orders serves them.
+  assert.match(handler, /if \(\(action === "orders" \|\| action === "open-cart"\) && \(!state\.user \|\| state\.profile\?\.role === "customer"\)\) state\.view = "orders";/);
+  // The customer path renders inside refreshMyOrders; the visitor path must still paint.
+  assert.match(handler, /if \(!state\.user\) render\(\);/);
+  // Both entry points use the same action.
+  assert.match(main, /class="hm-cta hm-cta-secondary" data-action="orders"/);
+  assert.match(main, /tab\("orders", "طلباتي", "orders"/);
+  // The visitor screen shows their cart, not an empty shell.
+  const view = main.slice(main.indexOf("function ordersView()"), main.indexOf("function ordersView()") + 900);
+  assert.match(view, /if \(!state\.user\) \{/);
+  assert.match(view, /\$\{pendingCartsOverview\(\)\}/);
+});

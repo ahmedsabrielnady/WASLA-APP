@@ -4836,11 +4836,17 @@ root.addEventListener("click", async (event) => {
       state.view = "orders"; state.menuOpen = false; render(); window.scrollTo({ top: 0 });
     } else if (action === "orders" || action === "open-cart" || action === "reload-orders") {
       // From a section page the nav entry must leave the section and open the cart and orders overview.
-      if ((action === "orders" || action === "open-cart") && state.user?.id && state.profile?.role === "customer") state.view = "orders";
+      // «طلباتي» is the visitor's cart as well: with no account the hero button and the bottom tab must
+      // land on /orders and show the cart they filled, not do nothing. A staff or provider account keeps
+      // whatever screen it is on; its own orders live elsewhere.
+      if ((action === "orders" || action === "open-cart") && (!state.user || state.profile?.role === "customer")) state.view = "orders";
       if (state.profile?.role === "customer") {
         try { state.customRequests = await dataApi.customRequestMine(); } catch { /* keep the list already on screen */ }
       }
       await refreshMyOrders();
+      // refreshMyOrders renders for a customer but returns early for a visitor, so the visitor's new
+      // view has to be painted here.
+      if (!state.user) render();
       if (action === "open-cart") window.scrollTo({ top: 0 });
     } else if (action === "notif-open") {
       await openNotification(button.dataset.nid, button.dataset.kind, button.dataset.ref, button.dataset.orderId);
