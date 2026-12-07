@@ -191,7 +191,12 @@ export function renderProviderView(options = {}) {
       ? '<button class="btn btn-primary btn-small" data-action="store-respond" data-accept="yes" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>قبول الطلب</button> ' +
         '<button class="btn btn-outline btn-small" data-action="store-respond" data-accept="no" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>رفض الطلب</button>'
       : "";
-    const actionMarkup = storeMarkup ? storeMarkup : action
+    const isNewService = (order.sector === "maintenance" || order.sector === "car") && order.status === "new";
+    const serviceMarkup = isNewService
+      ? '<button class="btn btn-primary btn-small" data-action="provider-accept-service" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>قبول الطلب</button> ' +
+        '<button class="btn btn-outline btn-small" data-action="provider-release-service" data-order-id="' + e(order.id) + '"' + (preview || saving ? " disabled" : "") + '>مش متاح</button>'
+      : "";
+    const actionMarkup = storeMarkup ? storeMarkup : serviceMarkup ? serviceMarkup : action
       ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="' + (isClinic ? "clinic" : "order") + '" data-order-id="' + e(order.id) + '" data-status="' + action[0] + '"' + (preview || saving ? " disabled" : "") + '>' + action[1] + '</button>'
       : "";
     const visitMarkup = isClinic && order.status === "in_progress"
@@ -209,6 +214,7 @@ export function renderProviderView(options = {}) {
       (order.vehicle_make ? '<span>السيارة: ' + e(order.vehicle_make) + ' ' + e(order.vehicle_model || "") + (order.vehicle_year ? ' · موديل ' + e(String(order.vehicle_year)) : "") + (order.vehicle_plate ? ' · ' + e(order.vehicle_plate) : "") + '</span>' : "") +
       (order.vehicle_fault ? '<span>وصف العطل: ' + e(order.vehicle_fault) + '</span>' : "") +
       (order.notes ? '<span>ملاحظات العميل: ' + e(order.notes) + '</span>' : "") +
+      (isNewService ? '<span class="provider-order-deadline">عندك ٥ دقايق تقبل الطلب، وبعدها بيتحول لفني تاني.</span>' : "") +
       '</div>' + (!["done", "cancelled"].includes(order.status) && order.sector !== "clinic" ? '<div class="provider-order-actions"><button class="btn btn-outline btn-small" data-action="geo-open" data-order-id="' + e(order.id) + '">موقع العميل والاتجاهات</button></div>' + geoCardHtml(geoCards[order.id]) : "") + ((actionMarkup || visitMarkup) ? '<div class="provider-order-actions">' + actionMarkup + visitMarkup + '</div>' : "") +
       '</article>';
   }).join("") + (ordersPage.remaining ? '<button class="btn btn-outline btn-small" data-action="more-list" data-list-key="providerOrders">عرض ' + ordersPage.remaining + ' أخرى</button>' : "");

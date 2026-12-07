@@ -1037,6 +1037,30 @@ export const dataApi = {
     });
   },
 
+  async providerAcceptServiceOrder(orderId) {
+    assertLiveWritesAllowed("قبول طلب الخدمة");
+    if (!orderId) throw new Error("الطلب غير محدد.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/provider_accept_service_order", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_order: orderId }
+    });
+  },
+
+  async providerReleaseServiceOrder(orderId) {
+    assertLiveWritesAllowed("الاعتذار عن طلب الخدمة");
+    if (!orderId) throw new Error("الطلب غير محدد.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/provider_release_service_order", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_order: orderId }
+    });
+  },
+
   async getCrmMetrics() {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض CRM.");

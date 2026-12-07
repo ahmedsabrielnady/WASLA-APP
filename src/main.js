@@ -2986,7 +2986,7 @@ function merchantOrderBoard() {
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + (state.profile?.role === "merchant" ? telegramBanner({ linked: state.telegramLinked }) : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked }) : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -5800,6 +5800,22 @@ root.addEventListener("click", async (event) => {
         await dataApi.merchantRespondStoreOrder(button.dataset.orderId, accept, note);
         if (state.prepPick) delete state.prepPick[button.dataset.orderId];
         showToast(accept ? "تم قبول الطلب." : "تم رفض الطلب.", "success");
+        await refreshProvider();
+      } finally {
+        state.providerSaving = false;
+        render();
+      }
+    } else if (action === "provider-accept-service" || action === "provider-release-service") {
+      if (CONFIG.isPublicPreview) throw new Error("الرد متوقف في نسخة المعاينة.");
+      if (!["technician", "merchant"].includes(state.profile?.role)) throw new Error("غير مصرح بالرد على الطلب.");
+      const accept = action === "provider-accept-service";
+      if (!(await askConfirm(accept ? "هل تقبل الطلب؟" : "هل تعتذر عن الطلب؟ هيتحول لفني تاني على طول."))) return;
+      state.providerSaving = true;
+      render();
+      try {
+        if (accept) await dataApi.providerAcceptServiceOrder(button.dataset.orderId);
+        else await dataApi.providerReleaseServiceOrder(button.dataset.orderId);
+        showToast(accept ? "تم قبول الطلب." : "تم الاعتذار عن الطلب.", "success");
         await refreshProvider();
       } finally {
         state.providerSaving = false;
