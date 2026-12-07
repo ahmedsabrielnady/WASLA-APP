@@ -49,3 +49,21 @@ test("a plain message from the owner answers the one waiting ticket, and asks fo
   assert.match(fb, /if v_open > 1 then[\s\S]*?اعمل Reply على التذكرة اللي عايز ترد عليها[\s\S]*?return 'ambiguous'/);
   assert.match(fb, /on conflict \(telegram_update_id\) do nothing/);
 });
+
+test("a plain owner message is only a preview: nothing reaches a customer until the owner taps «أيوة ابعتها»", () => {
+  const c = readFileSync(new URL("../supabase/migrations/20261207160000_support_reply_confirm.sql", import.meta.url), "utf8");
+  assert.match(c, /create table if not exists public\.support_reply_drafts/);
+  assert.match(c, /status text not null default 'pending' check \(status in \('pending', 'sent', 'cancelled'\)\)/);
+  assert.match(c, /alter table public\.support_reply_drafts enable row level security/);
+  // the plain-message branch creates drafts and a preview, never a reply
+  assert.match(c, /insert into public\.support_reply_drafts \(owner_chat, ticket_id, body, source_update_id\)/);
+  assert.match(c, /perform public\.telegram_send_markup\(v_chat::text,/);
+  assert.match(c, /return case when v_open = 1 then 'preview' else 'preview-multi' end/);
+  // only the tap publishes, and only once
+  assert.match(c, /update public\.support_reply_drafts set status = 'sent', decided_at = now\(\)\s+where id = v_draft\.id and status = 'pending'/);
+  assert.match(c, /if v_draft\.status <> 'pending' then[\s\S]*?return 'duplicate'/);
+  // a Reply on an alert still publishes at once
+  assert.match(c, /return 'ticket-reply'/);
+  // a button tap from any chat other than the owner's writes nothing
+  assert.match(c, /if v_chat is null or v_owner is null or v_chat::text <> pg_catalog\.btrim\(v_owner\) then return 'ignored'; end if;\n    if v_cb ~/);
+});
