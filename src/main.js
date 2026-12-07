@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 55;
+const BUILD_ID = 56;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1350,6 +1350,7 @@ const NOTIFICATION_TEXT = {
   provider_approved: "مقدم خدمة اتوافق عليه.",
   provider_rejected: "مقدم خدمة اترفض.",
   order_status: "حالة طلبك اتغيرت. افتح الطلب لتشوف التفاصيل.",
+  support_reply: "فريق وصلة رد على رسالتك.",
   custom_new: "وصلنا طلبك الخاص، بنسعّره وبنرجعلك.",
   custom_status: "حالة طلبك الخاص اتغيرت. افتحه تشوف التفاصيل.",
   custom_quoted: "السعر جاهز — افتح طلبك ووافق أو ارفض.",
@@ -1461,6 +1462,16 @@ async function openNotification(nid, kind, ref, orderIdHint) {
   const staffRole = ["staff", "admin"].includes(role);
   const providerRole = ["doctor", "technician", "teacher", "courier", "merchant"].includes(role);
   state.menuOpen = false;
+  // A reply to a support ticket opens the support page, where the ticket and its answer live.
+  if (kind === "support_reply") {
+    state.view = "support";
+    state.support = { ...supportState(), tickets: null, replies: null };
+    render();
+    await new Promise((r) => setTimeout(r, 60));
+    const box = document.getElementById("support-ticket");
+    if (box) { box.style.scrollMarginTop = "110px"; box.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    return;
+  }
   state.view = role === "customer" ? "orders" : staffRole ? "operations" : providerRole ? "provider" : state.view;
   if (role === "customer") { try { await refreshMyOrders(); } catch { render(); } } else render();
   await new Promise((r) => setTimeout(r, 80));
@@ -3342,6 +3353,7 @@ function supportState() {
   if (s.case === undefined) s.case = "";
   if (s.fees === undefined) s.fees = null;
   if (s.tickets === undefined) s.tickets = null;
+  if (s.replies === undefined) s.replies = null;
   if (s.sent === undefined) s.sent = null;
   return s;
 }
@@ -3352,10 +3364,13 @@ function loadSupportData() {
   if (supportLoadPromise) return supportLoadPromise;
   // The stores' fees are public, so a guest gets the same real answer; tickets are the user's own.
   const ticketsJob = state.user?.id ? dataApi.getMySupportTickets() : Promise.resolve(null);
-  supportLoadPromise = Promise.allSettled([dataApi.getStoreFees(), ticketsJob])
-    .then(([fees, tickets]) => {
+  // The owner answers from Telegram; his reply is what the customer reads here.
+  const repliesJob = state.user?.id ? dataApi.getMySupportReplies() : Promise.resolve(null);
+  supportLoadPromise = Promise.allSettled([dataApi.getStoreFees(), ticketsJob, repliesJob])
+    .then(([fees, tickets, replies]) => {
       if (fees.status === "fulfilled") s.fees = fees.value;
       if (tickets.status === "fulfilled" && Array.isArray(tickets.value)) s.tickets = tickets.value;
+      if (replies.status === "fulfilled" && Array.isArray(replies.value)) s.replies = replies.value;
       const el = document.activeElement;
       const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
       if (state.view === "support" && !typing) render();
@@ -3408,6 +3423,16 @@ function supportCaseBody(view) {
   </div>`;
 }
 
+// The owner's answer, in the order it was written, under the ticket it belongs to.
+function supportRepliesHTML(ticketId) {
+  const s = supportState();
+  const all = Array.isArray(s.replies) ? s.replies : null;
+  if (!all) return "";
+  const mine = all.filter((r) => String(r.ticket_id) === String(ticketId));
+  if (!mine.length) return "";
+  return `<div class="sup-replies">${mine.map((r) => `<div class="sup-reply"><p>${escapeHTML(r.body)}</p><small>${escapeHTML(formatDate(r.created_at))}</small></div>`).join("")}</div>`;
+}
+
 function supportTicketSection() {
   const s = supportState();
   const list = Array.isArray(s.tickets) ? s.tickets : null;
@@ -3418,6 +3443,7 @@ function supportTicketSection() {
           <div class="sup-ticket-top"><strong dir="ltr">${escapeHTML(ticket.ref)}</strong><span class="sup-tag sup-${escapeHTML(ticket.status)}">${escapeHTML(TICKET_STATUS_LABEL[ticket.status] || ticket.status)}</span></div>
           <small>${escapeHTML(categoryLabel(ticket.category))}${ticket.order_ref ? " · " + escapeHTML(ticket.order_ref) : ""} · ${escapeHTML(formatDate(ticket.created_at))}</small>
           <p>${escapeHTML(ticket.body)}</p>
+          ${supportRepliesHTML(ticket.id)}
         </li>`).join("")}</ul>`
       : '<p class="muted">مفيش رسائل لسه.</p>');
   const orders = (state.myOrders || []).map((order) => `<option value="${escapeHTML(order.id)}" ${String(s.form.order) === String(order.id) ? "selected" : ""}>${escapeHTML(order.ref || "")} · ${escapeHTML(statusLabel(order.status))}</option>`).join("");

@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// The owner answers a ticket by replying to its alert inside Telegram. The reply is stored on the
+// ticket, the customer reads it in «رسائلك», and the bell and their Telegram chat tell them.
+
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const api = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+const sql = readFileSync(new URL("../supabase/migrations/20261207130000_support_ticket_replies.sql", import.meta.url), "utf8");
+
+test("a reply is stored once, on the ticket the alert pointed at", () => {
+  assert.match(sql, /create table if not exists public\.support_ticket_replies/);
+  assert.match(sql, /telegram_update_id bigint unique/, "a repeated getUpdates answer cannot store the same reply twice");
+  assert.match(sql, /on conflict \(telegram_update_id\) do nothing/);
+  assert.match(sql, /select \* into v_ticket from public\.support_tickets where alert_message_id = v_reply_to/);
+  assert.match(sql, /alter table public\.support_tickets add column if not exists alert_message_id bigint/);
+});
+
+test("only the owner's chat can answer, and only by replying to a ticket alert", () => {
+  assert.match(sql, /v_chat::text <> pg_catalog\.btrim\(v_owner\) then return 'ignored'/);
+  assert.match(sql, /if v_reply_to is not null then/);
+  assert.match(sql, /if not found then return 'ignored'; end if;/);
+});
+
+test("an answered ticket says so, and a reply on a closed one brings it back", () => {
+  assert.match(sql, /set status = 'answered', answered_at = coalesce\(answered_at, now\(\)\)/);
+  assert.match(sql, /insert into public\.notifications \(user_id, kind, ref_id, info\)\s+values \(v_ticket\.user_id, 'support_reply'/);
+  assert.match(sql, /perform public\.customer_notify\(v_ticket\.user_id/);
+});
+
+test("the customer reads the reply in the support page and hears about it in the bell", () => {
+  assert.match(api, /rpc|rest\/v1\/support_ticket_replies/);
+  assert.match(api, /select: "id,ticket_id,body,created_at"/);
+  assert.match(main, /function supportRepliesHTML\(ticketId\)/);
+  assert.match(main, /\$\{supportRepliesHTML\(ticket\.id\)\}/);
+  assert.match(main, /support_reply: "فريق وصلة رد على رسالتك\."/);
+  assert.match(main, /if \(kind === "support_reply"\)/);
+});

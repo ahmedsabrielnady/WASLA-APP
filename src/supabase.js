@@ -2646,6 +2646,15 @@ export const dataApi = {
   },
 
   // The real delivery fee of every public store, for the «رسوم التوصيل» answer.
+  // The owner answers support tickets from Telegram; these are the replies on this user's own tickets.
+  async getMySupportReplies() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    try {
+      return await request(`/rest/v1/support_ticket_replies?${new URLSearchParams({ select: "id,ticket_id,body,created_at", order: "created_at.asc", limit: "100" })}`, { token: session.access_token });
+    } catch { return []; }
+  },
+
   async getStoreFees() {
     try {
       const rows = await request(`/rest/v1/store_public?${new URLSearchParams({ select: "display_name,delivery_fee_egp,store_slug", limit: "100" })}`, { token: null });

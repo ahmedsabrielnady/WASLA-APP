@@ -3115,3 +3115,9 @@ body:has(.guest-preview-bar) .hdr{top:44px}
 .sh.has-cover p { margin: 0 0 10px; max-width: 100%; color: rgba(255,255,255,.95); text-shadow: 0 1px 8px rgba(0,0,0,.5); }
 .sh.has-cover .sh-chips span { background: rgba(255,255,255,.22); backdrop-filter: blur(4px); }
 @media (max-width: 360px) { .sh.has-cover { min-height: 178px; } .sh.has-cover h1 { font-size: 20px; } .sh.has-cover .sh-body { padding: 46px 14px 14px; } }
+
+/* A support reply under its ticket: the owner's words, in the order they were written. */
+.sup-replies { display: grid; gap: 6px; margin-top: 8px; }
+.sup-reply { background: #f4f7f4; border-inline-start: 3px solid #2f7d4f; border-radius: 10px; padding: 8px 10px; }
+.sup-reply p { margin: 0 0 4px; line-height: 1.7; }
+.sup-reply small { color: #6b7280; font-size: 12px; }
