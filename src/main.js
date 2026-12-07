@@ -182,7 +182,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 69;
+export const BUILD_ID = 70;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3118,7 +3118,6 @@ function authModal() {
         </form>
         ${!register && !signupClosed ? '<button class="switch-auth" data-action="forgot-password">استعادة حساب البريد الإلكتروني</button>' : ""}
         ${shouldShowGoogleButton({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, register }) ? '<button class="btn btn-outline btn-block" type="button" data-action="google-auth">المتابعة باستخدام Google</button>' : ""}
-        ${!register ? recoverySupportLine() : ""}
         ${signupClosed ? "" : `<p class="form-footnote">${state.phoneAuthReady ? "الدخول وإنشاء الحساب برقم الهاتف وكلمة مرور دون SMS. اكتب بريدك الإلكتروني في الخانة الاختيارية عشان تقدر ترجّع كلمة السر بنفسك." : "تقدر تدخل برقم الموبايل للحسابات الموجودة من غير SMS. تسجيل حساب جديد برقم الهاتف يحتاج إعدادًا إضافيًا؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل."}</p>`}
         ${signupClosed
           ? `<p class="form-footnote preview-auth-note">${CONFIG.isPublicPreview ? "إنشاء الحسابات متوقف في نسخة المعاينة لحماية قاعدة البيانات الحية." : "إنشاء الحسابات متوقف في بيئة الاختبار. الدخول بحسابات الاختبار فقط."}</p>`
@@ -3128,32 +3127,15 @@ function authModal() {
   `;
 }
 
-// A phone-only account has no recovery link. Say who to call, with the number from the platform settings.
-function recoverySupportLine() {
-  const dial = supportDial(state.supportPhone);
-  if (!dial) return "";
-  return `<p class="form-footnote support-recover">نسيت كلمة المرور وحسابك برقم الهاتف؟ كلّم الدعم على <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi>: <a href="tel:${dial.tel}">اتصل</a> · <a href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a></p>`;
-}
-
 function passwordResetModal() {
-  // Almost every account here signs up with a phone number and no mailbox, so the phone route leads.
-  // The email form stays, but under it, for the accounts that did add an email.
-  const dial = supportDial(state.supportPhone);
+  // Email only. The phone route needed a support line we could not verify was monitored, so it is gone.
   return `
     <div class="modal-backdrop" data-action="backdrop">
       <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="reset-title">
         <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
         <span class="eyebrow">استعادة الحساب</span>
         <h2 id="reset-title">نسيت كلمة المرور؟</h2>
-        ${dial ? `<div class="recover-help">
-          <strong>حسابك برقم الموبايل؟</strong>
-          <p>كلّم الدعم وهو بيرجّعلك الدخول. الرقم: <bdi dir="ltr">${escapeHTML(dial.shown)}</bdi></p>
-          <div class="recover-help-actions">
-            <a class="btn btn-primary" href="tel:${dial.tel}">اتصل</a>
-            <a class="btn btn-outline" href="https://wa.me/${dial.wa}" target="_blank" rel="noopener">واتساب</a>
-          </div>
-        </div>
-        <p class="modal-subtitle">ولو حاطط بريد إلكتروني على حسابك، تقدر تاخد رابط الاستعادة عليه من هنا.</p>` : `<p class="modal-subtitle">سنرسل رابطًا آمنًا لإعادة تعيين كلمة المرور إلى بريدك الإلكتروني.</p>`}
+        <p class="modal-subtitle">اكتب البريد الإلكتروني اللي على حسابك، وهنبعتلك عليه رابط آمن لإعادة تعيين كلمة المرور.</p>
         <form data-form="password-reset" novalidate>
           <label>البريد الإلكتروني<input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
           <button class="btn btn-outline btn-block" type="submit">إرسال رابط الاستعادة على البريد</button>

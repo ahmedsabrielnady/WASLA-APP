@@ -53,3 +53,11 @@ test("the edge worker serves /join from its own real page", () => {
   assert.match(page, /src="\/src\/main\.js"/, "join.html must boot the same app as index.html");
   assert.match(page, /سجل شغلك في وصلة/, "join.html carries the provider title");
 });
+
+test("no phone-support number is offered on the account sheet", () => {
+  // The number in the sheet came from the platform setting, was never verified as a monitored line,
+  // and a Facebook post was about to send tradespeople straight into it.
+  assert.doesNotMatch(main, /support-recover/);
+  assert.doesNotMatch(main, /كلّم الدعم على/);
+  assert.doesNotMatch(main, /كلّم الدعم وهو بيرجّعلك/);
+});
