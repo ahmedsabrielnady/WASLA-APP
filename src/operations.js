@@ -58,7 +58,7 @@ function renderStalledOrders(orders, providers, canWrite) {
         <div class="ops-order-main">
           <strong>${escapeHTML(order.ref || "طلب")}</strong>
           <span>${escapeHTML(provider?.display_name || "بدون مقدم خدمة")}</span>
-          <span class="ops-chip-warn">واقف من ${mins} دقيقة</span>
+          <span class="ops-chip-warn">واقف من ${waitingLabel(mins)}</span>
           ${order.product_name ? `<small>${escapeHTML(order.product_name)}${order.price_egp != null ? " · " + escapeHTML(String(order.price_egp)) + " ج.م" : ""}</small>` : ""}
         </div>
         <div class="order-card-actions">
@@ -76,11 +76,27 @@ function waitingMinutes(order) {
   return Math.floor(ms / 60000);
 }
 
+// Anything over an hour reads in hours, anything over a day in days. The Telegram alert and this
+// console use the same rule, so a stalled order never says «4788 دقيقة» to anyone.
+export function waitingLabel(minutes) {
+  const mins = Math.max(0, Math.round(Number(minutes) || 0));
+  const [n, unit] = mins < 60 ? [mins, "min"] : mins < 1440 ? [Math.round(mins / 60), "hour"] : [Math.round(mins / 1440), "day"];
+  const words = {
+    min: ["دقيقة", "دقيقتين", "دقايق"],
+    hour: ["ساعة", "ساعتين", "ساعات"],
+    day: ["يوم", "يومين", "أيام"]
+  }[unit];
+  if (n === 2) return words[1];
+  if (n === 1) return `1 ${words[0]}`;
+  if (n >= 3 && n <= 10) return `${n} ${words[2]}`;
+  return `${n} ${words[0]}`;
+}
+
 function waitingChip(order) {
   const mins = waitingMinutes(order);
   if (mins === null) return "";
-  if (mins < WAIT_ALERT_MINUTES) return `<span class="ops-muted">مستني رد من ${mins} دقيقة</span>`;
-  return `<span class="ops-chip-warn">مستني رد من ${mins} دقيقة — عدّى ${WAIT_ALERT_MINUTES} دقيقة</span>`;
+  if (mins < WAIT_ALERT_MINUTES) return `<span class="ops-muted">مستني رد من ${waitingLabel(mins)}</span>`;
+  return `<span class="ops-chip-warn">مستني رد من ${waitingLabel(mins)} — عدّى ${WAIT_ALERT_MINUTES} دقيقة</span>`;
 }
 
 function renderOrderCard(order, providers, canWrite) {

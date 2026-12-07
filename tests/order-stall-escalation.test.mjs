@@ -50,3 +50,29 @@ test("the console shows the stalled orders with the two choices", () => {
   assert.match(operations, /data-status="cancelled"/);
   assert.match(operations, /renderStalledOrders\(orders, providers, canWrite\)/);
 });
+
+// The first real alert read «مستني 4788 دقيقة». A person reads days, not minutes.
+const wording = readFileSync(new URL("../supabase/migrations/20261207233000_stall_duration_wording.sql", import.meta.url), "utf8");
+
+test("durations read in minutes, hours or days, in the database and on the screen", async () => {
+  const { waitingLabel } = await import("../src/operations.js");
+  assert.equal(waitingLabel(1), "1 دقيقة");
+  assert.equal(waitingLabel(2), "دقيقتين");
+  assert.equal(waitingLabel(9), "9 دقايق");
+  assert.equal(waitingLabel(59), "59 دقيقة");
+  assert.equal(waitingLabel(60), "1 ساعة");
+  assert.equal(waitingLabel(120), "ساعتين");
+  assert.equal(waitingLabel(200), "3 ساعات");
+  assert.equal(waitingLabel(1440), "1 يوم");
+  assert.equal(waitingLabel(4788), "3 أيام");
+  assert.match(wording, /create or replace function public\.human_duration\(p_minutes integer\)/);
+  assert.match(wording, /when n = 2 then case unit/);
+  assert.match(wording, /n between 3 and 10/);
+});
+
+test("every stall message uses the shared wording", () => {
+  const body = wording.slice(wording.indexOf("create or replace function public.order_stall_sweep"));
+  assert.match(body, /public\.human_duration\(v_mins\)/);
+  assert.ok((body.match(/public\.human_duration\(v_mins\)/g) || []).length >= 3);
+  assert.doesNotMatch(body, /v_mins::text \|\| ' دقيقة'/);
+});
