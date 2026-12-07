@@ -12,9 +12,13 @@ test("/join is a real address both ways", () => {
   assert.equal(routeForState({ view: "join" }), "/join");
 });
 
-test("Cloudflare serves the app at /join instead of a 404", () => {
-  assert.match(redirects, /^\/join\s+\/index\.html\s+200$/m);
-  assert.match(redirects, /^\/join\/\*\s+\/index\.html\s+200$/m);
+test("/join is a real file, not a rewrite that the edge can drop", () => {
+  // The 200-rewrite rules answered /orders and /support but never /join on PROD: the edge
+  // normalised the clean path away and the app was unreachable at the address we hand out.
+  // A real join.html is served the same way /terms is.
+  const page = readFileSync(new URL("../join.html", import.meta.url), "utf8");
+  assert.match(page, /<!doctype html>/i);
+  assert.doesNotMatch(redirects, /^\/join\s/m);
 });
 
 test("the page renders the form and the founder's offer for a stranger", () => {
@@ -40,9 +44,12 @@ test("signing in from /join comes back to /join", () => {
   assert.match(main, /state\.returnTo = "join";/);
 });
 
-test("the edge worker lets /join through to the app shell", () => {
+test("the edge worker serves /join from its own real page", () => {
   const middleware = readFileSync(new URL("../functions/_middleware.js", import.meta.url), "utf8");
-  const plain = middleware.match(/const PLAIN_PAGES = new Set\(\[([^\]]*)\]\)/);
-  assert.ok(plain, "PLAIN_PAGES is declared");
-  assert.match(plain[1], /"\/join"/, "/join must be an allowed plain page, otherwise the worker 404s it before the app sees it");
+  const clean = middleware.match(/const CLEAN_PAGES = new Set\(\[([^\]]*)\]\)/);
+  assert.ok(clean, "CLEAN_PAGES is declared");
+  assert.match(clean[1], /"\/join"/, "/join must be a clean page, otherwise the worker never serves it");
+  const page = readFileSync(new URL("../join.html", import.meta.url), "utf8");
+  assert.match(page, /src="\/src\/main\.js"/, "join.html must boot the same app as index.html");
+  assert.match(page, /سجل شغلك في وصلة/, "join.html carries the provider title");
 });
