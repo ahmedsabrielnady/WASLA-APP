@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 58;
+const BUILD_ID = 59;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -394,7 +394,8 @@ const WIDE_SECTORS = new Set(["clinic", "delivery"]);
 // A sector with no approved provider says so instead of opening onto an empty list. The mark goes away by itself
 // once a provider is approved: the answer comes from the database, not from a setting.
 function sectorComingSoon(code) {
-  if (code === "clinic" && !CONFIG.clinicBookingEnabled) return true;
+  // Every section opens to the customer (Ahmed, 7 Dec): supply decides what a page shows, never whether
+  // the door is locked. A section with nothing in it says so and invites a provider to register.
   return Boolean(state.sectorAvail) && state.sectorAvail[code] === false;
 }
 
@@ -1196,7 +1197,13 @@ function clinicSection() {
   if (sectorComingSoon("clinic")) return comingSoonPanel("حجز العيادات", "clinic-booking-unavailable");
   if (!Array.isArray(state.doctors) || !state.doctors.length) return "";
   if (!CONFIG.clinicBookingEnabled) {
-    return comingSoonPanel("حجز العيادات", "clinic-booking-unavailable");
+    // Booking itself stays closed on production until the reviewed booking function is applied, but the
+    // section is open: it says what is happening instead of pretending the whole section is absent.
+    return `<section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
+      <div class="empty-state"><strong>حجز العيادات بيتجهز</strong>
+      <p>القسم مفتوح، وحجز الكشف هيفتح أول ما نعتمد أول عيادة. تقدر تشوف التحاليل والمستلزمات الصحية من هنا، ولو دكتور تقدر تسجل نفسك.</p>
+      <button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button></div>
+    </section>`;
   }
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const slotOptions = state.clinicSlots.length
