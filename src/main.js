@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 57;
+const BUILD_ID = 58;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -510,8 +510,12 @@ function serviceCards(onlySector = null) {
         <div class="grp-bar grp-bar-flat">${SECTORS.map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div>
         <button class="btn btn-outline" data-action="clear-search">امسح البحث</button></div>`;
     }
-    return '<div class="empty-state"><strong>' + (sectionName ? escapeHTML(sectionName) + ': مفيش خدمات متاحة دلوقتي' : 'مفيش خدمات متاحة دلوقتي') +
-      '</strong><p>لسه مفيش مقدم خدمة معتمد في القسم ده. هنضيف الخدمات أول ما تتعتمد.</p></div>';
+    // Every section is open now, so an empty one is a supply gap, not a locked door: say so plainly and
+    // give the visitor the way to become the provider the section is missing.
+    return `<div class="empty-state"><strong>${sectionName ? escapeHTML(sectionName) + ": القسم مفتوح، ومستنيين أول مقدم خدمة" : "القسم مفتوح، ومستنيين أول مقدم خدمة"}</strong>
+      <p>القسم شغال وباب التسجيل مفتوح، لكن لسه مفيش مقدم خدمة معتمد فيه. سجل نفسك وساعتها هتلاقي الخدمات هنا.</p>
+      <button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button>
+      <button class="btn btn-outline" type="button" data-action="home">الرئيسية</button></div>`;
   }
   const nearestNote = nearest ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : "";
 
@@ -761,7 +765,7 @@ function sectorView() {
   const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? comingSoonPanel(sector.title) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : '<div class="empty-state"><strong>مفيش مقدمي خدمة معتمدين في القسم ده لسه</strong><p>أول ما يتعتمد مقدم خدمة حقيقي، هتلاقي خدماته هنا.</p></div>');
+    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : `<div class="empty-state"><strong>${escapeHTML(sector.title)} مفتوح، ومستنيين أول مقدم خدمة</strong><p>القسم شغال وباب التسجيل مفتوح، لكن لسه مفيش مقدم خدمة معتمد فيه. سجل نفسك وساعتها هتلاقي الخدمات هنا.</p><button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button><button class="btn btn-outline" type="button" data-action="home">الرئيسية</button></div>`);
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";

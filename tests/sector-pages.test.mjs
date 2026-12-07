@@ -25,5 +25,14 @@ test("order sections list only their own services", () => {
 test("section pages have a way back and an honest empty state", () => {
   const view = main.slice(main.indexOf("function sectorView"), main.indexOf("function orderTrackingPanel"));
   assert.match(view, /data-action="home"/);
-  assert.match(view, /مفيش مقدمي خدمة معتمدين/);
+  // Every section is open now: an empty one says it is open and invites the visitor to register.
+  assert.match(view, /مفتوح، ومستنيين أول مقدم خدمة/);
+  assert.match(view, /data-action="provider-apply"/);
+});
+
+test("an order section with no services stays open and asks for a provider", () => {
+  const cards = main.slice(main.indexOf("function serviceCards"), main.indexOf("function sectorView"));
+  assert.match(cards, /القسم مفتوح، ومستنيين أول مقدم خدمة/);
+  assert.match(cards, /data-action="provider-apply"/);
+  assert.doesNotMatch(cards, /404/);
 });
