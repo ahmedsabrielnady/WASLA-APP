@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 52;
+const BUILD_ID = 53;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -336,7 +336,7 @@ function header() {
   const isProvider = ["doctor", "technician", "teacher", "courier", "merchant"].includes(role);
   const initial = escapeHTML(firstNameOf(displayName));
   const items = [];
-  if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-invite', "عندي دعوة مقدم خدمة"]);
+  if (authenticated && role === "customer") items.push(['orders', "سلتي وطلباتي"], ['provider-apply', "سجل كمقدم خدمة"]);
   if (authenticated && role === "admin") items.push(['orders', "سلتي وطلباتي"], ['preview-guest', "معاينة كعميل"]);
   if (authenticated && seesCustomerUi()) items.push(['nav-support', "خدمة العملاء"]);
   if (isProvider) items.push(['provider', `طلبات مقدم الخدمة${providerAlertCount() ? ` (${providerAlertCount()})` : ""}`]);
@@ -2911,7 +2911,8 @@ function intakeJumpCard() {
 
 function providerGuestView() {
   const authed = !!state.profile;
-  return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>انضم كمقدم خدمة على وصلة</h1><p>لو عندك دعوة من فريق وصلة، فعّل حسابك وابدأ تستقبل طلبات في منطقتك.</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul>${authed ? '<button class="btn btn-primary btn-cta" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
+  const canApply = authed && isCustomerLike();
+  return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>عندك سباكة أو كهرباء أو نجارة؟</h1><p>سجل كمقدم خدمة في وصلة، واعتمد حسابك، واستقبل طلبات منطقتك.</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul><p class="form-footnote">الحساب بيتعتمد قبل استقبال الطلبات.</p>${canApply ? '<button class="btn btn-primary btn-cta" data-action="provider-apply">سجل كمقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}${authed ? '<button class="btn btn-outline btn-block" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : ""}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
 }
 
 function merchantDayKey(value) {
@@ -3137,6 +3138,32 @@ function providerInviteModal() {
   `;
 }
 
+// Open applications (Ahmed, 71939237: «فعل من غير كود دعوة، ولكن أنا أدخل أدي موافقة من عندي»).
+// The trades match the approval screen one for one, so every approved provider lands on an
+// existing service item instead of creating a near-duplicate.
+const APPLY_SPECIALTIES = Object.freeze(["سباكة", "كهرباء", "نجارة", "تنظيف", "مكافحة حشرات", "صيانة موبايلات"]);
+
+function providerApplyModal() {
+  return `
+    <div class="modal-backdrop" data-action="backdrop">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="provider-apply-title">
+        <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
+        <span class="eyebrow">الانضمام إلى وصلة</span>
+        <h2 id="provider-apply-title">طلب انضمام مقدم خدمة</h2>
+        <p class="modal-subtitle">اكتب بياناتك المهنية. الحساب يفضل «بانتظار الاعتماد» لحد ما الإدارة تعتمده وتحدد سعر الخدمة.</p>
+        <form data-form="provider-apply" novalidate>
+          <label>الاسم الذي سيظهر للعملاء<input name="display_name" required minlength="2" maxlength="100" placeholder="الاسم أو اسم النشاط"></label>
+          <label>التخصص<select name="specialty" required>${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+          <label>منطقة التغطية<input name="area" required minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة"></label>
+          <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس — الإدارة هي اللي تعتمد السعر النهائي</small><input name="price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 150"></label>
+          <button class="btn btn-primary btn-block" type="submit" ${state.providerInviteSaving || CONFIG.isPublicPreview ? "disabled" : ""}>${state.providerInviteSaving ? "بنبعت الطلب..." : "إرسال طلب الانضمام"}</button>
+        </form>
+        ${CONFIG.isPublicPreview ? '<p class="form-footnote preview-auth-note">تفعيل الحسابات متوقف في نسخة المعاينة.</p>' : ""}
+      </section>
+    </div>
+  `;
+}
+
 function locationFields(what, who = "مقدم الخدمة") {
   const loc = state.pendingLocation;
   const weak = loc && loc.accuracy > 150;
@@ -3227,6 +3254,7 @@ function modalView() {
   if (state.modal === "password-recovery") return passwordRecoveryModal();
   if (state.modal === "order") return orderModal();
   if (state.modal === "provider-invite") return providerInviteModal();
+  if (state.modal === "provider-apply") return providerApplyModal();
   return "";
 }
 
@@ -5865,6 +5893,10 @@ root.addEventListener("click", async (event) => {
         state.operationsSaving = false;
         render();
       }
+    } else if (action === "provider-apply") {
+      if (!state.user || !isCustomerLike()) throw new Error("تسجيل الانضمام متاح لحسابات العملاء فقط.");
+      state.modal = "provider-apply";
+      render();
     } else if (action === "provider-invite") {
       if (!state.user || !isCustomerLike()) throw new Error("تسجيل الانضمام متاح لحسابات العملاء فقط.");
       state.modal = "provider-invite";
@@ -6609,6 +6641,33 @@ root.addEventListener("submit", async (event) => {
         showToast("تم تحديث التذكرة.", "success");
       } finally {
         state.crmSaving = false;
+        render();
+      }
+    }
+    if (form.dataset.form === "provider-apply") {
+      if (CONFIG.isPublicPreview) throw new Error("تسجيل مقدمي الخدمة متوقف في نسخة المعاينة.");
+      if (!state.user || !isCustomerLike()) throw new Error("سجل الدخول بحساب عميل أولًا.");
+      const values = Object.fromEntries(new FormData(form).entries());
+      if (String(values.display_name || "").trim().length < 2
+        || String(values.specialty || "").trim().length < 2
+        || String(values.area || "").trim().length < 2) {
+        throw new Error("أكمل الاسم والتخصص ومنطقة التغطية.");
+      }
+      state.providerInviteSaving = true;
+      render();
+      try {
+        await dataApi.applyProvider({
+          display_name: String(values.display_name || "").trim(),
+          specialty: String(values.specialty || "").trim(),
+          area: String(values.area || "").trim(),
+          price: String(values.price || "").trim()
+        });
+        state.modal = null;
+        await loadAccount();
+        await refreshProvider();
+        showToast("تم استلام طلبك. الحساب بانتظار اعتماد الإدارة.", "success");
+      } finally {
+        state.providerInviteSaving = false;
         render();
       }
     }

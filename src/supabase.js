@@ -3002,6 +3002,28 @@ export const dataApi = {
     });
   },
 
+  // Open provider application: no invite code, the founder still approves with a price.
+  async applyProvider({ display_name, specialty, area, price }) {
+    assertLiveWritesAllowed("تسجيل مقدمي الخدمة");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const raw = String(price ?? "").trim();
+    const parsed = raw === "" ? null : Math.round(Number(raw));
+    if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > 10000000)) {
+      throw new Error("السعر غير صالح.");
+    }
+    return request("/rest/v1/rpc/apply_provider", {
+      method: "POST",
+      token: session.access_token,
+      body: {
+        p_display_name: String(display_name || "").trim(),
+        p_specialty: String(specialty || "").trim(),
+        p_area: String(area || "").trim(),
+        p_price: parsed
+      }
+    });
+  },
+
   async approveProvider(providerId) {
     assertLiveWritesAllowed("اعتماد مقدمي الخدمة");
     if (!providerId) throw new Error("مقدم الخدمة غير محدد.");
