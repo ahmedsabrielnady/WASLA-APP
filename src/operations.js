@@ -312,6 +312,36 @@ function renderServicePriceManager(services, canWrite) {
   `;
 }
 
+// One rate per provider, set by the founder himself. No category rate, no automatic change:
+// a zero means this provider pays no commission until the founder agrees a number with him.
+function renderCommissionManager(providers, canWrite) {
+  const list = providers
+    .filter((p) => p.approved && !p.is_test)
+    .sort((a, b) => String(a.display_name || "").localeCompare(String(b.display_name || ""), "ar"));
+  if (!list.length) {
+    return '<p class="ops-muted">لا يوجد مقدمو خدمة معتمدون بعد. النسبة بتتحدد بعد الاعتماد.</p>';
+  }
+  return `
+    <div class="ops-order-list ops-commission-list">
+      ${list.map((provider) => {
+        const bp = Number(provider.commission_bp) || 0;
+        return `
+        <form class="ops-action-form" data-form="operations-provider-commission" data-provider-id="${escapeHTML(provider.id)}">
+          <div class="ops-service-price-info">
+            <strong>${escapeHTML(provider.display_name)}</strong>
+            <small>${escapeHTML(kindLabel(provider.kind))}${provider.specialty ? " · " + escapeHTML(provider.specialty) : ""}</small>
+            <span class="status-pill">${bp > 0 ? escapeHTML(String(bp / 100)) + "٪ عمولة" : "بدون عمولة"}</span>
+          </div>
+          <label>العمولة %
+            <input name="percent" type="number" inputmode="decimal" min="0" max="100" step="0.01"
+              value="${bp > 0 ? escapeHTML(String(bp / 100)) : "0"}">
+          </label>
+          <button class="btn btn-outline btn-small" type="submit" ${canWrite ? "" : "disabled"}>حفظ النسبة</button>
+        </form>`;
+      }).join("")}
+    </div>`;
+}
+
 function renderProviderInviteManager(latestInviteCode, canWrite) {
   return `
     <section class="ops-section">
@@ -675,6 +705,13 @@ export function renderOperationsView(options = {}) {
       ${role === "admin" ? renderPaymentBoard(options.paymentSummary) : ""}
       ${role === "admin" ? renderAnalyticsBoard(options.analytics) : ""}
       ${role === "admin" ? renderOfferManager(offers, canWrite) : ""}
+      ${role === "admin" ? `
+        <section class="ops-section" id="provider-commission">
+          <div class="section-heading"><div><span class="eyebrow">الإيراد</span><h2>عمولة كل مقدم خدمة</h2></div></div>
+          <p class="ops-muted">كل تاجر وكل مقدم خدمة له نسبته اللي بتتفق عليها معاه بنفسك. النسبة بتتطبق على الطلبات الجديدة بعد الحفظ، ومفيش نسبة موحدة ومفيش أي تغيير تلقائي. صفر يعني بدون عمولة.</p>
+          ${renderCommissionManager(providers, canWrite)}
+        </section>
+      ` : ""}
       ${role === "admin" ? renderProviderCoverageManager(providers, services, coverage, canWrite) : ""}
       ${renderChangeRequests(changeRequests, orders, canWrite)}
       ${renderNursingCredentialManager(providers, canWrite)}

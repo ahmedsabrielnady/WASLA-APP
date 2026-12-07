@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 59;
+const BUILD_ID = 60;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1740,9 +1740,11 @@ async function loadHealthWork() {
   else {
     try { state.telegramLinked = (await dataApi.telegramStatus()) === true; } catch { state.telegramLinked = false; }
   }
+  if (provider?.id) {
+    try { state.commissionStatement = await dataApi.merchantCommissionStatement(); } catch { state.commissionStatement = null; }
+  }
   if (provider?.id && provider.kind === "merchant") {
     try { state.merchantProducts = await dataApi.getMyProducts(provider.id); } catch { state.merchantProducts = null; }
-    try { state.commissionStatement = await dataApi.merchantCommissionStatement(); } catch { state.commissionStatement = null; }
     try { state.merchantViews = await dataApi.getMerchantViewStats(); } catch { state.merchantViews = null; }
     try { state.merchantTop = await dataApi.getMerchantTopProducts(5); } catch { state.merchantTop = []; }
   }
@@ -6819,6 +6821,29 @@ root.addEventListener("submit", async (event) => {
         delete state.approvalDrafts[form.dataset.providerId];
         await Promise.all([refreshOperations(), loadCatalog()]);
         showToast("تم اعتماد مقدم الخدمة وتفعيل الخدمة بسعرها.", "success");
+      } finally {
+        state.operationsSaving = false;
+        render();
+      }
+    }
+    if (form.dataset.form === "operations-provider-commission") {
+      if (CONFIG.isPublicPreview) throw new Error("تحديد العمولة متوقف في نسخة المعاينة.");
+      if (state.profile?.role !== "admin") throw new Error("تحديد العمولة مخصص للمؤسس فقط.");
+      const values = Object.fromEntries(new FormData(form).entries());
+      const percent = Number(values.percent);
+      if (!Number.isFinite(percent) || percent < 0 || percent > 100) throw new Error("اكتب نسبة من 0 إلى 100.");
+      const bp = Math.round(percent * 100);
+      const target = (state.operationsProviders || []).find((p) => p.id === form.dataset.providerId);
+      const name = target?.display_name || "مقدم الخدمة";
+      if (!(await askConfirm(bp > 0
+        ? `تحفظ عمولة ${name} على ${percent}%؟ بتتطبق على الطلبات الجديدة من بعد الحفظ.`
+        : `تشيل العمولة عن ${name}؟ من بعد الحفظ مفيش عمولة على طلباته الجديدة.`))) return;
+      state.operationsSaving = true;
+      render();
+      try {
+        await dataApi.adminSetProviderCommission(form.dataset.providerId, bp);
+        await refreshOperations();
+        showToast("تم حفظ نسبة العمولة.", "success");
       } finally {
         state.operationsSaving = false;
         render();

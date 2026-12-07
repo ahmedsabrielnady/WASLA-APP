@@ -81,7 +81,10 @@ function commissionSection(statement) {
     return '<section class="ops-section commission-section">' + head + '<p class="ops-muted">كشف الحساب بيظهر هنا أول ما يبدأ يجيلك طلبات.</p></section>';
   }
   const rows = Array.isArray(statement.rows) ? statement.rows : [];
-  const rate = Number(statement.rate_bp) > 0 ? Number(statement.rate_bp) / 100 : 1;
+  const rateBp = Number(statement.rate_bp) || 0;
+  const rateLine = rateBp > 0
+    ? 'عمولة وصلة ' + e(String(rateBp / 100)) + '٪ من قيمة الطلب.'
+    : 'مفيش عمولة على حسابك دلوقتي.';
   const list = rows.length
     ? '<div class="commission-list">' + rows.map((r) => {
         const cancelled = String(r.status) === "cancelled" || String(r.commission_status) === "reversed";
@@ -97,11 +100,12 @@ function commissionSection(statement) {
     : '<div class="empty-state"><strong>مفيش طلبات الشهر ده</strong><p>أول ما يوصلك طلب هيتسجل هنا هو وعمولته.</p></div>';
 
   return '<section class="ops-section commission-section">' + head +
-    '<p class="ops-muted">كشف ' + e(monthLabel(statement.month)) + ' — عمولة وصلة ' + e(String(rate)) + '٪ من قيمة الطلب.</p>' +
+    '<p class="ops-muted">كشف ' + e(monthLabel(statement.month)) + ' — ' + rateLine + '</p>' +
     '<div class="stats-grid commission-stats">' +
     '<div class="stat-card"><span>طلبات الشهر</span><strong>' + (Number(statement.orders) || 0) + '</strong></div>' +
     '<div class="stat-card"><span>إجمالي المبيعات</span><strong>' + e(formatEGP(Number(statement.sales_egp) || 0)) + '</strong></div>' +
     '<div class="stat-card"><span>عمولة وصلة</span><strong>' + e(formatEGP(Number(statement.commission_egp) || 0)) + '</strong></div>' +
+    '<div class="stat-card"><span>الصافي بعد العمولة</span><strong>' + e(formatEGP(Number(statement.net_egp) || 0)) + '</strong></div>' +
     '<div class="stat-card"><span>المستحق من المكتمل</span><strong>' + e(formatEGP(Number(statement.due_egp) || 0)) + '</strong></div>' +
     '</div>' + list +
     '<p class="ops-muted">العمولة بتتسجل أول ما الطلب يتعمل، وبتتشال لو الطلب اتلغى. الكشف ده سجل بس: مفيش أي مبلغ بيتحصّل أو بيتحوّل من هنا.</p></section>';
@@ -237,7 +241,7 @@ export function renderProviderView(options = {}) {
     '<div class="stat-card"><span>الطلبات المسندة النشطة</span><strong>' + assigned + '</strong></div>' +
     '<div class="stat-card"><span>الطلبات المكتملة</span><strong>' + completed + '</strong></div>' +
     offeredStat +
-    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) + commissionSection(options.statement) : "") + telegramSection(options.telegram || {}, preview || saving) + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
+    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) : "") + commissionSection(options.statement) + telegramSection(options.telegram || {}, preview || saving) + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
     providerFilterBar(filterKey, orders) + (shownOrders.length ? '<div class="provider-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>' + (orders.length ? 'مفيش طلبات بالتصفية دي' : 'لا توجد طلبات مسندة إليك حاليًا') + '</strong><p>ستظهر الطلبات هنا بعد إسنادها من فريق وصلة.</p></div>') +
     '</section></section>';
 }
