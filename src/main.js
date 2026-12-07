@@ -1361,6 +1361,7 @@ function notificationInfoLine(notification) {
 const NOTIFICATION_TEXT = {
   provider_signup: "مقدم خدمة جديد سجل بكود دعوة ومستني موافقة.",
   provider_approved: "مقدم خدمة اتوافق عليه.",
+  provider_no_phone: "سجل رقم واتساب عشان الطلبات الجديدة توصلك في وقتها.",
   provider_rejected: "مقدم خدمة اترفض.",
   order_status: "حالة طلبك اتغيرت. افتح الطلب لتشوف التفاصيل.",
   support_reply: "فريق وصلة رد على رسالتك.",

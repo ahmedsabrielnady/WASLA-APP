@@ -68,3 +68,17 @@ begin
 end $do$;
 
 select cron.schedule('provider-channel-nudge', '0 7 * * *', 'select public.provider_channel_nudge()');
+
+-- notifications only accepts known kinds. The list is read from the table itself, so a project that
+-- has drifted (test has kinds production never had) still ends up with one working constraint.
+do $do$
+declare
+  v_list text;
+begin
+  select pg_catalog.string_agg(pg_catalog.quote_literal(kind), ', ')
+    into v_list
+    from (select distinct kind from public.notifications) k;
+  v_list := coalesce(v_list || ', ', '') || pg_catalog.quote_literal('provider_no_phone');
+  execute 'alter table public.notifications drop constraint if exists notifications_kind_check';
+  execute 'alter table public.notifications add constraint notifications_kind_check check (kind = any (array[' || v_list || ']))';
+end $do$;
