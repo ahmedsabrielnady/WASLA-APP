@@ -12,7 +12,7 @@ import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
-import { renderProviderView, telegramBanner } from "./provider.js";
+import { renderProviderView, telegramBanner, merchantPhoneBanner } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
@@ -126,6 +126,7 @@ const state = {
   customRequests: [],
   customQueue: [],
   telegramLinked: false,
+  providerPhone: "",
   telegramLink: "",
   activeOffer: null,
   operationsSaving: false,
@@ -180,7 +181,8 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-export const BUILD_ID = 64;
+
+export const BUILD_ID = 65;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1736,9 +1738,13 @@ async function loadHealthWork() {
   state.healthWork = null;
   state.merchantProducts = null;
   state.commissionStatement = null;
-  if (!provider?.id) { state.telegramLinked = false; state.telegramLink = ""; }
+  if (!provider?.id) { state.telegramLinked = false; state.telegramLink = ""; state.providerPhone = ""; }
   else {
-    try { state.telegramLinked = (await dataApi.telegramStatus()) === true; } catch { state.telegramLinked = false; }
+    try {
+      const channel = await dataApi.providerChannelStatus();
+      state.telegramLinked = channel?.telegram === true;
+      state.providerPhone = String(channel?.phone || "");
+    } catch { state.telegramLinked = false; state.providerPhone = ""; }
   }
   if (provider?.id) {
     try { state.commissionStatement = await dataApi.merchantCommissionStatement(); } catch { state.commissionStatement = null; }
@@ -3047,7 +3053,7 @@ function merchantOrderBoard() {
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked }) : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked }) : "") + (state.providerRecord?.approved && !state.providerPhone ? merchantPhoneBanner() : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -5111,6 +5117,11 @@ root.addEventListener("click", async (event) => {
       state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
       render();
       showToast("الرابط جاهز. افتحه من موبايلك واضغط «ابدأ» في تليجرام.", "success");
+    }
+    else if (action === "phone-open") {
+      const input = root.querySelector('input[name="provider-phone"]');
+      if (input) { input.scrollIntoView({ block: "center" }); input.focus({ preventScroll: true }); return; }
+      showToast("افتح قسم «رقم موبايل التواصل» في مساحتك وسجّل الرقم.", "success");
     }
     else if (action === "tg-open") {
       const tab = Array.from(root.querySelectorAll(".page-tabs .page-tab")).find((b) => b.textContent.trim() === "تليجرام");
@@ -7571,13 +7582,24 @@ async function init() {
       try {
         const list = await dataApi.getMyNotifications();
         const next = Array.isArray(list) ? list : state.notifications;
-        const before = (state.notifications || []).map((n) => String(n.id)).join(",");
+        const previous = state.notifications || [];
         const after = (next || []).map((n) => String(n.id)).join(",");
+        const before = previous.map((n) => String(n.id)).join(",");
         if (before !== after) {
+          const fresh = (next || []).filter((n) => !previous.some((old) => String(old.id) === String(n.id)));
           state.notifications = next;
           noteNotifications(state.notifications);
           alertNewNotifications();
-          render();
+          // A new order must appear on the merchant's own panel even with no Telegram and no WhatsApp:
+          // the notification alone would leave the order sitting behind a stale list.
+          const providerRoles = ["doctor", "technician", "teacher", "courier", "merchant"];
+          const newOrder = fresh.some((n) => String(n.kind || "") === "provider_new_order");
+          if (newOrder && providerRoles.includes(state.profile?.role) && !window.__provOrdersBusy) {
+            window.__provOrdersBusy = true;
+            try { await refreshProvider(); } catch { render(); } finally { window.__provOrdersBusy = false; }
+          } else {
+            render();
+          }
         }
       } catch { /* offline: keep what is on screen */ } finally { window.__notifBusy = false; }
     }, 25000);

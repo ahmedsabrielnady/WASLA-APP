@@ -171,6 +171,14 @@ function pendingOnboarding(provider, tg, disabled) {
     '</section>';
 }
 
+// A merchant with no WhatsApp number on file is one stalled order away from losing a sale: the
+// Telegram alert cannot reach him and the owner has no chat to open. Not blocking, but it stays.
+export function merchantPhoneBanner() {
+  return '<div class="tg-banner phone-banner" role="status">' +
+    '<p>مفيش رقم واتساب مسجل. من غيره الطلبات الجديدة مش بتوصلك غير لما تفتح الصفحة، وده بيضيع عليك البيع.</p>' +
+    '<button class="btn btn-primary btn-small" type="button" data-action="phone-open">سجّل رقمك</button></div>';
+}
+
 export function renderProviderView(options = {}) {
   const profile = options.profile || null;
   const provider = options.provider || null;
@@ -256,7 +264,7 @@ export function renderProviderView(options = {}) {
   const chips = [KIND_LABELS[provider.kind] || "مقدم خدمة", [provider.specialty, provider.area].find((x) => x && /[\u0600-\u06FF]/.test(x)) || "شبين القناطر", "الطلبات المسندة لك فقط"];
   return '<section class="page-panel provider-page" data-theme="' + theme + '">' +
     '<div class="sh"><span class="secb-art">' + (options.art || "") + '</span><button class="sh-back" data-action="reload-provider">تحديث الطلبات</button><h1>أهلًا ' + e(provider.display_name) + '</h1><p>مساحة مقدم الخدمة: طلباتك وتنبيهاتك في مكان واحد.</p><div class="sh-chips">' + chips.map((c) => '<span>' + e(c) + '</span>').join("") + '</div></div>' +
-    '<div class="geo-card geo-phone"><label>رقم موبايل التواصل (يظهر للعميل أثناء تنفيذ طلبه فقط)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (preview || saving ? " disabled" : "") + '>حفظ الرقم</button></div>' +
+    '<div class="geo-card geo-phone"><label>رقم موبايل التواصل والواتساب (بيظهر للعميل أثناء تنفيذ طلبه، وبنكلمك عليه لو طلب اتأخر)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (preview || saving ? " disabled" : "") + '>حفظ الرقم</button></div>' +
     clinicLocationCard(provider, options.clinicDraft, preview || saving) +
     '<p class="notice">تظهر هنا الطلبات المسندة إلى حسابك فقط. تحديث الحالة يُسجل في سجل الطلب.</p>' +
     (preview ? '<p class="roadmap-lock-note">هذه نسخة معاينة للقراءة فقط؛ تحديث حالات الطلبات متوقف.</p>' : "") +

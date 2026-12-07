@@ -3125,3 +3125,7 @@ body:has(.guest-preview-bar) .hdr{top:44px}
 /* A stalled order's channel and WhatsApp button sit on their own row under the merchant name. */
 .ops-order-channel { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ops-order-channel .btn { min-height: 40px; }
+
+/* The missing WhatsApp number is a warning, not a confirmation, so it does not wear the green. */
+.phone-banner { border-color: #d97706; background: #fff7ed; }
+html[data-theme=dark] .phone-banner { background: #2a1f10; }

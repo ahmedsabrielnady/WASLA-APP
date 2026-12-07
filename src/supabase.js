@@ -3012,6 +3012,17 @@ export const dataApi = {
     return request("/rest/v1/rpc/provider_telegram_status", { method: "POST", token: session.access_token, body: {} });
   },
 
+  // Which channel this provider can actually be reached on, and the number behind it.
+  async providerChannelStatus() {
+    const session = await getValidSession();
+    if (!session?.access_token) return { telegram: false, phone: null };
+    try {
+      return await request("/rest/v1/rpc/provider_channel_status", { method: "POST", token: session.access_token, body: {} });
+    } catch {
+      return { telegram: false, phone: null };
+    }
+  },
+
   async telegramLinkCode() {
     assertLiveWritesAllowed("ربط تليجرام");
     const session = await getValidSession();
