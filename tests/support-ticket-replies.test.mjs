@@ -37,3 +37,7 @@ test("the customer reads the reply in the support page and hears about it in the
   assert.match(main, /support_reply: "فريق وصلة رد على رسالتك\."/);
   assert.match(main, /if \(kind === "support_reply"\)/);
 });
+
+test("a ticket carries its id, so its replies can be matched to it", () => {
+  assert.match(api, /select: "id,ref,category,order_ref,body,status,created_at,answered_at"/);
+});

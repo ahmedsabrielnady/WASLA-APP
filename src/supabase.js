@@ -2640,7 +2640,8 @@ export const dataApi = {
   async getMySupportTickets() {
     const session = await getValidSession();
     if (!session?.access_token) return [];
-    const query = new URLSearchParams({ select: "ref,category,order_ref,body,status,created_at,answered_at", order: "created_at.desc", limit: "10" });
+    // id travels with the ticket so the reply the owner wrote can be found for it.
+    const query = new URLSearchParams({ select: "id,ref,category,order_ref,body,status,created_at,answered_at", order: "created_at.desc", limit: "10" });
     const rows = await request(`/rest/v1/support_tickets?${query}`, { token: session.access_token });
     return Array.isArray(rows) ? rows : [];
   },
