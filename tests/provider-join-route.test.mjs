@@ -61,3 +61,8 @@ test("no phone-support number is offered on the account sheet", () => {
   assert.doesNotMatch(main, /كلّم الدعم على/);
   assert.doesNotMatch(main, /كلّم الدعم وهو بيرجّعلك/);
 });
+
+test("no support number is printed until the owner confirms one", () => {
+  assert.match(main, /const SUPPORT_PHONE_CONFIRMED = false;/);
+  assert.match(main, /SUPPORT_PHONE_CONFIRMED \? supportDial\(state\.supportPhone\) : null/);
+});
