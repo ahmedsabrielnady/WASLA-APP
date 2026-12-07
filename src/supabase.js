@@ -901,6 +901,17 @@ export const dataApi = {
     }
   },
 
+  // Which channel a merchant can actually be reached on, and the number behind it. Staff only.
+  async getStaffProviderChannels() {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول لعرض قنوات التجار.");
+    return request("/rest/v1/rpc/staff_provider_contacts", {
+      method: "POST",
+      token: session.access_token,
+      body: {}
+    });
+  },
+
   // The founder's one control over revenue: one provider's rate, set by hand. Basis points,
   // 100 = 1%. Nothing recalculates it and nothing changes it on its own.
   async adminSetProviderCommission(providerId, commissionBp) {

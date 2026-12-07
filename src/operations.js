@@ -43,6 +43,25 @@ function stalledOrders(orders) {
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 }
 
+// The owner's next move on a stalled order is a message to the merchant. Build it here so the
+// console and the Telegram alert open the same chat with the same sentence already typed.
+export function merchantWhatsApp(provider, order) {
+  const phone = String(provider?.phone || "").trim();
+  if (!/^01[0-9]{9}$/.test(phone)) return "";
+  const text = encodeURIComponent("أهلاً، بخصوص الطلب " + String(order?.ref || "") + " — محتاج تأكيد حضرتك");
+  return "https://wa.me/2" + phone + "?text=" + text;
+}
+
+function merchantChannel(provider, order) {
+  const wa = merchantWhatsApp(provider, order);
+  if (provider?.telegram_linked === true) return '<small class="ops-muted">تيليجرام مربوط</small>';
+  if (wa) {
+    return '<a class="btn btn-outline btn-small" href="' + escapeHTML(wa) + '" target="_blank" rel="noopener">واتساب التاجر</a>' +
+      '<small class="ops-muted">قناة التاجر: واتساب فقط · ' + escapeHTML(String(provider.phone)) + '</small>';
+  }
+  return '<small class="ops-muted">مفيش قناة للتاجر: لا تيليجرام ولا رقم مسجل</small>';
+}
+
 function renderStalledOrders(orders, providers, canWrite) {
   const list = stalledOrders(orders);
   const head = '<div class="section-heading"><div><span class="eyebrow">متابعة</span><h2>طلبات واقفة</h2></div></div>';
@@ -60,6 +79,7 @@ function renderStalledOrders(orders, providers, canWrite) {
           <span>${escapeHTML(provider?.display_name || "بدون مقدم خدمة")}</span>
           <span class="ops-chip-warn">واقف من ${waitingLabel(mins)}</span>
           ${order.product_name ? `<small>${escapeHTML(order.product_name)}${order.price_egp != null ? " · " + escapeHTML(String(order.price_egp)) + " ج.م" : ""}</small>` : ""}
+          <div class="ops-order-channel">${merchantChannel(provider, order)}</div>
         </div>
         <div class="order-card-actions">
           <button class="btn btn-primary btn-small" data-action="ops-set-status" data-order-id="${escapeHTML(order.id)}" data-status="confirmed" ${canWrite ? "" : "disabled"}>تأكيد الطلب</button>

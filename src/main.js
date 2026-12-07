@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-export const BUILD_ID = 63;
+export const BUILD_ID = 64;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -4169,6 +4169,14 @@ async function refreshOperations() {
     ]);
     state.operationsOrders = Array.isArray(orders) ? orders : [];
     state.operationsProviders = Array.isArray(providers) ? providers : [];
+    try {
+      const channels = await dataApi.getStaffProviderChannels();
+      const byId = new Map((Array.isArray(channels) ? channels : []).map((row) => [row.provider_id, row]));
+      state.operationsProviders = state.operationsProviders.map((item) => {
+        const channel = byId.get(item.id) || {};
+        return { ...item, phone: channel.phone || item.phone || null, telegram_linked: channel.telegram_linked === true };
+      });
+    } catch { /* the console still works without the number */ }
     state.operationsServices = Array.isArray(services) ? services : [];
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }

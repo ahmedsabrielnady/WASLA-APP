@@ -8,13 +8,20 @@ const sql = readFileSync(
   "utf8"
 );
 
-test("approval refuses an account that cannot receive an alert", () => {
+const gate = readFileSync(
+  new URL("../supabase/migrations/20261208003000_provider_channel_gate.sql", import.meta.url),
+  "utf8"
+);
+
+test("approval refuses an account with no channel at all, and accepts either one", () => {
   assert.match(sql, /create trigger providers_need_telegram_before_approval/);
   assert.match(sql, /before insert or update on public\.providers/);
   assert.match(sql, /guard_provider_approval_needs_telegram/);
-  assert.match(sql, /مينفعش نعتمد الحساب قبل ما يربط تيليجرام/);
-  const approve = sql.slice(sql.indexOf("create or replace function public.approve_provider"));
-  assert.match(approve.slice(0, 900), /t\.chat_id is not null/);
+  // The founder narrowed the rule: Telegram or a WhatsApp number is enough.
+  assert.match(gate, /provider_telegram t[\s\S]{0,120}t\.chat_id is not null/);
+  assert.match(gate, /provider_contacts c[\s\S]{0,120}c\.phone ~ '\^01\[0-9\]\{9\}\$'/);
+  assert.match(gate, /اربط تيليجرام أو سجل رقم واتساب/);
+  assert.doesNotMatch(gate, /مينفعش نعتمد الحساب قبل ما يربط تيليجرام/);
 });
 
 test("a provider can start the telegram link while his application is pending", () => {

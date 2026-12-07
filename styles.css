@@ -3121,3 +3121,7 @@ body:has(.guest-preview-bar) .hdr{top:44px}
 .sup-reply { background: #f4f7f4; border-inline-start: 3px solid #2f7d4f; border-radius: 10px; padding: 8px 10px; }
 .sup-reply p { margin: 0 0 4px; line-height: 1.7; }
 .sup-reply small { color: #6b7280; font-size: 12px; }
+
+/* A stalled order's channel and WhatsApp button sit on their own row under the merchant name. */
+.ops-order-channel { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ops-order-channel .btn { min-height: 40px; }
