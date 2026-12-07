@@ -147,6 +147,30 @@ export function telegramBanner(tg) {
     '<button class="btn btn-primary btn-small" type="button" data-action="tg-open">اربط تيليجرام</button></div>';
 }
 
+// Telegram is not an extra here: a merchant nobody can alert is a merchant whose orders go quiet,
+// which is exactly how OR-C279780F sat unanswered for three days. So the link is the first thing a
+// new account sees, and approval waits for it.
+function pendingOnboarding(provider, tg, disabled) {
+  const link = String(tg.link || "");
+  const linkBlock = tg.linked === true
+    ? '<p class="tg-done">تم ربط تيليجرام ✓</p><p class="ops-muted">اضغط «تحديث» بعد ما تربط، وطلبك هيتعرض على الإدارة للاعتماد.</p>'
+    : link
+      ? '<a class="btn btn-primary btn-block" href="' + e(link) + '" target="_blank" rel="noopener">افتح تيليجرام واربط الشات</a>' +
+        '<p class="ops-muted">الرابط صالح ربع ساعة. لو خلص، اطلب رابط جديد.</p>' +
+        '<button class="btn btn-outline btn-small" data-action="link-telegram"' + (disabled ? " disabled" : "") + '>رابط جديد</button>'
+      : '<button class="btn btn-primary btn-block" data-action="link-telegram"' + (disabled ? " disabled" : "") + '>اعمل رابط الربط</button>';
+  return '<section class="page-panel provider-page">' +
+    '<span class="eyebrow">تفعيل الحساب</span><h1>أهلًا ' + e(provider.display_name) + '</h1>' +
+    '<section class="ops-section telegram-section">' +
+    '<div class="section-heading"><div><span class="eyebrow">خطوة إلزامية</span><h2>اربط تيليجرام</h2></div></div>' +
+    '<p class="ops-muted">كل تنبيه طلب بيوصل على تيليجرام، ومفيش حساب بيتعمد قبل ما الشات يتربط. الخطوة دقيقتين.</p>' +
+    linkBlock +
+    '</section>' +
+    '<div class="geo-card geo-phone"><label>رقم واتساب للتواصل (بنكلمك عليه لو الطلب اتأخر)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (disabled ? " disabled" : "") + '>حفظ الرقم</button></div>' +
+    '<div class="empty-state"><strong>' + (provider.approved ? "حسابك غير نشط حاليًا" : "حسابك بانتظار مراجعة الإدارة") + '</strong><p>لن تظهر لك طلبات العملاء قبل اعتماد ملفك وتفعيل حسابك من إدارة وصلة.</p></div>' +
+    '</section>';
+}
+
 export function renderProviderView(options = {}) {
   const profile = options.profile || null;
   const provider = options.provider || null;
@@ -170,7 +194,7 @@ export function renderProviderView(options = {}) {
   }
 
   if (!provider.approved || !provider.active) {
-    return '<section class="page-panel provider-page"><span class="eyebrow">تفعيل الحساب</span><h1>أهلًا ' + e(provider.display_name) + '</h1><div class="empty-state"><strong>' + (provider.approved ? "حسابك غير نشط حاليًا" : "حسابك بانتظار مراجعة الإدارة") + '</strong><p>لن تظهر لك طلبات العملاء قبل اعتماد ملفك وتفعيل حسابك من إدارة وصلة.</p></div></section>';
+    return pendingOnboarding(provider, options.telegram || {}, preview || saving);
   }
 
   const assigned = orders.filter((order) => !["done", "cancelled"].includes(order.status)).length;
