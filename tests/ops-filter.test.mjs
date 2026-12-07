@@ -15,5 +15,6 @@ test("operations view paginates and shows filter bar", () => {
   const html = renderOperationsView({ profile: { role: "staff" }, orders, providers: [], services: [], coverage: [], orderFilter: { status: "active" } });
   assert.match(html, /data-ops-q/);
   assert.match(html, /data-list-key="opsOrders"/);
-  assert.equal((html.match(/class="order-card/g) || []).length <= 10, true);
+  // Counts order cards only: the action row inside a card is class="order-card-actions".
+  assert.equal((html.match(/class="order-card[ "]/g) || []).length <= 10, true);
 });

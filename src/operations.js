@@ -31,7 +31,43 @@ function operationProviderName(providerId, providers) {
 
 // An order that nobody answered is the customer giving up quietly. The console says how long it has waited;
 // nothing is cancelled and no status is changed from here.
-const WAIT_ALERT_MINUTES = 30;
+const WAIT_ALERT_MINUTES = 10;
+
+// A new order nobody confirmed is the customer giving up quietly. The console keeps them in one
+// place at the top, with the two choices, instead of leaving them buried in the orders list.
+function stalledOrders(orders) {
+  const now = Date.now();
+  return orders
+    .filter((order) => order.status === "new" && order.created_at
+      && (now - new Date(order.created_at).getTime()) / 60000 >= WAIT_ALERT_MINUTES)
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+}
+
+function renderStalledOrders(orders, providers, canWrite) {
+  const list = stalledOrders(orders);
+  const head = '<div class="section-heading"><div><span class="eyebrow">متابعة</span><h2>طلبات واقفة</h2></div></div>';
+  if (!list.length) {
+    return `<section class="ops-section" id="stalled-orders">${head}<p class="ops-muted">مفيش طلبات واقفة دلوقتي.</p></section>`;
+  }
+  return `<section class="ops-section" id="stalled-orders">${head}
+    <p class="ops-muted">طلبات عدّى عليها أكتر من ${WAIT_ALERT_MINUTES} دقيقة ولسه مستنية تأكيد. التاجر بيوصله تنبيه أول ما الطلب يتعمل، وإنت بيوصلك تنبيه بعد ${WAIT_ALERT_MINUTES} دقايق وتنبيه تاني بعد ٣٠ دقيقة. مفيش إلغاء تلقائي: القرار ليك.</p>
+    <div class="ops-order-list">${list.map((order) => {
+      const mins = Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000);
+      const provider = providers.find((item) => item.id === order.provider_id);
+      return `<article class="ops-order-card">
+        <div class="ops-order-main">
+          <strong>${escapeHTML(order.ref || "طلب")}</strong>
+          <span>${escapeHTML(provider?.display_name || "بدون مقدم خدمة")}</span>
+          <span class="ops-chip-warn">واقف من ${mins} دقيقة</span>
+          ${order.product_name ? `<small>${escapeHTML(order.product_name)}${order.price_egp != null ? " · " + escapeHTML(String(order.price_egp)) + " ج.م" : ""}</small>` : ""}
+        </div>
+        <div class="order-card-actions">
+          <button class="btn btn-primary btn-small" data-action="ops-set-status" data-order-id="${escapeHTML(order.id)}" data-status="confirmed" ${canWrite ? "" : "disabled"}>تأكيد الطلب</button>
+          <button class="btn btn-danger-outline btn-small" data-action="ops-set-status" data-order-id="${escapeHTML(order.id)}" data-status="cancelled" ${canWrite ? "" : "disabled"}>إلغاء</button>
+        </div>
+      </article>`;
+    }).join("")}</div></section>`;
+}
 
 function waitingMinutes(order) {
   if (!order || order.status !== "new" || !order.created_at) return null;
@@ -689,6 +725,7 @@ export function renderOperationsView(options = {}) {
         <div class="stat-card"><span>طلبات اعتماد جديدة</span><strong>${pendingProviders.length}</strong></div>
       </div>
       ${preview ? '<p class="roadmap-lock-note">هذه نسخة معاينة للقراءة فقط. أدوات تغيير الحالات والأسعار والتعيين والاعتماد متوقفة لحماية قاعدة الإنتاج.</p>' : ""}
+      ${renderStalledOrders(orders, providers, canWrite)}
       <section class="ops-section" id="join-requests">
         <div class="section-heading"><div><span class="eyebrow">مراجعة مقدمي الخدمة</span><h2>طلبات الانضمام</h2></div></div>
         ${pendingProviders.length
