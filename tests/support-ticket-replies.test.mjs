@@ -41,3 +41,11 @@ test("the customer reads the reply in the support page and hears about it in the
 test("a ticket carries its id, so its replies can be matched to it", () => {
   assert.match(api, /select: "id,ref,category,order_ref,body,status,created_at,answered_at"/);
 });
+
+test("a plain message from the owner answers the one waiting ticket, and asks for a Reply when there are more", () => {
+  const fb = readFileSync(new URL("../supabase/migrations/20261207140000_support_reply_plain_message.sql", import.meta.url), "utf8");
+  assert.match(fb, /elsif v_text !~\* '\^\/' then/);
+  assert.match(fb, /select count\(\*\) into v_open from public\.support_tickets\s+where status <> 'closed' and alert_message_id is not null\s+and created_at > now\(\) - interval '24 hours'/);
+  assert.match(fb, /if v_open > 1 then[\s\S]*?اعمل Reply على التذكرة اللي عايز ترد عليها[\s\S]*?return 'ambiguous'/);
+  assert.match(fb, /on conflict \(telegram_update_id\) do nothing/);
+});
