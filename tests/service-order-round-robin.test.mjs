@@ -12,6 +12,10 @@ const sql = readFileSync(
   new URL("../supabase/migrations/20261207110000_service_order_round_robin.sql", import.meta.url),
   "utf8"
 );
+const sqlQuiet = readFileSync(
+  new URL("../supabase/migrations/20261207120000_service_order_unassigned_alert.sql", import.meta.url),
+  "utf8"
+);
 
 test("a service order with no provider is assigned at insert time, and only for home service", () => {
   assert.match(sql, /create trigger orders_auto_assign_service/);
@@ -56,6 +60,12 @@ test("the technician accepts or apologises from his own page, and the order move
 
 test("the technician sees the Telegram link bar, so the order alert has somewhere to land", () => {
   assert.match(main, /\["merchant", "technician"\]\.includes\(state\.profile\?\.role\) \? telegramBanner/);
+});
+
+test("one order raises one alert: the generic unassigned line steps aside for the round-robin", () => {
+  assert.match(sqlQuiet, /if new\.sector in \('maintenance','car'\) and new\.item_id is not null then return null; end if;/);
+  assert.match(sqlQuiet, /if v_pid is null then/, "the round-robin speaks up when nobody covers the item");
+  assert.match(sqlQuiet, /مفيش فني معتمد متاح للخدمة دي دلوقتي/);
 });
 
 test("the alert speaks about a service, the address and the five minutes", () => {
