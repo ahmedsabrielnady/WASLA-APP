@@ -14,6 +14,7 @@ export function routeForState(state) {
     const term = String(state.search || "").trim();
     return term ? base + "?q=" + encodeURIComponent(term) : base;
   }
+  if (state.view === "join") return "/join";
   if (state.view === "orders") return "/orders";
   if (state.view === "support") return "/support";
   if (state.view === "notfound" && typeof location !== "undefined") return location.pathname + location.search;
@@ -35,6 +36,7 @@ export function parseRoute(pathname, search) {
       search: String(params.get("q") || "").slice(0, 80)
     };
   }
+  if (path === "/join") return { view: "join" };
   if (path === "/orders") return { view: "orders" };
   if (path === "/support") return { view: "support" };
   if (path === "/") return { view: "home" };

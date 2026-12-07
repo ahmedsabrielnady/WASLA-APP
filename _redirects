@@ -3,3 +3,5 @@
 /support/*  /index.html  200
 /orders  /orders/  200
 /support  /support/  200
+/join  /index.html  200
+/join/*  /index.html  200

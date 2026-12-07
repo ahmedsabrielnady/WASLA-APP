@@ -182,7 +182,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 66;
+export const BUILD_ID = 67;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2980,7 +2980,7 @@ function intakeJumpCard() {
 function providerGuestView() {
   const authed = !!state.profile;
   const canApply = authed && isCustomerLike();
-  return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>عندك سباكة أو كهرباء أو نجارة؟</h1><p>سجل كمقدم خدمة في وصلة، واعتمد حسابك، واستقبل طلبات منطقتك.</p><p class="pg-offer">${escapeHTML(PROVIDER_LAUNCH_OFFER)}</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul><p class="form-footnote">الحساب بيتعتمد قبل استقبال الطلبات.</p>${canApply ? '<button class="btn btn-primary btn-cta" data-action="provider-apply">سجل كمقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}${authed ? '<button class="btn btn-outline btn-block" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : ""}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
+  return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>عندك سباكة أو كهرباء أو نجارة؟</h1><p>سجل كمقدم خدمة في وصلة، واعتمد حسابك، واستقبل طلبات منطقتك.</p><p class="pg-offer">${escapeHTML(PROVIDER_LAUNCH_OFFER)}</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul><p class="form-footnote">الحساب بيتعتمد قبل استقبال الطلبات.</p><a class="btn btn-primary btn-cta" href="/join">سجل كمقدم خدمة</a>${authed ? '<button class="btn btn-outline btn-block" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : ""}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
 }
 
 function merchantDayKey(value) {
@@ -3211,6 +3211,41 @@ function providerInviteModal() {
 // The trades match the approval screen one for one, so every approved provider lands on an
 // existing service item instead of creating a near-duplicate.
 const APPLY_SPECIALTIES = Object.freeze(["سباكة", "كهرباء", "نجارة", "تنظيف", "مكافحة حشرات", "صيانة موبايلات"]);
+
+// The fields are the same ones the in-app modal asks for, written once so /join and the modal can
+// never drift apart.
+function providerApplyFields() {
+  return `<label>الاسم الذي سيظهر للعملاء<input name="display_name" required minlength="2" maxlength="100" placeholder="الاسم أو اسم النشاط"></label>
+          <label>التخصص<select name="specialty" required>${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+          <label>منطقة التغطية<input name="area" required minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة"></label>
+          <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس، والإدارة هي اللي تعتمد السعر النهائي</small><input name="price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 150"></label>`;
+}
+
+// The public address a tradesman can be sent to from anywhere: /join. It works signed out: the
+// fields are there, and the only thing missing is an account, which is asked for in plain words
+// instead of a dead end.
+function joinView() {
+  const role = state.profile?.role;
+  const isProvider = ["doctor", "technician", "teacher", "courier", "merchant"].includes(role);
+  const canApply = role === "customer";
+  const body = isProvider
+    ? `<div class="empty-state"><strong>انت مسجل بالفعل كمقدم خدمة</strong><p>طلباتك وتنبيهاتك في مساحتك.</p><button class="btn btn-primary" type="button" data-action="provider-space">افتح مساحتي</button></div>`
+    : canApply
+      ? `<form data-form="provider-apply" novalidate>${providerApplyFields()}<button class="btn btn-primary btn-block" type="submit" ${state.providerInviteSaving || CONFIG.isPublicPreview ? "disabled" : ""}>${state.providerInviteSaving ? "بنبعت الطلب..." : "إرسال طلب الانضمام"}</button></form>`
+      : `<div class="join-gate">${providerApplyFields()}
+          <p class="form-footnote">محتاجين حساب عشان نبعتلك حالة الطلب. التسجيل دقيقة واحدة بإيميل أو جوجل، وبعدها نرجعك لنفس الصفحة وتكمل من غير ما تعيد الكتابة.</p>
+          <button class="btn btn-primary btn-block" type="button" data-action="join-auth">سجل حساب وأكمل</button>
+        </div>`;
+  return `<section class="pg join-page" data-theme="maintenance">
+    <span class="eyebrow">الانضمام إلى وصلة</span>
+    <h1>سجل شغلك في وصلة</h1>
+    ${launchOfferBanner()}
+    <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، وفريق وصلة يعتمد حسابك، وبعدها الطلبات توصلك على تيليجرام أو واتساب.</p>
+    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>فريق وصلة يعتمد الحساب ويحدد سعر الخدمة.</li><li>اربط تيليجرام أو سجل رقم واتساب عشان كل طلب جديد يوصلك في وقته.</li></ol>
+    ${body}
+    <button class="btn btn-outline btn-block" type="button" data-action="home">رجوع للرئيسية</button>
+  </section>`;
+}
 
 function providerApplyModal() {
   return `
@@ -3750,6 +3785,7 @@ function render() {
     : state.view === "store" ? storePageView()
     : state.view === "sector" ? sectorView()
     : state.view === "support" ? supportView()
+    : state.view === "join" ? joinView()
     : state.view === "notfound" ? notFoundView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : homeView();
@@ -4358,6 +4394,11 @@ async function afterLogin() {
     state.afterAuthModal = null;
     state.authNotice = "";
     state.modal = "custom-request";
+    render();
+  } else if (state.returnTo === "join" && state.profile?.role === "customer") {
+    state.returnTo = null;
+    state.authNotice = "";
+    state.view = "join";
     render();
   } else if (state.returnTo === "orders" && state.profile?.role === "customer") {
     state.returnTo = null;
@@ -6007,6 +6048,12 @@ root.addEventListener("click", async (event) => {
         state.operationsSaving = false;
         render();
       }
+    } else if (action === "join-auth") {
+      state.returnTo = "join";
+      state.modal = "auth";
+      render();
+    } else if (action === "provider-space") {
+      await refreshProvider();
     } else if (action === "provider-apply") {
       if (!state.user || !isCustomerLike()) throw new Error("تسجيل الانضمام متاح لحسابات العملاء فقط.");
       state.modal = "provider-apply";
