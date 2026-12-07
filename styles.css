@@ -3129,3 +3129,10 @@ body:has(.guest-preview-bar) .hdr{top:44px}
 /* The missing WhatsApp number is a warning, not a confirmation, so it does not wear the green. */
 .phone-banner { border-color: #d97706; background: #fff7ed; }
 html[data-theme=dark] .phone-banner { background: #2a1f10; }
+
+/* The launch offer is the first thing a tradesman reads on the join form. */
+.launch-offer { display: grid; gap: 4px; margin: 0 0 14px; padding: 14px 16px; border: 2px solid #d97706; border-radius: 18px; background: #fff7ed; }
+.launch-offer-tag { font-size: 12px; font-weight: 800; color: #b45309; letter-spacing: .2px; }
+.launch-offer p { margin: 0; font-size: 15px; font-weight: 800; color: var(--navy); line-height: 1.6; }
+.pg-offer { margin: 10px 0 12px; padding: 12px 14px; border: 2px solid #d97706; border-radius: 16px; background: #fff7ed; font-weight: 800; color: var(--navy); }
+html[data-theme=dark] .launch-offer, html[data-theme=dark] .pg-offer { background: #2a1f10; }

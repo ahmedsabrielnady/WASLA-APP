@@ -12,7 +12,7 @@ import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
 import { renderOperationsView } from "./operations.js";
 import { renderCrmView } from "./crm.js";
-import { renderProviderView, telegramBanner, merchantPhoneBanner } from "./provider.js";
+import { renderProviderView, telegramBanner, merchantPhoneBanner, launchOfferBanner, PROVIDER_LAUNCH_OFFER } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
@@ -182,7 +182,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 65;
+export const BUILD_ID = 66;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2980,7 +2980,7 @@ function intakeJumpCard() {
 function providerGuestView() {
   const authed = !!state.profile;
   const canApply = authed && isCustomerLike();
-  return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>عندك سباكة أو كهرباء أو نجارة؟</h1><p>سجل كمقدم خدمة في وصلة، واعتمد حسابك، واستقبل طلبات منطقتك.</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul><p class="form-footnote">الحساب بيتعتمد قبل استقبال الطلبات.</p>${canApply ? '<button class="btn btn-primary btn-cta" data-action="provider-apply">سجل كمقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}${authed ? '<button class="btn btn-outline btn-block" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : ""}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
+  return `<section class="pg" data-theme="maintenance"><div class="pg-ico">${icon(sectorIconSvg("maintenance"))}</div><h1>عندك سباكة أو كهرباء أو نجارة؟</h1><p>سجل كمقدم خدمة في وصلة، واعتمد حسابك، واستقبل طلبات منطقتك.</p><p class="pg-offer">${escapeHTML(PROVIDER_LAUNCH_OFFER)}</p><ul class="pg-list"><li>طلبات بتوصلك على جهازك</li><li>إدارة مواعيدك أو منتجاتك من مكان واحد</li><li>الدفع عند الاستلام وبدون عمولات مخفية</li></ul><p class="form-footnote">الحساب بيتعتمد قبل استقبال الطلبات.</p>${canApply ? '<button class="btn btn-primary btn-cta" data-action="provider-apply">سجل كمقدم خدمة</button>' : '<button class="btn btn-primary btn-cta" data-action="auth">تسجيل الدخول للمتابعة</button>'}${authed ? '<button class="btn btn-outline btn-block" data-action="provider-invite">عندي دعوة مقدم خدمة</button>' : ""}<button class="btn btn-outline btn-block" data-action="home">رجوع للرئيسية</button></section>`;
 }
 
 function merchantDayKey(value) {
@@ -3187,6 +3187,7 @@ function providerInviteModal() {
         <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
         <span class="eyebrow">الانضمام إلى وصلة</span>
         <h2 id="provider-invite-title">تفعيل حساب مقدم خدمة</h2>
+        ${launchOfferBanner()}
         <p class="modal-subtitle">أدخل كود الدعوة والبيانات المهنية. سيظل الحساب قيد المراجعة حتى اعتماد الإدارة.</p>
         <ol class="join-steps">
           <li>ابعت طلب الانضمام بالبيانات تحت.</li>
@@ -3218,6 +3219,7 @@ function providerApplyModal() {
         <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
         <span class="eyebrow">الانضمام إلى وصلة</span>
         <h2 id="provider-apply-title">طلب انضمام مقدم خدمة</h2>
+        ${launchOfferBanner()}
         <p class="modal-subtitle">اكتب بياناتك المهنية. الحساب يفضل «بانتظار الاعتماد» لحد ما الإدارة تعتمده وتحدد سعر الخدمة.</p>
         <form data-form="provider-apply" novalidate>
           <label>الاسم الذي سيظهر للعملاء<input name="display_name" required minlength="2" maxlength="100" placeholder="الاسم أو اسم النشاط"></label>

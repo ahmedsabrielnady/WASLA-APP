@@ -171,6 +171,16 @@ function pendingOnboarding(provider, tg, disabled) {
     '</section>';
 }
 
+// The launch offer the founder set on 8 December, in his exact words. It sits above the join form and
+// on the provider-facing pitch; nothing here promises what happens after the three months.
+export const PROVIDER_LAUNCH_OFFER = "أول ١٠ حرفيين يسجلوا في وصلة: ٣ شهور مجاناً بالكامل، من غير عمولة ولا اشتراك.";
+
+export function launchOfferBanner() {
+  return '<div class="launch-offer" role="status">' +
+    '<span class="launch-offer-tag">عرض الإطلاق</span>' +
+    '<p>' + e(PROVIDER_LAUNCH_OFFER) + '</p></div>';
+}
+
 // A merchant with no WhatsApp number on file is one stalled order away from losing a sale: the
 // Telegram alert cannot reach him and the owner has no chat to open. Not blocking, but it stays.
 export function merchantPhoneBanner() {
