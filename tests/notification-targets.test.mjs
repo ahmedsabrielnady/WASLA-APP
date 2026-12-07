@@ -25,9 +25,10 @@ test("labels come from the user's own loaded data, never from the notification p
   assert.doesNotMatch(main, /n\.label|n\.title|n\.body/);
 });
 
-test("a notice whose source data is unavailable keeps an opaque non-clinical reference from the id", () => {
-  assert.match(main, /const opaque = n\.ref_id \? `#\$\{String\(n\.ref_id\)\.slice\(0, 4\)\.toUpperCase\(\)\}` : ""/);
-  assert.match(main, /targetLabel \|\| \(targetType \? opaque : ""\)/);
+test("a notice whose source data is unavailable shows no id fragment at all", () => {
+  // A four-character uuid fragment is a raw database value, not a reference a person can use.
+  assert.doesNotMatch(main, /const opaque = n\.ref_id/);
+  assert.match(main, /const ref = order \? escapeHTML\(order\.ref \|\| ""\) : escapeHTML\(targetLabel\);/);
 });
 
 test("the registrations list shows only booked enrollments with a readable session", () => {

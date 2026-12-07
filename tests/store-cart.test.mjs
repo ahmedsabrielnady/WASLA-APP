@@ -52,8 +52,8 @@ test("medical supplies use the cart RPC but never share a cart with market or fo
 test("order status notifications say accepted or cancelled instead of a generic change", () => {
   assert.match(main, /function orderStatusNotificationText/);
   assert.match(main, /التاجر قبل طلبك/);
-  // Status notifications use the accepted/cancelled wording; anything else falls back to the generic kind text.
-  assert.match(main, /n\.kind === "order_status" && orderStatusNotificationText\(order\)\) \|\| \(n\.info \?/);
+  // Status notifications use the accepted/cancelled wording; anything else falls back to the Arabic status line.
+  assert.match(main, /const statusLine = \(n\.kind === "order_status" && orderStatusNotificationText\(order\)\) \|\| \(NOTIFICATION_CODE_KINDS\.has\(n\.kind\) \? infoLine : ""\);/);
 });
 
 test("orders page shows an overview of the pending carts per section without merging them", () => {

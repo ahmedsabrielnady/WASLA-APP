@@ -100,7 +100,7 @@ export function customRequestTracker(rows) {
   const list = Array.isArray(rows) ? rows : [];
   if (!list.length) return "";
   const cards = list.map(function (r) {
-    const status = (String(r.status) === "new" && r.seen_at) ? "شافه فريقنا وبيحدد السعر" : (CUSTOM_STATUS_LABEL[r.status] || r.status);
+    const status = (String(r.status) === "new" && r.seen_at) ? "شافه فريقنا وبيحدد السعر" : (CUSTOM_STATUS_LABEL[r.status] || "قيد المتابعة");
     const total = r.price_egp == null ? "" :
       '<div class="custom-figures"><span>' + escapeHTML(formatEGP(Number(r.price_egp) || 0)) + '</span>' +
       '<small>توصيل ' + escapeHTML(formatEGP(Number(r.delivery_fee_egp) || 0)) + '</small></div>';

@@ -180,7 +180,7 @@ function showToast(message, kind = "info") {
 function canSeeRoadmap() {
   return false;
 }
-const BUILD_ID = 54;
+const BUILD_ID = 55;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -323,9 +323,13 @@ function alertNewNotifications() {
   lastAlertedStamp = max;
   const top = fresh[0] || {};
   const label = NOTIFICATION_TEXT[top.kind] || "عندك تنبيه جديد";
-  const info = String(top.info || "").trim();
-  // For an order the row's own line already reads "طلب جديد: …", so the sentence in front of it would only repeat it.
-  showToast(info && !info.startsWith("طلب جديد") ? `${label} ${info}` : (info || label), "info");
+  const info = notificationInfoLine(top);
+  // A status code is said in Arabic, and the row's own line already reads "طلب جديد: …", so the sentence
+  // in front of it would only repeat it.
+  const text = NOTIFICATION_CODE_KINDS.has(top.kind)
+    ? (info || label)
+    : (info && !info.startsWith("طلب جديد") ? `${label} ${info}` : (info || label));
+  showToast(text, "info");
 }
 
 function header() {
@@ -1112,7 +1116,7 @@ function changeRequestPanel(order) {
   if (order.sector !== "nursing" || !["confirmed", "in_progress"].includes(order.status)) return "";
   const mine = (state.changeRequests || []).filter((r) => r.order_id === order.id);
   const open = mine.filter((r) => r.status === "open");
-  const lines = mine.slice(0, 4).map((r) => `<p class="deposit-note change-${escapeHTML(r.status)}"><strong>${escapeHTML(CHANGE_KIND_LABEL[r.kind] || r.kind)}:</strong> ${escapeHTML(CHANGE_STATUS_LABEL[r.status] || r.status)}${r.status === "declined" ? " (الطلب زي ما هو)" : ""}</p>`).join("");
+  const lines = mine.slice(0, 4).map((r) => `<p class="deposit-note change-${escapeHTML(r.status)}"><strong>${escapeHTML(CHANGE_KIND_LABEL[r.kind] || r.kind)}:</strong> ${escapeHTML(CHANGE_STATUS_LABEL[r.status] || statusLabel(r.status))}${r.status === "declined" ? " (الطلب زي ما هو)" : ""}</p>`).join("");
   const kinds = [["cancel", "طلب إلغاء الزيارة"]];
   if (order.status === "confirmed") kinds.unshift(["change_time", "طلب تغيير الموعد"]);
   const available = kinds.filter(([k]) => !open.some((r) => r.kind === k));
@@ -1308,9 +1312,37 @@ function doctorProceduresSection() {
   const rows = state.doctorProcedures.slice(0, 20).map((p) => {
     const name = p.procedure?.name || p.referral_label || "إجراء";
     const when = p.performed_at || p.decided_at || p.created_at;
-    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(name)}</strong><span class="status-pill">${escapeHTML(labels[p.status] || p.status)}</span></div><div class="order-meta"><span>${when ? escapeHTML(formatAppointment(when)) : ""}</span></div></article>`;
+    return `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(name)}</strong><span class="status-pill">${escapeHTML(labels[p.status] || statusLabel(p.status))}</span></div><div class="order-meta"><span>${when ? escapeHTML(formatAppointment(when)) : ""}</span></div></article>`;
   }).join("");
   return `<section class="page-panel"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>إجراءاتي</h2></div></div><p class="geo-hint">آخر 20 إجراء على حجوزاتك وحالتها، من غير تفاصيل طبية إضافية.</p>${rows || '<p class="tracking-empty">مفيش إجراءات مسجَّلة لسه.</p>'}</section>`;
+}
+
+// notifications.info carries a short status code from the database (new, confirmed, done...), never a
+// sentence. The bell and the toast say it in Arabic, and a code we do not know falls back to the
+// notification's own line instead of printing the raw value at the customer or the provider.
+const NOTIFICATION_STATUS_TEXT = Object.freeze({
+  new: "تم استلام الطلب.",
+  quoted: "السعر جاهز للموافقة.",
+  confirmed: "تم تأكيد الطلب.",
+  in_progress: "الطلب جارٍ التنفيذ.",
+  out_for_delivery: "الطلب في الطريق.",
+  done: "تم إتمام الطلب.",
+  cancelled: "تم إلغاء الطلب.",
+  pending: "الطلب قيد المراجعة.",
+  accepted: "تم قبول الطلب.",
+  preparing: "الطلب قيد التجهيز.",
+  assigned: "تم تعيين مقدم الخدمة.",
+  picked_up: "تم الاستلام من المرسل.",
+  delivered: "تم التسليم."
+});
+
+const NOTIFICATION_CODE_KINDS = new Set(["order_status", "delivery_status"]);
+
+function notificationInfoLine(notification) {
+  const code = String((notification && notification.info) || "").trim();
+  if (!code) return "";
+  if (NOTIFICATION_CODE_KINDS.has(notification.kind)) return NOTIFICATION_STATUS_TEXT[code] || "";
+  return code;
 }
 
 const NOTIFICATION_TEXT = {
@@ -1463,10 +1495,15 @@ function notificationItem(n) {
   const order = (state.myOrders || []).find((o) => o.id === n.ref_id);
   const targetType = NOTIFICATION_TARGET[n.kind];
   const targetLabel = targetType ? notificationTargetLabel(n) : "";
-  const opaque = n.ref_id ? `#${String(n.ref_id).slice(0, 4).toUpperCase()}` : "";
-  const ref = order ? escapeHTML(order.ref || "") : escapeHTML(targetLabel || (targetType ? opaque : ""));
+  // No identifier is printed when the row it points at is not loaded: a uuid fragment is not a reference
+  // a person can use, and it reads like a raw database value.
+  const ref = order ? escapeHTML(order.ref || "") : escapeHTML(targetLabel);
   // A notification may carry its own line (a new order names the product, the amount and what to do).
-  const title = (n.kind === "order_status" && orderStatusNotificationText(order)) || (n.info ? `${NOTIFICATION_TEXT[n.kind] || ""} ${n.info}`.trim() : NOTIFICATION_TEXT[n.kind]);
+  // A status kind says the change in Arabic, never the raw status code the database stored.
+  const label = NOTIFICATION_TEXT[n.kind] || "عندك تنبيه جديد";
+  const infoLine = notificationInfoLine(n);
+  const statusLine = (n.kind === "order_status" && orderStatusNotificationText(order)) || (NOTIFICATION_CODE_KINDS.has(n.kind) ? infoLine : "");
+  const title = statusLine || (infoLine ? `${label} ${infoLine}`.trim() : label);
   // A return notification names the return, so the order to open comes from the return itself; the
   // open-order handler fetches that order by id when the list has not loaded it.
   const ret = n.kind === "return_update" ? (state.returns || []).find((r) => r.id === n.ref_id) : null;
