@@ -3136,3 +3136,20 @@ html[data-theme=dark] .phone-banner { background: #2a1f10; }
 .launch-offer p { margin: 0; font-size: 15px; font-weight: 800; color: var(--navy); line-height: 1.6; }
 .pg-offer { margin: 10px 0 12px; padding: 12px 14px; border: 2px solid #d97706; border-radius: 16px; background: #fff7ed; font-weight: 800; color: var(--navy); }
 html[data-theme=dark] .launch-offer, html[data-theme=dark] .pg-offer { background: #2a1f10; }
+
+/* The public /join page reuses the plain-page shell (.pg), which is centred text for an
+   announcement. A form needs stacked, start-aligned fields, and its last button has to clear
+   the fixed bottom nav. Scoped to .join-page so no other plain page changes. */
+.join-page { text-align: start; justify-items: stretch; }
+.join-page h1, .join-page .eyebrow { text-align: center; }
+.join-page .join-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: 14px; color: #4b5650; }
+.join-page .join-gate, .join-page form { display: grid; gap: 10px; text-align: start; }
+.join-page label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: #172b3b; }
+.join-page input:not([type="checkbox"]), .join-page select { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #d5ddd8; border-radius: 12px; background: #fff; font: inherit; font-size: 15px; text-align: start; color: #172b3b; }
+.join-page .form-hint { font-size: 12px; font-weight: 500; color: #70808e; }
+.join-page .form-footnote { font-size: 13.5px; line-height: 1.8; color: #4b5650; margin: 4px 0 0; }
+.join-page .btn { margin-top: 4px; }
+body.has-bnav .join-page { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+html[data-theme=dark] .join-page label, html[data-theme=dark] .join-page input, html[data-theme=dark] .join-page select { color: #e8f1ec; }
+html[data-theme=dark] .join-page input:not([type="checkbox"]), html[data-theme=dark] .join-page select { background: #1d2a24; border-color: #33453c; }
+html[data-theme=dark] .join-page .join-steps, html[data-theme=dark] .join-page .form-footnote { color: #aab4af; }

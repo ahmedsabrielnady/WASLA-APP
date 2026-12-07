@@ -2,7 +2,7 @@
 // instead of the app shell served as a 200. The whole repo is the Pages output directory, so without the first
 // guard everything under /supabase/ would be publicly fetchable.
 const SECTOR_CODES = new Set(["clinic", "nursing", "food", "market", "shop", "maintenance", "education", "car", "delivery"]);
-const PLAIN_PAGES = new Set(["/", "/index.html", "/orders", "/support"]);
+const PLAIN_PAGES = new Set(["/", "/index.html", "/orders", "/support", "/join"]);
 // Pages answers /terms.html by redirecting to /terms, so the clean address has to serve the real file.
 const CLEAN_PAGES = new Set(["/terms", "/privacy", "/cancellation", "/admin", "/shibin-boundary"]);
 

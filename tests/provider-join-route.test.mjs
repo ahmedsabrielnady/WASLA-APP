@@ -39,3 +39,10 @@ test("signing in from /join comes back to /join", () => {
   assert.match(main, /state\.returnTo === "join" && state\.profile\?\.role === "customer"/);
   assert.match(main, /state\.returnTo = "join";/);
 });
+
+test("the edge worker lets /join through to the app shell", () => {
+  const middleware = readFileSync(new URL("../functions/_middleware.js", import.meta.url), "utf8");
+  const plain = middleware.match(/const PLAIN_PAGES = new Set\(\[([^\]]*)\]\)/);
+  assert.ok(plain, "PLAIN_PAGES is declared");
+  assert.match(plain[1], /"\/join"/, "/join must be an allowed plain page, otherwise the worker 404s it before the app sees it");
+});
