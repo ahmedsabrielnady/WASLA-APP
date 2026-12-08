@@ -96,6 +96,7 @@ const state = {
   clinicDay: "",
   clinicSlots: [],
   products: null,
+  homeTop: null,
   serviceNames: new Map(),
   serviceAll: null,
   serviceSupply: null,
@@ -184,7 +185,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 116;
+export const BUILD_ID = 117;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -768,6 +769,39 @@ function pickedForYou() {
     </section>`;
 }
 
+
+// Three real shelves. «وصل جديد» orders by the moment a product was actually added; the two sales
+// shelves read the orders the app already stores. A shelf with nothing real yet stays on the page and
+// says «قريبًا» inside it, so the home page never shows an invented number.
+function homeShelf(title, sub, body) {
+  return `<section class="hm-sec">
+      <h2 class="hm-h">${escapeHTML(title)}${sub ? ` <span>· ${escapeHTML(sub)}</span>` : ""}</h2>
+      ${body}
+    </section>`;
+}
+function homeShelfSoon(text) {
+  return `<div class="hm-shelf-soon"><strong>قريبًا</strong><small>${escapeHTML(text)}</small></div>`;
+}
+function homeShelfStrip(items) {
+  return `<div class="picked-strip" role="list">${items.map((p) => productCard(p, p.category || "market", p.category || "market", { hideSeller: true })).join("")}</div>`;
+}
+function homeArrivals() {
+  const list = (Array.isArray(state.products) ? state.products : [])
+    .filter((p) => p && Number(p.stock) > 0)
+    .slice()
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || Number(b.id) - Number(a.id))
+    .slice(0, 6);
+  return homeShelf("وصل جديد", "آخر اللي وصل",
+    list.length ? homeShelfStrip(list) : homeShelfSoon("أول ما يوصل منتج جديد من أي متجر، هتلاقيه هنا."));
+}
+function homeTopShelf(kind) {
+  const rows = state.homeTop && Array.isArray(state.homeTop[kind]) ? state.homeTop[kind] : [];
+  const byId = new Map((Array.isArray(state.products) ? state.products : []).map((p) => [String(p.id), p]));
+  const list = rows.map((row) => byId.get(String(row.product_id))).filter((p) => p && Number(p.stock) > 0).slice(0, 6);
+  const body = list.length ? homeShelfStrip(list) : homeShelfSoon("لسه مفيش مبيعات حقيقية. أول ما تبقى فيه طلبات، القسم ده بيتعبّى لوحده.");
+  return kind === "best" ? homeShelf("الأكثر مبيعًا", "آخر ٩٠ يوم", body) : homeShelf("الأكثر طلبًا", "آخر ٩٠ يوم", body);
+}
+
 function homeViewB() {
   const canSeeOrders = seesCustomerUi();
   return `
@@ -788,6 +822,9 @@ function homeViewB() {
     ${offerTicker()}
     ${CART_CATEGORIES.map((category) => cartBar(category)).join("")}
     ${pickedForYou()}
+    ${homeArrivals()}
+    ${homeTopShelf("best")}
+    ${homeTopShelf("most")}
     ${customRequestCard()}
     <section class="hm-sec" id="sectors">
       <h2 class="hm-h">الأقسام</h2>
@@ -4230,6 +4267,7 @@ async function ensureGuestSectorData(code) {
 async function ensureProducts() {
   if (Array.isArray(state.products)) return;
   try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
+  try { state.homeTop = await dataApi.homeTopProducts(); } catch { state.homeTop = null; }
   finally { state.sectorLoading = false; }
   // The saved cart can only be rebuilt once the products it points at are here.
   restoreCarts();
@@ -4306,6 +4344,7 @@ async function fetchCustomerData() {
   })();
   const productsP = (async () => {
     try { state.products = await dataApi.getProducts(); } catch { state.products = null; }
+    try { state.homeTop = await dataApi.homeTopProducts(); } catch { state.homeTop = null; }
     try {
       const have = new Set((state.products || []).map((p) => Number(p.id)));
       const missing = cartProductIds().filter((id) => !have.has(id));

@@ -3305,3 +3305,9 @@ html { scroll-padding-bottom: 200px; }
   .cart-line .cl-price { min-width: 0; text-align: start; }
   .cart-line .cl-del { justify-self: end; }
 }
+
+/* A home shelf with nothing real in it yet keeps its place and says so, instead of vanishing or
+   showing invented products. */
+.hm-shelf-soon { display: grid; gap: 4px; justify-items: center; padding: 22px 16px; border: 1px dashed var(--ds-line, #e3e9e4); border-radius: 16px; background: var(--ds-bg-soft, #f7faf8); text-align: center; }
+.hm-shelf-soon strong { font-size: 15px; color: var(--ds-brand, #0e7a4a); }
+.hm-shelf-soon small { font-size: 12.5px; color: var(--ds-muted); line-height: 1.6; }

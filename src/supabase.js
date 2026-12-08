@@ -7,7 +7,7 @@ const SESSION_KEY = "wasla.auth.session.v1";
 const PENDING_CONSENT_KEY = "wasla.pending-consent.v1";
 const OAUTH_VERIFIER_KEY = "wasla.auth.google-pkce-verifier.v1";
 const HEALTH_CONSENT_VERSION = "draft-2026-11-24.2";
-const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options,keywords,image_url";
+const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options,keywords,image_url,created_at";
 const POLICY_VERSION = "draft-2026-11-24.2";
 const API_ROOT = CONFIG.supabaseUrl.replace(/\/$/, "");
 
@@ -3069,6 +3069,13 @@ export const dataApi = {
       token: session.access_token,
       body: { p_to: phone, p_template: template || "confirmed" }
     });
+  },
+
+  // The two sales shelves on the home page: which products really sold and which were really ordered.
+  // The database answers from the orders table itself, so a number shown here is a number that happened.
+  async homeTopProducts() {
+    try { return await request("/rest/v1/rpc/home_top_products", { method: "POST", token: null, body: { p_days: 90 } }); }
+    catch { return null; }
   },
 
   async telegramStatus() {
