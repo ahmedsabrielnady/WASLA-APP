@@ -442,6 +442,33 @@ function renderProviderInviteManager(latestInviteCode, canWrite) {
   `;
 }
 
+// «مش قادر تدخل؟»: signed-out people asking a human back into their account. The account behind each
+// request is shown next to it, so whoever picks it up knows who they are dealing with.
+function renderAccountRecoveryQueue(rows, canWrite) {
+  const list = Array.isArray(rows) ? rows : [];
+  const cards = list.map(function (r) {
+    const roleText = { customer: "عميل", staff: "فريق", admin: "إدارة", provider: "مقدم خدمة" }[String(r.account_role || "")] || "";
+    const account = r.matched
+      ? [r.account_name, r.account_phone, roleText].filter(Boolean).join(" · ")
+      : "مفيش حساب مطابق للرقم أو البريد ده";
+    return `<article class="order-card">
+      <div class="order-card-top"><strong dir="ltr">${escapeHTML(String(r.ref || ""))}</strong><span class="status-pill">مفتوح</span></div>
+      <div class="order-name">بيكتب بـ: ${escapeHTML(String(r.identifier || ""))}</div>
+      <div class="order-meta"><span>الحساب: ${escapeHTML(account)}</span></div>
+      <div class="order-meta"><span>إيه اللي حصل: ${escapeHTML(String(r.note || ""))}</span></div>
+      <div class="order-meta"><span>اتقدم: ${escapeHTML(String(r.created_at || "").slice(0, 16).replace("T", " "))}</span></div>
+      <button class="btn btn-outline btn-small" type="button" data-action="account-recovery-close" data-id="${escapeHTML(String(r.id || ""))}" ${canWrite ? "" : "disabled"}>اتظبط</button>
+    </article>`;
+  }).join("");
+  return `
+    <section class="ops-section">
+      <div class="section-heading"><div><span class="eyebrow">حسابات العملاء</span><h2>طلبات استعادة الحساب</h2></div></div>
+      <p class="ops-muted">حد مش قادر يدخل حسابه ومفيش عليه بريد استعادة. راجع الحساب، ظبطه، وبعدين اقفل الطلب.</p>
+      ${cards || '<p class="ops-muted">مفيش طلبات مفتوحة.</p>'}
+    </section>
+  `;
+}
+
 // The reset that always works, for a customer who cannot open any email or has none on file.
 function renderAccountResetManager(canWrite) {
   return `
@@ -789,6 +816,7 @@ export function renderOperationsView(options = {}) {
       ${renderChangeRequests(changeRequests, orders, canWrite)}
       ${renderNursingCredentialManager(providers, canWrite)}
       ${renderProviderInviteManager(latestInviteCode, canWrite)}
+      ${renderAccountRecoveryQueue(options.accountRecovery, canWrite)}
       ${renderAccountResetManager(canWrite)}
       ${renderWhatsappManager(options.whatsapp, canWrite)}
       <section class="ops-section">

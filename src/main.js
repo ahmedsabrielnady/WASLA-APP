@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 76;
+export const BUILD_ID = 77;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2993,6 +2993,7 @@ function operationsView() {
     paymentSummary: state.paymentSummary,
     commissionErrors: state.commissionErrors,
     health: state.channelHealth,
+    accountRecovery: state.accountRecovery,
     whatsapp: { status: state.whatsappStatus, recent: state.whatsappRecent },
     customRequests: state.customQueue,
     orderFilter: state.opsFilter,
@@ -3165,6 +3166,7 @@ function authModal() {
           <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "بيتنفّذ..." : (register ? "إنشاء الحساب" : "تسجيل الدخول")}</button>
         </form>
         ${!register && !signupClosed ? '<button class="switch-auth" data-action="forgot-password">استعادة حساب البريد الإلكتروني</button>' : ""}
+        ${!register ? '<button class="switch-auth" data-action="account-recovery">مش قادر تدخل؟ اطلب استعادة الحساب</button>' : ""}
         ${shouldShowGoogleButton({ googleEnabled: state.googleAuthEnabled, isPublicPreview: CONFIG.isPublicPreview, register }) ? '<button class="btn btn-outline btn-block" type="button" data-action="google-auth">المتابعة باستخدام Google</button>' : ""}
         ${signupClosed ? "" : `<p class="form-footnote">${state.phoneAuthReady ? "الدخول وإنشاء الحساب برقم الهاتف وكلمة مرور دون SMS. اكتب بريدك الإلكتروني في الخانة الاختيارية عشان تقدر ترجّع كلمة السر بنفسك." : "تقدر تدخل برقم الموبايل للحسابات الموجودة من غير SMS. تسجيل حساب جديد برقم الهاتف يحتاج إعدادًا إضافيًا؛ استخدم بريدًا إلكترونيًا حقيقيًا للتسجيل."}</p>`}
         ${signupClosed
@@ -3188,6 +3190,46 @@ function passwordResetModal() {
           <label>البريد الإلكتروني<input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
           <button class="btn btn-outline btn-block" type="submit">إرسال رابط الاستعادة على البريد</button>
         </form>
+      </section>
+    </div>
+  `;
+}
+
+// «مش قادر تدخل؟»: no phone call and no SMS. The request goes to the operations queue for a human, and
+// nothing is promised about how fast the answer comes back.
+function accountRecoveryModal() {
+  if (state.recoveryRef) {
+    return `
+      <div class="modal-backdrop" data-action="backdrop">
+        <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="recovery-request-title">
+          <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
+          <span class="eyebrow">استعادة الحساب</span>
+          <h2 id="recovery-request-title">وصلنا طلبك</h2>
+          <p class="modal-subtitle">طلبك في قائمة فريق التشغيل، وحد هيراجعه ويتصرف.</p>
+          <p class="auth-notice" role="status">رقم الطلب: <strong dir="ltr">${escapeHTML(state.recoveryRef)}</strong></p>
+          <p class="form-footnote">لو رجعت تسأل، اذكر الرقم ده.</p>
+          <button class="btn btn-outline btn-block" type="button" data-action="close-modal">تمام</button>
+        </section>
+      </div>
+    `;
+  }
+  return `
+    <div class="modal-backdrop" data-action="backdrop">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="recovery-request-title">
+        <button class="modal-close" data-action="close-modal" aria-label="إغلاق">×</button>
+        <span class="eyebrow">استعادة الحساب</span>
+        <h2 id="recovery-request-title">مش قادر تدخل حسابك؟</h2>
+        <p class="modal-subtitle">لو حسابك على رقم موبايل ومفيش عليه بريد استعادة، اكتب رقمك وإيه اللي حصل في سطر، وفريق التشغيل هيراجع الطلب.</p>
+        <form data-form="account-recovery" novalidate>
+          <label>الرقم أو البريد اللي سجلت بيه
+            <input name="identifier" type="text" required minlength="5" maxlength="120" autocomplete="username" placeholder="01xxxxxxxxx أو name@gmail.com">
+          </label>
+          <label>إيه اللي حصل؟
+            <textarea name="note" rows="3" required minlength="5" maxlength="500" placeholder="مثال: نسيت كلمة السر ومفيش بريد على الحساب"></textarea>
+          </label>
+          <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "بيتبعت..." : "ابعت الطلب"}</button>
+        </form>
+        <p class="form-footnote">الطلب بيتراجع من فريق التشغيل، ومش بيتم في الحال.</p>
       </section>
     </div>
   `;
@@ -3385,6 +3427,7 @@ function productSheetView() {
 function modalView() {
   if (state.modal === "auth") return authModal();
   if (state.modal === "password-reset") return passwordResetModal();
+  if (state.modal === "account-recovery") return accountRecoveryModal();
   if (state.modal === "custom-request") return customRequestModal(state);
   if (state.modal === "password-recovery") return passwordRecoveryModal();
   if (state.modal === "order") return orderModal();
@@ -4267,6 +4310,7 @@ async function refreshOperations() {
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
     try { state.channelHealth = await dataApi.staffChannelHealth(); } catch { state.channelHealth = null; }
+    try { state.accountRecovery = await dataApi.staffAccountRecoveryOpen(); } catch { state.accountRecovery = []; }
     try { state.customQueue = await dataApi.customRequestQueue(); } catch { state.customQueue = []; }
     try { state.whatsappStatus = await dataApi.whatsappStatus(); } catch { state.whatsappStatus = null; }
     try { state.whatsappRecent = await dataApi.whatsappRecent(8); } catch { state.whatsappRecent = []; }
@@ -5232,6 +5276,15 @@ root.addEventListener("click", async (event) => {
       state.modal = "password-reset";
       render();
       root.querySelector('input[name="email"]')?.focus();
+    } else if (action === "account-recovery") {
+      state.recoveryRef = "";
+      state.modal = "account-recovery";
+      render();
+      root.querySelector('input[name="identifier"]')?.focus();
+    } else if (action === "account-recovery-close") {
+      await dataApi.staffAccountRecoveryClose(button.dataset.id);
+      try { state.accountRecovery = await dataApi.staffAccountRecoveryOpen(); } catch { state.accountRecovery = []; }
+      render();
     } else if (action === "link-google") {
       await authApi.linkGoogle();
     } else if (action === "logout") {
@@ -6735,6 +6788,18 @@ root.addEventListener("submit", async (event) => {
       render();
       showToast("إذا كان البريد مسجلًا، ستصلك رسالة تحتوي على رابط الاستعادة.", "success");
     }
+    if (form.dataset.form === "account-recovery") {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const identifier = String(values.identifier || "").trim();
+      const note = String(values.note || "").trim();
+      if (identifier.length < 5) throw new Error("اكتب الرقم أو البريد اللي سجلت بيه.");
+      if (note.length < 5) throw new Error("اكتب في سطر إيه اللي حصل.");
+      await runWithBusyState(state, async () => {
+        render();
+        state.recoveryRef = await dataApi.requestAccountRecovery({ identifier, note });
+      });
+      render();
+    }
     if (form.dataset.form === "password-recovery") {
       const values = Object.fromEntries(new FormData(form).entries());
       const password = String(values.password || "");
@@ -7590,6 +7655,7 @@ async function init() {
       state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
       try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
       try { state.channelHealth = await dataApi.staffChannelHealth(); } catch { state.channelHealth = null; }
+      try { state.accountRecovery = await dataApi.staffAccountRecoveryOpen(); } catch { state.accountRecovery = []; }
       try { state.operationsOffers = state.profile?.role === "admin" ? await dataApi.getOperationsOffers() : []; } catch { state.operationsOffers = []; }
       try { state.analytics = state.profile?.role === "admin" ? await dataApi.getAdminAnalytics(30) : null; } catch { state.analytics = null; }
     try { state.paymentSummary = state.profile?.role === "admin" ? await dataApi.getAdminPaymentSummary(14) : null; } catch { state.paymentSummary = null; }

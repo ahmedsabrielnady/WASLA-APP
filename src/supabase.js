@@ -2692,6 +2692,33 @@ export const dataApi = {
     } catch { return []; }
   },
 
+  // «مش قادر تدخل؟»: a signed-out visitor asks a human to help them back into their account. No session,
+  // no SMS, and the answer is the same whether or not the identifier matches an account.
+  async requestAccountRecovery({ identifier, note }) {
+    assertLiveWritesAllowed("طلب استعادة حساب");
+    const rows = await request("/rest/v1/rpc/account_recovery_create", {
+      method: "POST",
+      token: null,
+      body: { p_identifier: String(identifier || "").trim(), p_note: String(note || "").trim() }
+    });
+    const ref = typeof rows === "string" ? rows : Array.isArray(rows) ? rows[0] : rows;
+    return String(ref || "");
+  },
+
+  async staffAccountRecoveryOpen() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/staff_account_recovery_open", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async staffAccountRecoveryClose(id) {
+    assertLiveWritesAllowed("قفل طلب استعادة");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/staff_account_recovery_close", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
   async getStoreFees() {
     try {
       const rows = await request(`/rest/v1/store_public?${new URLSearchParams({ select: "display_name,delivery_fee_egp,store_slug", limit: "100" })}`, { token: null });
