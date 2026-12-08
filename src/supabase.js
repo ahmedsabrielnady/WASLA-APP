@@ -3066,7 +3066,11 @@ export const dataApi = {
   async telegramStatus() {
     const session = await getValidSession();
     if (!session?.access_token) return false;
-    return request("/rest/v1/rpc/provider_telegram_status", { method: "POST", token: session.access_token, body: {} });
+    // The database answers with both channel facts now ({telegram, phone}); a bare boolean is still
+    // accepted so an older backend cannot break the auto-refresh after linking (Ahmed, 8 Dec).
+    const value = await request("/rest/v1/rpc/provider_telegram_status", { method: "POST", token: session.access_token, body: {} });
+    if (value && typeof value === "object") return value.telegram === true;
+    return value === true;
   },
 
   // Which channel this provider can actually be reached on, and the number behind it.
