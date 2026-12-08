@@ -55,13 +55,15 @@ test("every stalled-order alert carries the merchant's whatsapp as a ready link"
   assert.equal((sweep.match(/order_stall_message\(/g) || []).length, 3);
 });
 
-test("a pending provider sees the mandatory link step instead of a dead end", () => {
+test("a pending provider sees the recommended link step instead of a dead end", () => {
   const base = {
     profile: { role: "merchant", display_name: "كولكشن" },
     provider: { id: "p1", kind: "merchant", display_name: "كولكشن", approved: false, active: true, is_test: false }
   };
   const unlinked = renderProviderView({ ...base, telegram: { linked: false } });
-  assert.match(unlinked, /خطوة إلزامية/);
+  // Approval no longer waits on Telegram, so the step is offered, not demanded.
+  assert.match(unlinked, /يُفضّل/);
+  assert.doesNotMatch(unlinked, /إلزامية/);
   assert.match(unlinked, /data-action="link-telegram"/);
   assert.match(unlinked, /name="provider-phone"/);
   assert.match(unlinked, /بانتظار مراجعة الإدارة/);

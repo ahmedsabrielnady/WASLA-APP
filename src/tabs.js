@@ -5,7 +5,10 @@ export const TAB_MIN_SECTIONS = 4;
 
 export function findTabSections(main) {
   const all = Array.from(main.querySelectorAll("section")).filter((s) => s.querySelector(":scope > .section-heading h2, :scope > h2"));
-  return all.filter((s) => !all.some((o) => o !== s && o.contains(s)));
+  // A block that carries its own h2 inside another section is a sub-block, not a tab. Without this
+  // the telegram step inside «تفعيل الحساب» was hidden as an inactive tab, so the provider was asked
+  // for a step the screen never showed him.
+  return all.filter((s) => !s.parentElement.closest("section") && !all.some((o) => o !== s && o.contains(s)));
 }
 
 export function applySectionTabs(main, activeIndex = 0, doc = document, wrap = false) {

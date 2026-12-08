@@ -165,8 +165,8 @@ function pendingOnboarding(provider, tg, disabled) {
   return '<section class="page-panel provider-page">' +
     '<span class="eyebrow">تفعيل الحساب</span><h1>أهلًا ' + e(provider.display_name) + '</h1>' +
     '<section class="ops-section telegram-section">' +
-    '<div class="section-heading"><div><span class="eyebrow">خطوة إلزامية</span><h2>اربط تيليجرام</h2></div></div>' +
-    '<p class="ops-muted">كل تنبيه طلب بيوصل على تيليجرام، ومفيش حساب بيتعمد قبل ما الشات يتربط. الخطوة دقيقتين.</p>' +
+    '<div class="section-heading"><div><span class="eyebrow">يُفضّل</span><h2>اربط تيليجرام</h2></div></div>' +
+    '<p class="ops-muted">كل تنبيه طلب بيوصل على تيليجرام، والخطوة دقيقتين. تقدر تكمل من غيرها، بس هتفتح الصفحة بنفسك عشان تشوف الطلبات الجديدة.</p>' +
     linkBlock +
     '</section>' +
     '<div class="geo-card geo-phone"><label>رقم واتساب للتواصل (بنكلمك عليه لو الطلب اتأخر)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (disabled ? " disabled" : "") + '>حفظ الرقم</button></div>' +
