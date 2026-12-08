@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 100;
+export const BUILD_ID = 101;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1704,6 +1704,9 @@ function medicalNotesSection() {
     </section>`;
   }
   if (!list) return "";
+  // The patient's own notes are the customer's record. Any other role (a technician, a courier, a
+  // merchant) must not see «ملاحظات الطبيب الخاصة بك» at all (Ahmed, 8 Dec).
+  if (!isCustomerLike()) return "";
   return `
     <section class="page-panel health-panel" id="my-notes">
       <div class="section-heading"><div><span class="eyebrow">السجل الطبي</span><h2>ملاحظات الطبيب الخاصة بك</h2></div></div>
