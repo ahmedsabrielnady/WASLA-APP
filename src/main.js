@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 77;
+export const BUILD_ID = 78;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3050,7 +3050,7 @@ function merchantOrderCard(order) {
     ${order.address ? `<p class="mo-addr">${escapeHTML(String(order.address).slice(0, 120))}</p>` : ""}
     <div class="mo-total"><span>الدفع عند الاستلام</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div>
     <div class="mo-prep" role="group" aria-label="وقت التجهيز"><span>وقت التجهيز</span>${chips}</div>
-    ${state.telegramLinked === true ? "" : '<p class="mo-tg-hint">التنبيه مش هيوصلك — اربط تيليجرام</p>'}
+    ${state.telegramLinked === true ? "" : '<div class="mo-no-channel" role="status"><p>الطلب ده مش هيوصلك عليه تنبيه: مفيش تيليجرام مربوط ومفيش رقم واتساب مسجل. اربط تيليجرام من هنا في دقيقة.</p><button class="btn btn-primary btn-small" type="button" data-action="link-telegram-open">اربط تيليجرام الآن</button></div>'}
     <div class="mo-actions">
       <button class="btn btn-primary" type="button" data-action="store-respond" data-accept="yes" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>اقبل الطلب</button>
       <button class="btn btn-outline" type="button" data-action="store-respond" data-accept="no" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>معتذر</button>
@@ -5246,6 +5246,21 @@ root.addEventListener("click", async (event) => {
       state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
       render();
       showToast("الرابط جاهز. افتحه من موبايلك واضغط «ابدأ» في تليجرام.", "success");
+    }
+    else if (action === "link-telegram-open") {
+      const code = String(await dataApi.telegramLinkCode() || "").replace(/^"|"$/g, "").trim();
+      if (!code) throw new Error("تعذر إنشاء رابط الربط. جرّب تاني.");
+      state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
+      render();
+      window.open(state.telegramLink, "_blank", "noopener");
+      showToast("افتح تيليجرام واضغط «ابدأ»، والشات هيتربط بحسابك لوحده.", "success");
+    }
+    else if (action === "unlink-telegram") {
+      await dataApi.telegramUnlink();
+      state.telegramLinked = false;
+      state.telegramLink = "";
+      render();
+      showToast("تم فصل تيليجرام. مش هيوصلك تنبيه عليه لحد ما تربطه تاني.", "success");
     }
     else if (action === "phone-open") {
       const input = root.querySelector('input[name="provider-phone"]');

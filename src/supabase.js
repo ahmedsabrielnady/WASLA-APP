@@ -743,7 +743,7 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول لعرض لوحة التشغيل.");
 
     const build = (select) => new URLSearchParams({ select, order: "created_at.desc", limit: "50" });
-    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,updated_at,scheduled_at,address,provider_id,item_id,product_id,quantity,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable";
+    const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,updated_at,scheduled_at,address,provider_id,item_id,product_id,quantity,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable,is_test";
     try {
       try {
         return await request(`/rest/v1/orders?${build(base + ",preferred_at,quote_price_egp")}`, { token: session.access_token });
@@ -2717,6 +2717,14 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
     return request("/rest/v1/rpc/staff_account_recovery_close", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  // A chat bound to the wrong account is worse than none, so the merchant can unbind his own.
+  async telegramUnlink() {
+    assertLiveWritesAllowed("فصل تيليجرام");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/provider_telegram_unlink", { method: "POST", token: session.access_token, body: {} });
   },
 
   async getStoreFees() {

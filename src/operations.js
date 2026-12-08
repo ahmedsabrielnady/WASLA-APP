@@ -38,7 +38,7 @@ const WAIT_ALERT_MINUTES = 10;
 function stalledOrders(orders) {
   const now = Date.now();
   return orders
-    .filter((order) => order.status === "new" && order.created_at
+    .filter((order) => order.status === "new" && !order.is_test && order.created_at
       && (now - new Date(order.created_at).getTime()) / 60000 >= WAIT_ALERT_MINUTES)
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 }

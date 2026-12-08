@@ -3161,3 +3161,10 @@ body.has-bnav .join-page { padding-bottom: calc(100px + env(safe-area-inset-bott
 html[data-theme=dark] .join-page label, html[data-theme=dark] .join-page input, html[data-theme=dark] .join-page select { color: #e8f1ec; }
 html[data-theme=dark] .join-page input:not([type="checkbox"]), html[data-theme=dark] .join-page select { background: #1d2a24; border-color: #33453c; }
 html[data-theme=dark] .join-page .join-steps, html[data-theme=dark] .join-page .form-footnote { color: #aab4af; }
+
+/* The order screen says plainly when nothing can reach the merchant, and offers the fix in place. */
+.mo-no-channel { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #fff4e0; border: 1px solid #f0c48a; }
+.mo-no-channel p { margin: 0 0 8px; color: #7a4b00; font-size: 12px; font-weight: 700; line-height: 1.7; }
+.mo-no-channel .btn { width: 100%; }
+html[data-theme=dark] .mo-no-channel { background: #453314; border-color: #6b5320; }
+html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
