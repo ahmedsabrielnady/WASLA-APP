@@ -2417,6 +2417,20 @@ export const dataApi = {
     catch { return null; }
   },
 
+  // The cart shows the numbers the order will actually charge: the database computes them with the same
+  // function the order uses, so nothing can change between the button and the order row.
+  async cartQuote(lines) {
+    const clean = (Array.isArray(lines) ? lines : []).map((line) => {
+      const out = { product: Number(line.product) };
+      if (line.weight_g != null) out.weight_g = Number(line.weight_g); else out.qty = Number(line.qty);
+      if (line.options && typeof line.options === "object" && Object.keys(line.options).length) out.options = line.options;
+      return out;
+    });
+    if (!clean.length) return null;
+    const rows = await request("/rest/v1/rpc/cart_quote", { method: "POST", body: { p_lines: clean } });
+    return Array.isArray(rows) ? rows[0] || null : rows || null;
+  },
+
   async placeCartOrder(lines, address, notes, preferredAt) {
     assertLiveWritesAllowed("طلب منتجات");
     const clean = (Array.isArray(lines) ? lines : []).map((line) => {

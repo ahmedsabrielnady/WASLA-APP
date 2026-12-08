@@ -185,7 +185,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 122;
+export const BUILD_ID = 123;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2423,6 +2423,45 @@ function merchantFee(merchantId) {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+// The cart's total comes from the database, not from a number the browser guessed. cart_quote() prices the
+// same lines with the same function the order uses, so the fee the customer sees is the fee he is charged.
+function cartQuoteKey(category) {
+  return JSON.stringify((state.carts?.[category] || []).map((line) => [Number(line.id), Number(line.qty) || 0, Number(line.weightG) || 0, line.opts || {}]));
+}
+function cartQuoteFor(category) {
+  const entry = state.cartQuotes?.[category];
+  if (!entry || entry.key !== cartQuoteKey(category)) return { status: "loading" };
+  if (entry.error) return { status: "error", message: entry.error };
+  const row = entry.data;
+  if (!row) return { status: "loading" };
+  if (row.ok !== true) return { status: "error", message: row.message || "مش قادرين نحسب السلة دلوقتي. جرّب تحدّث الصفحة." };
+  return { status: "ready", data: row };
+}
+function ensureCartQuotes() {
+  if (!state.cartQuotes) state.cartQuotes = {};
+  for (const category of CART_CATEGORIES) {
+    const lines = state.carts?.[category] || [];
+    if (!lines.length) { delete state.cartQuotes[category]; continue; }
+    const key = cartQuoteKey(category);
+    const entry = state.cartQuotes[category];
+    if (entry && entry.key === key) continue;
+    state.cartQuotes[category] = { key, data: null, error: null };
+    const payload = lines.map((line) => toRpcLine((state.products || []).find((p) => String(p.id) === String(line.id)) || {}, line));
+    dataApi.cartQuote(payload).then((row) => {
+      const current = state.cartQuotes?.[category];
+      if (!current || current.key !== key) return;
+      if (!row) { current.error = "مش قادرين نحسب السلة دلوقتي. جرّب تحدّث الصفحة."; }
+      else { current.data = row; }
+      render();
+    }).catch((error) => {
+      const current = state.cartQuotes?.[category];
+      if (!current || current.key !== key) return;
+      current.error = String(error?.message || "مش قادرين نحسب السلة دلوقتي. جرّب تحدّث الصفحة.");
+      render();
+    });
+  }
+}
+
 // Slots are read once per merchant and kept for the session, the same way the catalogue is. The cart
 // asks for them when it first shows a merchant, then re-renders with the real times.
 function ensureCartSlots() {
@@ -2442,7 +2481,11 @@ function ensureCartSlots() {
 function cartPanel(category) {
   const lines = cartLines(category);
   if (!lines.length) return "";
-  const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
+  ensureCartQuotes();
+  // Checkout stays closed until the database has priced the cart: no total, no button.
+  const quote = cartQuoteFor(category);
+  const quoteReady = quote.status === "ready";
+  const disabled = state.busy || CONFIG.isPublicPreview || !quoteReady ? "disabled" : "";
   const groups = new Map();
   lines.forEach((line) => { if (!groups.has(line.merchant)) groups.set(line.merchant, []); groups.get(line.merchant).push(line); });
   let index = 0;
@@ -2450,7 +2493,8 @@ function cartPanel(category) {
     index += 1;
     const name = state.merchantNames?.[merchant] || `متجر ${index}`;
     const subtotal = rows.reduce((sum, row) => sum + row.total, 0);
-    const fee = merchantFee(merchant);
+    const feeRow = quoteReady ? (quote.data.merchants || []).find((row) => String(row.merchant) === String(merchant)) : null;
+    const fee = quoteReady ? Number(feeRow?.delivery_fee || 0) : null;
     const trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
     return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong class="cart-store">${escapeHTML(String(name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</strong>
       ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); const thumb = row.product.image_url ? `<img class="cl-img" src="${escapeHTML(row.product.image_url)}" alt="" loading="lazy" decoding="async">` : `<span class="cl-art">${row.product.category === "food" ? foodArt() : aisleArt(row.product.aisle || "other")}</span>`; return `<div class="cart-line"><span class="cl-main"><span class="cl-thumb">${thumb}</span><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}<small class="cl-unit">${escapeHTML(w ? `الكيلو بـ${formatEGP(row.unit)}` : `${row.qty} × ${formatEGP(row.unit)}`)}</small>${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span></span>
@@ -2458,10 +2502,10 @@ function cartPanel(category) {
         <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
         <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}
       <div class="cart-subtotal"><span>إجمالي المنتجات</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div>
-      <div class="cart-subtotal"><span>التوصيل (نقدًا للمندوب عند الاستلام)</span><strong>${fee ? escapeHTML(formatEGP(fee)) : "بدون رسوم"}</strong></div>
-      ${groups.size > 1 ? `<div class="cart-subtotal"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(subtotal + fee))}</strong></div>` : ""}</div>`;
+      <div class="cart-subtotal"><span>التوصيل (نقدًا للمندوب عند الاستلام)</span><strong>${fee === null ? "بنجهّز الإجمالي…" : fee > 0 ? escapeHTML(formatEGP(fee)) : "بدون رسوم"}</strong></div>
+      ${groups.size > 1 ? `<div class="cart-subtotal"><span>الإجمالي</span><strong>${fee === null ? "—" : escapeHTML(formatEGP(subtotal + fee))}</strong></div>` : ""}</div>`;
   }).join("");
-  const grand = lines.reduce((sum, row) => sum + row.total, 0) + [...groups.keys()].reduce((sum, id) => sum + merchantFee(id), 0);
+  const grand = quoteReady ? Number(quote.data.grand_total) : null;
   const onlyMerchant = groups.size === 1 ? String([...groups.keys()][0]) : null;
   const slots = onlyMerchant ? state.cartSlots?.[onlyMerchant] : null;
   const pickup = groups.size > 1
@@ -2479,7 +2523,8 @@ function cartPanel(category) {
       <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
       ${locationFields("مكان التسليم", "المندوب")}
       <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="/privacy.html" target="_blank" rel="noopener">الخصوصية</a>.</span></label>
-      <div class="cart-sticky"><div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div><button class="btn btn-primary btn-cta" type="submit" ${disabled}>إتمام الشراء</button></div>
+      <div class="cart-sticky"><div class="cart-total"><span>الإجمالي</span><strong>${grand === null ? "بنجهّز الإجمالي…" : escapeHTML(formatEGP(grand))}</strong></div><button class="btn btn-primary btn-cta" type="submit" ${disabled}>${quoteReady ? "إتمام الشراء" : "بنجهّز الإجمالي…"}</button></div>
+      ${quote.status === "error" ? `<p class="form-error" role="alert">${escapeHTML(quote.message || "مش قادرين نحسب السلة دلوقتي. جرّب تحدّث الصفحة.")}</p>` : ""}
       <button class="cart-clear-link" type="button" data-action="cart-clear" data-category="${category}">إفراغ السلة</button>
     </form></div>`;
 }
@@ -2621,13 +2666,15 @@ function productCard(p, category, sectorKey = "", opts = {}) {
 function cartBar(category) {
   const lines = cartLines(category);
   if (!lines.length) return "";
+  ensureCartQuotes();
   const count = lines.reduce((n, l) => n + l.qty, 0);
-  const fee = [...new Set(lines.map((l) => l.merchant))].reduce((n, id) => n + merchantFee(id), 0);
-  const total = lines.reduce((n, l) => n + l.total, 0) + fee;
-  // The bar used to say «شامل التوصيل» over a total that carried no delivery fee at all, and it would
-  // have stayed silent the day a merchant added one. It now says which of the two is true.
-  const feeNote = fee > 0 ? `شامل توصيل ${formatEGP(fee)}` : "بدون رسوم توصيل";
-  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>${escapeHTML(feeNote)}</small></span><strong>${escapeHTML(formatEGP(total))}</strong></a>`;
+  // A number here that the order will not charge is worse than no number at all.
+  const quote = cartQuoteFor(category);
+  const feeNote = quote.status === "ready"
+    ? (Number(quote.data.delivery_total) > 0 ? `شامل توصيل ${formatEGP(quote.data.delivery_total)}` : "بدون رسوم توصيل")
+    : quote.status === "error" ? "تعذر حساب السلة" : "بنجهّز الإجمالي…";
+  const total = quote.status === "ready" ? formatEGP(quote.data.grand_total) : "—";
+  return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>${escapeHTML(feeNote)}</small></span><strong>${escapeHTML(total)}</strong></a>`;
 }
 
 function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
@@ -6953,6 +7000,8 @@ root.addEventListener("submit", async (event) => {
       if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
       const lines = (state.carts[category] || []).map((line) => toRpcLine((state.products || []).find((p) => String(p.id) === String(line.id)) || {}, line));
       if (!lines.length) throw new Error("السلة فارغة.");
+      const quoteNow = cartQuoteFor(category);
+      if (quoteNow.status !== "ready") throw new Error(quoteNow.status === "error" ? (quoteNow.message || "مش قادرين نحسب السلة دلوقتي. جرّب تحدّث الصفحة.") : "لسه بنحسب السلة، استنى لحظة وجرّب تاني.");
       const addr = String(values.address ?? "").trim();
       if (addr.length < 5 || /^موقعي( الحالي)?$/.test(addr)) throw new Error("اكتب عنوان التسليم بالتفصيل: الشارع ورقم العقار والدور.");
       syncGeoForm(form);
@@ -6993,6 +7042,7 @@ root.addEventListener("submit", async (event) => {
         state.pendingLocation = null; state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = ""; state.courierNote = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
         state.carts[category] = [];
         persistCart(category);
+        if (state.cartQuotes) delete state.cartQuotes[category];
         try { state.myOrders = await dataApi.getMyOrders(state.user.id); } catch { /* refreshed on next load */ }
         try { state.products = await dataApi.getProducts(); } catch { /* keep current list */ }
         const rows = Array.isArray(placed) ? placed : [];

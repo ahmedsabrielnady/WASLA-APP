@@ -26,10 +26,25 @@ test("only the store link makes the merchant name a page heading", () => {
 });
 
 test("the cart bar states the delivery fee truthfully", () => {
-  const bar = main.slice(main.indexOf("function cartBar("), main.indexOf("function cartBar(") + 900);
-  assert.match(bar, /const fee = \[\.\.\.new Set\(lines\.map\(\(l\) => l\.merchant\)\)\]\.reduce\(\(n, id\) => n \+ merchantFee\(id\), 0\);/);
-  assert.match(bar, /const feeNote = fee > 0 \? `شامل توصيل \$\{formatEGP\(fee\)\}` : "بدون رسوم توصيل";/);
+  const bar = main.slice(main.indexOf("function cartBar("), main.indexOf("function cartBar(") + 1200);
+  // The number on the bar is the database's quote now, never a fee the browser guessed from a lookup
+  // that could fail silently: what the customer sees is what the order charges.
+  assert.match(bar, /const quote = cartQuoteFor\(category\);/);
+  assert.doesNotMatch(bar, /merchantFee\(/);
+  assert.match(bar, /const total = quote\.status === "ready" \? formatEGP\(quote\.data\.grand_total\) : "—";/);
+  assert.match(bar, /"بنجهّز الإجمالي…"/);
   assert.doesNotMatch(bar, /شامل التوصيل النقدي/);
+});
+
+test("checkout stays closed until the database prices the cart", () => {
+  const panel = main.slice(main.indexOf("function cartPanel("), main.indexOf("function storeHero("));
+  assert.match(panel, /const quoteReady = quote\.status === "ready";/);
+  assert.match(panel, /const disabled = state\.busy \|\| CONFIG\.isPublicPreview \|\| !quoteReady \? "disabled" : "";/);
+  assert.match(panel, /quote\.status === "error" \? `<p class="form-error" role="alert">/);
+  const at = main.indexOf('if (form.dataset.form === "cart-checkout")');
+  const submit = main.slice(at, at + 2400);
+  assert.match(submit, /const quoteNow = cartQuoteFor\(category\);/);
+  assert.match(submit, /if \(quoteNow\.status !== "ready"\) throw new Error/);
 });
 
 test("a grocery word is not thrown onto an empty تسوق shelf", () => {
