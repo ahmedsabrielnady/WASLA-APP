@@ -41,3 +41,11 @@ if (links.status !== 0) {
   process.exit(1);
 }
 process.stdout.write(links.stdout);
+
+// A public function a signed-in customer can execute is a door. Keep the list of them honest.
+const grants = spawnSync(process.execPath, ["scripts/check-grants.mjs"], { encoding: "utf8" });
+if (grants.status !== 0) {
+  process.stderr.write(grants.stderr || "Function grant check failed.\n");
+  process.exit(1);
+}
+process.stdout.write(grants.stdout);

@@ -1,0 +1,15 @@
+# Public functions a signed-in customer may execute that the app does not call through
+# rest/v1/rpc/. One name per line, then a reason. Anything not listed here and not an app RPC
+# fails scripts/check-grants.mjs and the build, so a new exposure has to be added on purpose.
+#
+# These are pure helpers: they read no table, send nothing, and only format the values they are
+# handed. Everything that sends, writes, books money or runs as a trigger is revoked instead.
+human_duration                     # minutes to Arabic duration wording, pure arithmetic
+wasla_norm                         # text/phone normaliser, pure
+wasla_slugify                      # store slug builder, pure
+whatsapp_phone                     # wa.me phone formatter, pure
+intake_normalize_phone             # phone normaliser, pure
+custom_request_alert_text          # formats the owner alert from the arguments given, pure
+support_ticket_alert_text          # formats the ticket alert from the arguments given, pure
+intake_status_line                 # formats one status line from a row the caller already passed
+delivery_request_area_from_address # returns the delivery area for the configured address

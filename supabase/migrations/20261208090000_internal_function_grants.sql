@@ -21,37 +21,67 @@
 --
 -- The admin_/staff_/crm_/courier_my_* functions stay callable from the app because the app calls
 -- them and each one checks the caller's own role or courier id inside.
+--
+-- Written as one statement per function on purpose: scripts/check-grants.mjs reads these files and
+-- fails the build when a function a signed-in customer can execute is not an app RPC and not on
+-- scripts/grants-allowlist.txt.
 
-do $do$
-declare
-  f text;
-  sigs text[] := array[
-    'public.channel_ask_location(text,text,text)',
-    'public.customer_bind_token(text,text)',
-    'public.customer_notify(uuid,text)',
-    'public.telegram_send_buttons(text,text,text)',
-    'public.telegram_send_claim(text,text,text)',
-    'public.custom_requests_alert_owner()',
-    'public.provider_apply_alert_owner()',
-    'public.service_order_reassign_tick()',
-    'public.provider_channel_nudge()',
-    'public.channel_health_check()',
-    'public.channel_sends_reconcile()',
-    'public.channel_send_failure(text,text,text,text)',
-    'public.channel_send_log(text,text,text,bigint)',
-    'public.orders_auto_assign_service()',
-    'public.orders_unassigned_alert()',
-    'public.courier_chat_collect(bigint,text,integer)',
-    'public.courier_chat_status(bigint,text,text)',
-    'public.courier_claim_delivery(bigint,text)',
-    'public.order_stall_sweep()',
-    'public.order_wait_alert_sweep()'
-  ];
-begin
-  foreach f in array sigs loop
-    if pg_catalog.to_regprocedure(f) is not null then
-      execute pg_catalog.format('revoke all on function %s from public, anon, authenticated', f);
-      execute pg_catalog.format('grant execute on function %s to service_role', f);
-    end if;
-  end loop;
-end $do$;
+revoke all on function public.channel_ask_location(text, text, text) from public, anon, authenticated;
+grant execute on function public.channel_ask_location(text, text, text) to service_role;
+
+revoke all on function public.customer_bind_token(text, text) from public, anon, authenticated;
+grant execute on function public.customer_bind_token(text, text) to service_role;
+
+revoke all on function public.customer_notify(uuid, text) from public, anon, authenticated;
+grant execute on function public.customer_notify(uuid, text) to service_role;
+
+revoke all on function public.telegram_send_buttons(text, text, text) from public, anon, authenticated;
+grant execute on function public.telegram_send_buttons(text, text, text) to service_role;
+
+revoke all on function public.telegram_send_claim(text, text, text) from public, anon, authenticated;
+grant execute on function public.telegram_send_claim(text, text, text) to service_role;
+
+revoke all on function public.custom_requests_alert_owner() from public, anon, authenticated;
+grant execute on function public.custom_requests_alert_owner() to service_role;
+
+revoke all on function public.provider_apply_alert_owner() from public, anon, authenticated;
+grant execute on function public.provider_apply_alert_owner() to service_role;
+
+revoke all on function public.service_order_reassign_tick() from public, anon, authenticated;
+grant execute on function public.service_order_reassign_tick() to service_role;
+
+revoke all on function public.provider_channel_nudge() from public, anon, authenticated;
+grant execute on function public.provider_channel_nudge() to service_role;
+
+revoke all on function public.channel_health_check() from public, anon, authenticated;
+grant execute on function public.channel_health_check() to service_role;
+
+revoke all on function public.channel_sends_reconcile() from public, anon, authenticated;
+grant execute on function public.channel_sends_reconcile() to service_role;
+
+revoke all on function public.channel_send_failure(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.channel_send_failure(text, text, text, text) to service_role;
+
+revoke all on function public.channel_send_log(text, text, text, bigint) from public, anon, authenticated;
+grant execute on function public.channel_send_log(text, text, text, bigint) to service_role;
+
+revoke all on function public.orders_auto_assign_service() from public, anon, authenticated;
+grant execute on function public.orders_auto_assign_service() to service_role;
+
+revoke all on function public.orders_unassigned_alert() from public, anon, authenticated;
+grant execute on function public.orders_unassigned_alert() to service_role;
+
+revoke all on function public.courier_chat_collect(bigint, text, integer) from public, anon, authenticated;
+grant execute on function public.courier_chat_collect(bigint, text, integer) to service_role;
+
+revoke all on function public.courier_chat_status(bigint, text, text) from public, anon, authenticated;
+grant execute on function public.courier_chat_status(bigint, text, text) to service_role;
+
+revoke all on function public.courier_claim_delivery(bigint, text) from public, anon, authenticated;
+grant execute on function public.courier_claim_delivery(bigint, text) to service_role;
+
+revoke all on function public.order_stall_sweep() from public, anon, authenticated;
+grant execute on function public.order_stall_sweep() to service_role;
+
+revoke all on function public.order_wait_alert_sweep() from public, anon, authenticated;
+grant execute on function public.order_wait_alert_sweep() to service_role;
