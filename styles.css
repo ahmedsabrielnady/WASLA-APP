@@ -2008,7 +2008,7 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .ps-sheet .cart-clear-link { background: transparent; text-align: center; min-height: 40px; }
 .ps-sheet .ps-note input { border: 1px solid #c9d6d2; background: #fff; }
 .cart-line:has(.cl-sub) { grid-template-columns: auto 1fr auto; row-gap: 6px; }
-.cart-line:has(.cl-sub) .cl-name { grid-column: 1 / -1; }
+.cart-line:has(.cl-sub) .cl-main { grid-column: 1 / -1; }
 .cart-line:has(.cl-sub) .cl-price { text-align: end; }
 
 label[hidden]{display:none !important}
@@ -3266,3 +3266,18 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
 .cart-pickup small { display: block; width: 100%; font-size: 12px; color: var(--ds-muted); line-height: 1.6; }
 .cart-pickup select { margin-inline-start: auto; min-width: 190px; min-height: 44px; padding: 0 10px; border: 1px solid var(--ds-line); border-radius: 12px; font: inherit; background: #fff; color: var(--ds-ink); }
 .cart-pickup.is-loading b { color: var(--ds-muted); font-weight: 600; }
+
+/* The total and the buy button follow the customer down the cart instead of sitting at the bottom of a
+   long form: the number he is about to pay stays in view the whole time he fills the address. */
+.cart-sticky { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 8px; margin: 0 -2px; padding: 10px 2px 12px; background: var(--ds-bg, #fff); border-top: 1px solid var(--ds-line); }
+.cart-sticky .cart-total { margin: 0; }
+@media (max-width: 600px) { .cart-sticky { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); } }
+
+/* A cart row carries the product's own photo, so the customer recognises what he is paying for without
+   reading the name. Same fallback art as the product card when a product has no photo. */
+.cl-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cl-thumb { flex: none; width: 56px; height: 56px; border-radius: 12px; overflow: hidden; background: #f4f6f4; display: grid; place-items: center; }
+.cl-thumb .cl-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cl-thumb .cl-art { display: grid; place-items: center; width: 100%; height: 100%; }
+.cl-thumb .cl-art svg { width: 28px; height: 28px; }
+@media (max-width: 600px) { .cl-thumb { width: 48px; height: 48px; border-radius: 10px; } }

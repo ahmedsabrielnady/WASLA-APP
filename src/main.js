@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 106;
+export const BUILD_ID = 108;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2380,7 +2380,7 @@ function cartPanel(category) {
     const fee = merchantFee(merchant);
     const trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
     return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong class="cart-store">${escapeHTML(String(name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</strong>
-      ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); return `<div class="cart-line"><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span>
+      ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); const thumb = row.product.image_url ? `<img class="cl-img" src="${escapeHTML(row.product.image_url)}" alt="" loading="lazy" decoding="async">` : `<span class="cl-art">${row.product.category === "food" ? foodArt() : aisleArt(row.product.aisle || "other")}</span>`; return `<div class="cart-line"><span class="cl-main"><span class="cl-thumb">${thumb}</span><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span></span>
         <div class="cl-step"><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="-1">−</button><b>${w ? escapeHTML(formatWeight(row.weightG)) : escapeHTML(String(row.qty))}</b><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="1">+</button></div>
         <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
         <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}
@@ -2400,14 +2400,13 @@ function cartPanel(category) {
         : '<div class="cart-pickup"><span>ميعاد الاستلام</span><b>في أقرب وقت</b><small>التاجر مش ناشر ساعات عمل، فبنبلغه يظبط الميعاد معاك.</small></div>';
   return `<div class="cart-panel" id="cart-${category}" data-cart-category="${category}"><h3>سلتك</h3>${blocks}
     <p class="cart-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
-    <div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div>
     <form data-form="cart-checkout" data-category="${category}" novalidate>
       ${pickup}
       <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة">${addrNoteHtml()}</label>
       <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
       ${locationFields("مكان التسليم", "المندوب")}
       <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="/privacy.html" target="_blank" rel="noopener">الخصوصية</a>.</span></label>
-      <button class="btn btn-primary btn-cta" type="submit" ${disabled}>تأكيد طلب السلة</button>
+      <div class="cart-sticky"><div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div><button class="btn btn-primary btn-cta" type="submit" ${disabled}>إتمام الشراء</button></div>
       <button class="cart-clear-link" type="button" data-action="cart-clear" data-category="${category}">إفراغ السلة</button>
     </form></div>`;
 }
