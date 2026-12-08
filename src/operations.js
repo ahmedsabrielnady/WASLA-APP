@@ -723,6 +723,14 @@ function renderChannelHealth(health, canWrite) {
   const purgeLine = !h?.purge_last_at
     ? '<p class="ops-muted">مسح اللوكيشنز القديمة: لسه ما اتسجلش ولا تشغيل.</p>'
     : `<p class="ops-muted">مسح اللوكيشنز القديمة: آخر تشغيل ${escapeHTML(formatCairoTime(h.purge_last_at))} — ${opsNum(h.purge_last_deleted)} صف${purgeAgeH !== null && purgeAgeH > 36 ? ' <span class="ops-chip-warn">متأخر</span>' : ''}</p>`;
+  // A merchant alert that dies because the bot token is missing leaves no trace in the send log, and
+  // the health card above still reads «القناة سليمة» from the last successful check. The owner line
+  // says it plainly, so nobody on this console believes alerts are running when they are not.
+  const ownerAlert = !h?.owner_alert
+    ? ""
+    : h.owner_alert.ready
+      ? `<p class="ops-muted">تنبيه المالك: شغال${h.owner_alert.last_success_at ? ` — آخر إرسال ${escapeHTML(formatCairoTime(h.owner_alert.last_success_at))}` : ""}</p>`
+      : `<p class="ops-muted">تنبيه المالك: <span class="ops-chip-warn">متوقف</span> — السبب: ${escapeHTML(String(h.owner_alert.last_failure_reason || "مفيش اعتماد"))}</p>`;
   const state = !h?.last_check_at
     ? '<span class="ops-chip-warn">لسه ما اتفحصتش</span>'
     : h.ok === true
@@ -733,6 +741,7 @@ function renderChannelHealth(health, canWrite) {
     <p class="ops-muted">${escapeHTML(String(h?.detail || "مفيش فحص لسه. اضغط «افحص القناة دلوقتي»."))}</p>
     <p class="ops-muted">${checked ? `آخر فحص: ${escapeHTML(checked)}` : "لسه ما اتعملش فحص."}</p>
     ${purgeLine}
+    ${ownerAlert}
     <div class="stats-grid">
       <div class="stat-card"><span>رسايل خرجت (٢٤ ساعة)</span><strong>${Number(h?.sends_24h || 0)}</strong></div>
       <div class="stat-card"><span>تليجرام رفض (٢٤ ساعة)</span><strong>${Number(h?.refused_24h || 0)}</strong></div>
