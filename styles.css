@@ -3188,3 +3188,28 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
 /* A plain sentence in the product sheet was coloured like a link and underlined, so it read as tappable.
    It is a note, not a control. */
 .ps-guest { color: #6b7a72; text-decoration: none; }
+
+/* ===== Desktop shelves (Ahmed, 8 Dec): the same card as the phone, in a real grid =====
+   Under 640px nothing changes: one product per row, the compact row card. From 640px the shelf is
+   two columns, from 1024px three, and the card goes back to the stacked card with its square photo
+   tile. The panel keeps a readable width instead of leaving half the screen white. */
+@media (min-width: 640px) {
+  .store-panel .product-grid, .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .store-panel .product-card.pcv2.pcrow { flex-direction: column; align-items: stretch; gap: 4px; padding: 10px; border-radius: 16px; }
+  .store-panel .pcrow .pc-tile { flex: 0 0 auto; width: 100%; height: auto; min-height: 0; aspect-ratio: 1 / 1; margin: 0 0 6px; }
+  .store-panel .pcrow .pc-body { gap: 2px; }
+  .store-panel .pcrow h3 { font-size: 13.5px; font-weight: 600; line-height: 1.45; min-height: 39px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .store-panel .pcrow .product-meta { font-size: 12px; min-height: 18px; }
+  .store-panel .pcrow .product-store { font-size: 12.5px; }
+  .store-panel .pcrow .pc-price strong { font-size: 17px; }
+  .store-panel .pcrow .pc-ctl { position: static; inset: auto; flex: 0 0 auto; margin: 6px 0 0; align-self: flex-end; }
+  .pcv2 .pc-tile:has(.pc-img), .store-panel .pcrow .pc-tile:has(.pc-img) { flex: 0 0 auto; width: 100%; height: auto; min-height: 0; aspect-ratio: 1 / 1; }
+  .pc-img, .pc-tile:has(.pc-img) .pc-img { width: 100%; height: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+  /* A category tile left alone on its row keeps one column instead of stretching across it. */
+  .grp-tile:last-child:nth-child(odd) { grid-column: auto; flex-direction: column; align-items: flex-start; min-height: 128px; gap: 6px; flex-wrap: nowrap; }
+  .grp-tile:last-child:nth-child(odd) small { flex-basis: auto; margin-inline-start: 0; margin-top: 0; }
+}
+@media (min-width: 1024px) {
+  .store-panel .product-grid, .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .store-panel { max-width: 1080px; margin-inline: auto; }
+}
