@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 83;
+export const BUILD_ID = 84;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3480,10 +3480,10 @@ function supportDial(phone) {
   return null;
 }
 
-// The support number that used to print here came from the platform settings and was never
-// confirmed as a line the owner controls and answers. Until he confirms one, nothing is printed:
-// the card says the channel is being set up rather than sending people to an unverified number.
-const SUPPORT_PHONE_CONFIRMED = false;
+// The owner confirmed on 2026-12-08 that the support number published in the sign-in modal is his
+// own line and that he answers it. The number itself still comes from the platform settings, so it
+// is never written into the code; this flag only says the line is his to publish.
+const SUPPORT_PHONE_CONFIRMED = true;
 
 function supportContactCard() {
   const dial = SUPPORT_PHONE_CONFIRMED ? supportDial(state.supportPhone) : null;
