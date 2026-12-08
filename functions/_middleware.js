@@ -14,22 +14,54 @@ const NOT_FOUND_HTML = `<!doctype html>
 <meta name="robots" content="noindex">
 <title>الرابط ده مش موجود · وصلة</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f9f8; color: #172b3b;
-    font-family: "Alexandria", Tahoma, Arial, sans-serif; padding: 24px; }
-  main { max-width: 420px; text-align: center; background: #fff; border-radius: 22px; padding: 28px 22px;
-    box-shadow: 0 12px 36px rgba(24, 59, 50, .08); }
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #f6f9f8; color: #172b3b;
+    font-family: "Alexandria", Tahoma, Arial, sans-serif; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
+    background: #fff; border-bottom: 1px solid #e3ece8; }
+  .brand { color: #0f9b70; font-weight: 900; letter-spacing: .06em; text-decoration: none; font-size: 18px; }
+  .city { display: inline-flex; align-items: center; gap: 6px; background: #eef7f2; color: #0b6b4d; border-radius: 999px;
+    padding: 6px 12px; font-size: 13px; font-weight: 600; }
+  main { flex: 1 1 auto; display: grid; place-items: center; padding: 28px 16px; }
+  .card { max-width: 440px; text-align: center; background: #fff; border: 1px solid #e3ece8; border-radius: 22px;
+    padding: 30px 22px; box-shadow: 0 12px 36px rgba(24, 59, 50, .08); }
   h1 { font-size: 20px; margin: 0 0 8px; }
   p { margin: 0 0 18px; color: #70808e; line-height: 1.7; }
-  a { display: inline-block; background: #0f9b70; color: #fff; text-decoration: none; font-weight: 600;
-    padding: 10px 22px; border-radius: 999px; }
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; background: #0f9b70; color: #fff; text-decoration: none; font-weight: 600;
+    padding: 11px 22px; border-radius: 999px; }
+  .btn.ghost { background: #fff; color: #0b6b4d; border: 1px solid #cfe3da; }
+  .site-footer { background: #fff; border-top: 1px solid #e3ece8; padding: 16px; text-align: center; }
+  .site-footer nav { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .site-footer a { color: #0b6b4d; text-decoration: none; font-size: 13px; font-weight: 600; }
+  .site-footer small { color: #70808e; font-size: 12px; }
 </style>
 </head>
 <body>
+<header class="topbar">
+  <a class="brand" href="/">وصلة</a>
+  <span class="city">شبين القناطر</span>
+</header>
 <main>
-  <h1>الرابط ده مش موجود</h1>
-  <p>الصفحة اللي بتدور عليها اتشالت أو العنوان مكتوب غلط.</p>
-  <a href="/">الرئيسية</a>
+  <div class="card">
+    <h1>الرابط ده مش موجود</h1>
+    <p>الصفحة اللي بتدور عليها اتشالت أو العنوان مكتوب غلط.</p>
+    <div class="actions">
+      <a class="btn" href="/">الرئيسية</a>
+      <a class="btn ghost" href="/support">خدمة العملاء</a>
+    </div>
+  </div>
 </main>
+<footer class="site-footer">
+  <nav aria-label="السياسات">
+    <a href="/support">خدمة العملاء</a>
+    <a href="/terms.html">الشروط</a>
+    <a href="/privacy.html">الخصوصية</a>
+    <a href="/cancellation.html">الإلغاء والاسترداد</a>
+  </nav>
+  <small>وصلة · شبين القناطر</small>
+</footer>
 </body>
 </html>`;
 

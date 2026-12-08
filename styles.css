@@ -3227,3 +3227,16 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
   .store-panel .pcrow .pc-art, .store-panel .pcrow .pc-art svg { width: 60px; height: 60px; }
   .pc-img, .pc-tile:has(.pc-img) .pc-img { width: 100%; height: 140px; aspect-ratio: auto; object-fit: cover; display: block; }
 }
+
+/* Category tiles: four across on a wide screen, two from 640px, one under that (Ahmed, 8 Dec). */
+@media (max-width: 639px) { .grp-grid { grid-template-columns: 1fr; } }
+@media (min-width: 640px) { .grp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .grp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Stat cards: a card keeps a card's width instead of stretching across the screen, and the number
+   is the hero (Ahmed, 8 Dec). An odd last card keeps its own column too. */
+.stats-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 260px)); justify-content: start; gap: 12px; margin: 14px 0 16px; }
+.stats-grid .stat-card { padding: 14px 16px; gap: 4px; }
+.stats-grid .stat-card span { font-size: 13px; }
+.stats-grid .stat-card strong { font-size: 32px; line-height: 1.15; }
+.stats-grid > :last-child:nth-child(odd) { grid-column: auto; }
