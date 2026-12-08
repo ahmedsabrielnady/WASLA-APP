@@ -185,7 +185,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 120;
+export const BUILD_ID = 121;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -807,9 +807,9 @@ function homeTopShelf(kind) {
   } else if (kind === "most") {
     // «الأكثر طلبًا» counts different customers, «الأكثر مبيعًا» counts units. While the catalogue is small
     // both can name the same products, and two identical rows side by side read like a bug: the section
-    // keeps its place and says so, and fills itself the moment the two lists part ways.
+    // keeps its place and waits, and fills itself the moment the two lists part ways.
     const same = homeTopList("best").map((p) => String(p.id)).join(",") === list.map((p) => String(p.id)).join(",");
-    body = same ? homeShelfSoon("نفس الأكثر مبيعًا فوق. أول ما يبقى فيه عملاء بيرجعوا يطلبوا صنف تاني، القسم ده بيتعبّى لوحده.") : homeShelfStrip(list);
+    body = same ? homeShelfSoon("هنا هتلاقي الأصناف اللي الناس بترجع تطلبها.") : homeShelfStrip(list);
   } else {
     body = homeShelfStrip(list);
   }
