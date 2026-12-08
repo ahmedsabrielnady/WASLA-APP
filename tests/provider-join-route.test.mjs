@@ -62,7 +62,11 @@ test("no phone-support number is offered on the account sheet", () => {
   assert.doesNotMatch(main, /كلّم الدعم وهو بيرجّعلك/);
 });
 
-test("no support number is printed until the owner confirms one", () => {
-  assert.match(main, /const SUPPORT_PHONE_CONFIRMED = false;/);
+test("the support line prints only once the owner has confirmed it, and never as a literal in the code", () => {
+  assert.match(main, /const SUPPORT_PHONE_CONFIRMED = true;/);
   assert.match(main, /SUPPORT_PHONE_CONFIRMED \? supportDial\(state\.supportPhone\) : null/);
+  // The number stays in the platform settings: no phone number is written into the app code.
+  assert.doesNotMatch(main, /01555196375|201555196375/);
+  assert.match(main, /href="tel:\$\{dial\.tel\}">اتصل</);
+  assert.match(main, /href="https:\/\/wa\.me\/\$\{dial\.wa\}"/);
 });
