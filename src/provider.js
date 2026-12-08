@@ -259,7 +259,7 @@ export function renderProviderView(options = {}) {
       '<span>تاريخ الطلب: ' + e(formatDate(order.created_at)) + '</span>' +
       '<span>العنوان: ' + e(order.address || "لم يسجل عنوان") + '</span>' +
       '<span>السعر: ' + (order.price_egp == null ? "يتحدد بالاتفاق" : e(formatEGP(order.price_egp))) + '</span>' +
-      (order.scheduled_at ? '<span>الموعد: ' + e(formatDate(order.scheduled_at)) + '</span>' : "") +
+      (order.scheduled_at ? '<span>الموعد: ' + e(formatDate(order.scheduled_at)) + '</span>' : (order.preferred_at ? '<span>ميعاد الاستلام المطلوب: ' + e(formatDate(order.preferred_at)) + '</span>' : "")) +
       (order.vehicle_make ? '<span>السيارة: ' + e(order.vehicle_make) + ' ' + e(order.vehicle_model || "") + (order.vehicle_year ? ' · موديل ' + e(String(order.vehicle_year)) : "") + (order.vehicle_plate ? ' · ' + e(order.vehicle_plate) : "") + '</span>' : "") +
       (order.vehicle_fault ? '<span>وصف العطل: ' + e(order.vehicle_fault) + '</span>' : "") +
       (order.notes ? '<span>ملاحظات العميل: ' + e(order.notes) + '</span>' : "") +
