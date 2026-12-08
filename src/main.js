@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 111;
+export const BUILD_ID = 112;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2380,7 +2380,7 @@ function cartPanel(category) {
     const fee = merchantFee(merchant);
     const trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
     return `<div class="cart-group" data-cart-merchant="${escapeHTML(merchant)}"><strong class="cart-store">${escapeHTML(String(name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}</strong>
-      ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); const thumb = row.product.image_url ? `<img class="cl-img" src="${escapeHTML(row.product.image_url)}" alt="" loading="lazy" decoding="async">` : `<span class="cl-art">${row.product.category === "food" ? foodArt() : aisleArt(row.product.aisle || "other")}</span>`; return `<div class="cart-line"><span class="cl-main"><span class="cl-thumb">${thumb}</span><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span></span>
+      ${rows.map((row) => { const w = isWeightProduct(row.product); const sub = [w ? formatWeight(row.weightG) : "", optionsSummary(row), row.note ? `ملاحظة: ${row.note}` : ""].filter(Boolean).join(" · "); const k = escapeHTML(row.key); const thumb = row.product.image_url ? `<img class="cl-img" src="${escapeHTML(row.product.image_url)}" alt="" loading="lazy" decoding="async">` : `<span class="cl-art">${row.product.category === "food" ? foodArt() : aisleArt(row.product.aisle || "other")}</span>`; return `<div class="cart-line"><span class="cl-main"><span class="cl-thumb">${thumb}</span><span class="cl-name">${escapeHTML(String(row.product.name).replace(/\s*\(تجريبي\)\s*/g, " ").trim())}<small class="cl-unit">${escapeHTML(w ? `الكيلو بـ${formatEGP(row.unit)}` : `${row.qty} × ${formatEGP(row.unit)}`)}</small>${sub ? `<small class="cl-sub">${escapeHTML(sub)}</small>` : ""}</span></span>
         <div class="cl-step"><button type="button" aria-label="إنقاص" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="-1">−</button><b>${w ? escapeHTML(formatWeight(row.weightG)) : escapeHTML(String(row.qty))}</b><button type="button" aria-label="زيادة" data-action="cart-step" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}" data-delta="1">+</button></div>
         <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
         <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}

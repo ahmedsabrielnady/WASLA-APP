@@ -3285,3 +3285,8 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
 /* On a phone the bottom bar is fixed under everything, so the cart's sticky total has to sit above it
    instead of behind it. */
 body.has-bnav .cart-sticky { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+
+/* A cart row stretched across a 1440 screen left a dead middle between the name and the stepper. The
+   whole cart sits in one readable column on a desktop, the same width a checkout form wants. */
+@media (min-width: 1024px) { .pending-carts { max-width: 760px; margin-inline: auto; } }
+.cl-unit { font-size: 12.5px; font-weight: 600; color: var(--ds-muted); }
