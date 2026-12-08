@@ -1830,7 +1830,7 @@ small, .muted, .geo-hint { font-size: var(--fs-sm); }
 .pcv2 .pc-tile > svg { width: 44px; height: 44px; stroke-width: 1.5; opacity: .75; }
 .pcv2 .pc-demo { position: absolute; top: 8px; inset-inline-start: 8px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.92); color: var(--ds-muted); font-size: 12px; font-weight: 600; }
 .pcv2 .pc-ctl { position: absolute; bottom: 8px; inset-inline-end: 8px; }
-.pcv2 .add-btn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--ds-brand); color: #fff; font-size: 22px; line-height: 1; font-weight: 600; display: grid; place-items: center; box-shadow: 0 4px 10px rgba(14,122,74,.3); transition: transform .12s var(--ease); }
+.pcv2 .add-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--ds-brand); color: #fff; font-size: 22px; line-height: 1; font-weight: 600; display: grid; place-items: center; box-shadow: 0 4px 10px rgba(14,122,74,.3); transition: transform .12s var(--ease); }
 .pcv2 .add-btn:active { transform: scale(.92); }
 .pcv2 .stepper { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 99px; background: #fff; box-shadow: var(--sh-1); }
 .pcv2 .stepper button { width: 32px; height: 32px; border-radius: 50%; font-size: 18px; background: var(--ds-brand); }
@@ -1871,7 +1871,7 @@ body:has(.cart-bar) { padding-bottom: 88px; }
 .product-card.pcv2 .pc-tile { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: auto; min-height: 0; aspect-ratio: 1 / 1; border-radius: 14px; }
 .product-card.pcv2 .pc-tile > svg { position: static; width: 44px; height: 44px; margin: 0; }
 .product-card.pcv2 .pc-ctl { position: absolute; bottom: 8px; inset-inline-end: 8px; z-index: 1; }
-.product-card.pcv2 .pc-ctl .add-btn { min-width: 36px; width: 36px; height: 36px; padding: 0; margin: 0; border-radius: 50%; }
+.product-card.pcv2 .pc-ctl .add-btn { min-width: 44px; width: 44px; height: 44px; padding: 0; margin: 0; border-radius: 50%; }
 .product-card.pcv2 .pc-ctl .stepper { width: auto; }
 #toast { bottom: 24px; }
 body:has(.cart-bar) #toast { bottom: 90px; }

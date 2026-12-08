@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 88;
+export const BUILD_ID = 89;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2770,8 +2770,23 @@ function loyaltyCard() {
   return `<section class="ly-card"><div class="ly-top"><span class="ly-tier ly-${escapeHTML(l.tier)}">${LOYALTY_TIER[l.tier] || "عضو"}</span><strong>مكافآت وصلة</strong></div><div class="ly-nums"><div><b>${n(l.points)}</b><small>نقطة</small></div><div><b>${n(l.cashback_egp)} ج.م</b><small>رصيد تجريبي (غير قابل للصرف)</small></div><div><b>${n(l.confirmed_orders)}</b><small>طلب مؤكد</small></div></div>${next}<p class="ly-note">سجل تجريبي بيتحسب بعد ما تأكد استلام الطلب. الرصيد ده لسه ما ينفعش تستخدمه في الدفع ولا يتسحب نقدا. الخصم هيتفعّل لما نعلن عنه.</p></section>`;
 }
 
+// A cart lives in this browser, not on the server: it is there the moment the page opens, before the
+// catalogue that names its products has arrived. Saying «سلتك فاضية» in that gap is what made a fresh
+// load of /orders look empty until someone pressed «تحديث».
+function cartRestorePending() {
+  if (Array.isArray(state.products)) return false;
+  const keys = CART_CATEGORIES.map((category) => cartKey(category)).filter(Boolean).concat(CART_GUEST_KEYS());
+  return keys.some((key) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(saved) && saved.length > 0;
+    } catch { return false; }
+  });
+}
+
 function pendingCartsOverview() {
   const open = CART_CATEGORIES.filter((category) => cartLines(category).length);
+  if (!open.length && cartRestorePending()) return `<div class="pending-carts is-loading" id="my-cart"><h3>سلتي</h3><p class="cart-empty">بنجهّز سلتك…</p></div>`;
   if (!open.length) return `<div class="pending-carts is-empty" id="my-cart"><span class="empty-art">${aisleArt("other")}</span><h3>سلتي</h3><p class="cart-empty">سلتك فاضية دلوقتي. ضيف منتجات من الماركت أو المطاعم وهتلاقيها هنا.</p><div class="cart-empty-actions"><button class="btn btn-primary btn-small" data-action="sector" data-sector="market">الماركت</button><button class="btn btn-outline btn-small" data-action="sector" data-sector="food">المطاعم</button></div></div>`;
   return `<div class="pending-carts" id="my-cart"><h3>سلاتي الحالية</h3><p class="muted">كل قسم له سلة ودفع منفصلين.</p>${open.map((category) => `<h4>${category === "market" ? marketCartTitle(cartLines(category).map((l) => l.product.aisle)) : CART_SECTION_TITLES[category]}</h4>${cartPanel(category)}`).join("")}</div>`;
 }
@@ -2795,9 +2810,11 @@ function ordersView() {
       ${customRequestTracker(state.customRequests)}
       ${state.myOrders.length
         ? (() => { const page = pageSlice(state.myOrders, state.ordersLimit || ORDERS_PAGE_SIZE); return `<div class="orders-list">${orderCardsGrouped(page.items)}</div>${page.remaining ? `<button class="btn btn-outline btn-small" data-action="more-orders">عرض ${page.remaining} طلب آخر</button>` : ""}`; })()
-        : (state.customRequests.length
+        : (!state.customerDataAt && !state.customRequests.length
+            ? '<div class="empty-state is-loading"><strong>بنجيب طلباتك…</strong><p>ثانية واحدة، بنحمّل طلباتك من حسابك.</p></div>'
+            : (state.customRequests.length
             ? '<div class="empty-state"><strong>مفيش طلبات عادية لسه</strong><p>طلباتك الخاصة فوق. أي طلب من الأقسام هتلاقيه هنا كمان.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'
-            : '<div class="empty-state"><strong>مفيش طلبات لسه</strong><p>أول ما تعمل طلب، هتلاقي حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>')}
+            : '<div class="empty-state"><strong>مفيش طلبات لسه</strong><p>أول ما تعمل طلب، هتلاقي حالته هنا.</p><button class="btn btn-primary" data-action="home">اكتشف الخدمات</button></div>'))}
     </section>
     ${clinicSection()}
     ${educationSection()}
