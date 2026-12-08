@@ -3289,4 +3289,14 @@ body.has-bnav .cart-sticky { bottom: calc(64px + env(safe-area-inset-bottom, 0px
 /* A cart row stretched across a 1440 screen left a dead middle between the name and the stepper. The
    whole cart sits in one readable column on a desktop, the same width a checkout form wants. */
 @media (min-width: 1024px) { .pending-carts { max-width: 760px; margin-inline: auto; } }
-.cl-unit { font-size: 12.5px; font-weight: 600; color: var(--ds-muted); }
+.cl-unit { font-size: 12.5px; font-weight: 600; color: var(--ds-muted); white-space: nowrap; }
+
+/* On a phone the name, the stepper, the price and the delete button fought for one line, so a product
+   name broke into three words and the unit price wrapped under itself. The name takes the whole first
+   row on a narrow screen and the controls sit underneath it. */
+@media (max-width: 480px) {
+  .cart-line { grid-template-columns: auto 1fr auto; row-gap: 8px; }
+  .cart-line > .cl-main { grid-column: 1 / -1; }
+  .cart-line .cl-price { min-width: 0; text-align: start; }
+  .cart-line .cl-del { justify-self: end; }
+}
