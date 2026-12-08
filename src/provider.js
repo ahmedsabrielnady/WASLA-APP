@@ -137,7 +137,8 @@ function telegramSection(tg, disabled) {
   }
   return '<section class="ops-section telegram-section">' + head +
     '<p class="ops-muted">اربط تليجرام عشان يوصلك تنبيه بكل طلب جديد، من غير ما تحتاج حد يظبطه لك.</p>' +
-    '<button class="btn btn-primary btn-small" data-action="link-telegram"' + (disabled ? " disabled" : "") + '>اعمل رابط الربط</button></section>';
+    '<button class="btn btn-primary btn-block" type="button" data-action="link-telegram-open"' + (disabled ? " disabled" : "") + '>اربط تليجرام</button>' +
+    '<p class="ops-muted">دوسة واحدة تفتح تليجرام على حسابك، والكود صالح ربع ساعة.</p></section>';
 }
 
 // A merchant whose chat is not linked misses every order alert, so the banner sits above the dashboard

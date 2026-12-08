@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 78;
+export const BUILD_ID = 79;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -5252,7 +5252,10 @@ root.addEventListener("click", async (event) => {
       if (!code) throw new Error("تعذر إنشاء رابط الربط. جرّب تاني.");
       state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
       render();
-      window.open(state.telegramLink, "_blank", "noopener");
+      // One tap has to actually leave for Telegram. A popup opened after an await can be blocked,
+      // so fall back to opening the bot in this tab; the section keeps the link visible either way.
+      const opened = window.open(state.telegramLink, "_blank", "noopener");
+      if (!opened) window.location.href = state.telegramLink;
       showToast("افتح تيليجرام واضغط «ابدأ»، والشات هيتربط بحسابك لوحده.", "success");
     }
     else if (action === "unlink-telegram") {

@@ -81,5 +81,6 @@ test("an approved provider keeps the dashboard and only the banner nags", () => 
     telegram: { linked: false }
   });
   assert.doesNotMatch(html, /خطوة إلزامية/);
-  assert.match(html, /اعمل رابط الربط/);
+  assert.match(html, /اربط تليجرام/);
+  assert.match(html, /data-action="link-telegram-open"/);
 });

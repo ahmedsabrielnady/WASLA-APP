@@ -47,6 +47,7 @@ test("the link code the bot is given is the shape the bot reads", () => {
 test("a merchant can see the link state and undo it", () => {
   assert.match(provider, /متصل ✓/);
   assert.match(provider, /data-action="unlink-telegram"/);
+  assert.match(provider, /data-action="link-telegram-open"[^>]*>اربط تليجرام</);
   assert.match(link, /delete from public\.provider_telegram where user_id = \(select auth\.uid\(\)\)/);
   assert.match(main, /data-action="link-telegram-open"/);
 });
