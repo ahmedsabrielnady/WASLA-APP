@@ -40,6 +40,13 @@ function notFound() {
   });
 }
 
+// Every request runs through here, so a hiccup in the asset server must never surface as a raw
+// Cloudflare «1101 Worker threw exception»: a missing asset answers the not-found page instead.
+async function fetchAsset(context, request) {
+  try { return await context.env.ASSETS.fetch(request); }
+  catch { return null; }
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const path = url.pathname;
@@ -52,7 +59,8 @@ export async function onRequest(context) {
   if (PLAIN_PAGES.has(clean) || clean.startsWith("/api/")) return context.next();
   // A file address answers only when the file is really there. Anything else is a 404, never the app shell.
   if (lastSegment.includes(".")) {
-    const asset = await context.env.ASSETS.fetch(new Request(url.toString(), { method: "GET", redirect: "manual" }));
+    const asset = await fetchAsset(context, new Request(url.toString(), { method: "GET", redirect: "manual" }));
+    if (!asset) return notFound();
     // Pages' own redirect (a .html address to its clean one) stands: the clean address is handled above.
     if (asset.status >= 300 && asset.status < 400) return asset;
     const type = asset.headers.get("content-type") || "";
@@ -64,10 +72,10 @@ export async function onRequest(context) {
   if (CLEAN_PAGES.has(clean)) {
     // The asset server answers the clean address with the real page; when it redirects instead, follow it once here
     // rather than sending the browser back into this worker.
-    const direct = await context.env.ASSETS.fetch(new Request(url.toString(), { method: "GET", redirect: "manual" }));
-    if (direct.status === 200) return direct;
-    const file = await context.env.ASSETS.fetch(new Request(new URL(clean + ".html", url.origin).toString(), { method: "GET", redirect: "follow" }));
-    if (file.status === 200) return file;
+    const direct = await fetchAsset(context, new Request(url.toString(), { method: "GET", redirect: "manual" }));
+    if (direct && direct.status === 200) return direct;
+    const file = await fetchAsset(context, new Request(new URL(clean + ".html", url.origin).toString(), { method: "GET", redirect: "follow" }));
+    if (file && file.status === 200) return file;
     return notFound();
   }
   const sector = clean.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
