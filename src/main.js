@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 86;
+export const BUILD_ID = 87;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2484,7 +2484,9 @@ function cartBar(category) {
 function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
   const all = (state.products || []).filter((p) => (p.category || "market") === category);
   const ss = state.storeSearch?.[sectorKey];
-  const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
+  // Any shelf that has its own tiles gets them: the shop shelf was listing its products flat because
+  // this was gated on the market category alone.
+  const def = STORE_SECTORS[sectorKey] || null;
   // A shelf with no products still shows its header and its groups, and says «قريبًا» once where the
   // products would be. Only a shelf with neither products nor groups has nothing to say at all.
   if (!all.length && !ss && !def) {
