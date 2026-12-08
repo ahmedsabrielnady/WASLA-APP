@@ -892,13 +892,23 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول لعرض مقدمي الخدمة.");
 
     const build = (select) => new URLSearchParams({ select, order: "created_at.desc", limit: "100" });
-    const base = "id,kind,display_name,specialty,area,approved,active,is_test,created_at,commission_bp";
+    const withCommission = async (rows) => {
+      if (!Array.isArray(rows) || !rows.length) return rows;
+      let byProvider = new Map();
+      try {
+        const commissions = await request("/rest/v1/rpc/provider_commissions", { method: "POST", token: session.access_token, body: {} });
+        byProvider = new Map((Array.isArray(commissions) ? commissions : []).map((c) => [c.provider_id, c.commission_bp]));
+      } catch { /* without the staff function the console shows no commission rather than a broken list */ }
+      return rows.map((row) => ({ ...row, commission_bp: byProvider.has(row.id) ? byProvider.get(row.id) : 0 }));
+    };
+    // commission_bp is not in the table grant any more: it is commercial data, read through a staff-only function.
+    const base = "id,kind,display_name,specialty,area,approved,active,is_test,created_at";
     try {
-      return await request(`/rest/v1/providers?${build(base + ",nursing_credential_verified")}`, { token: session.access_token });
+      return await withCommission(await request(`/rest/v1/providers?${build(base + ",nursing_credential_verified")}`, { token: session.access_token }));
     } catch (error) {
       // Before the nursing credential draft is applied nobody is credentialed.
       if (!/nursing_credential_verified/.test(String(error?.message))) throw error;
-      const rows = await request(`/rest/v1/providers?${build(base)}`, { token: session.access_token });
+      const rows = await withCommission(await request(`/rest/v1/providers?${build(base)}`, { token: session.access_token }));
       return Array.isArray(rows) ? rows.map((row) => ({ ...row, nursing_credential_verified: false })) : rows;
     }
   },
