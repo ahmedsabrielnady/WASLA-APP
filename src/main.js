@@ -183,7 +183,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 72;
+export const BUILD_ID = 73;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2486,7 +2486,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
         ${def ? `<input type="hidden" data-store-aisle="${sectorKey}" value="${escapeHTML(aisleNow || groupAisles)}">` : ""}
         ${ss?.error ? `<p class="form-error" role="alert">${escapeHTML(ss.error)}</p>` : ""}
         ${ss?.loading ? '<p class="muted">جاري البحث...</p>' : ""}
-        ${ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>${group && !searching ? `لسه مفيش منتجات في ${escapeHTML(group.label)}` : `مفيش حاجة بالاسم ده في ${escapeHTML(def ? def.title : title)}`}</strong><p>${group && !searching ? `الأصناف اللي مش متسجلة في القسم ده بتظهر في ${escapeHTML(def ? def.title : title)} كله.` : "جرّب كلمة تانية، أو اختار قسم من الأقسام اللي فوق."}</p>${group && !searching ? `<button type="button" class="btn btn-outline btn-small" data-action="store-all" data-category="${escapeHTML(sectorKey)}">اعرض كل ${escapeHTML(def ? def.title : title)}</button>` : ""}</div>` : ""}
+        ${searching && ss?.ids && !items.length && !ss.loading ? `<div class="search-empty"><span class="empty-art">${searchArt()}</span><strong>مفيش حاجة بالاسم ده في ${escapeHTML(def ? def.title : title)}</strong><p>جرّب كلمة تانية، أو اختار قسم من الأقسام اللي فوق.</p></div>` : ""}
         ${searching && ss?.fuzzy && items.length ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : ""}
       </div>`;
   const tiles = showTiles ? `<div class="grp-grid">${def.groups.map((g) => { const ico = g.aisles[0] === "none" ? "other" : g.aisles[0]; const photo = aislePhoto(g.code); return `<button type="button" class="grp-tile" data-aisle-ico="${escapeHTML(ico)}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}"><span class="grp-art product-art">${photo ? `<img class="grp-photo" src="${escapeHTML(photo)}" alt="" loading="lazy" decoding="async">` : aisleArt(ico)}</span><strong>${escapeHTML(g.label)}</strong>${g.sub ? `<small>${escapeHTML(g.sub)}</small>` : ""}</button>`; }).join("")}</div>` : "";
@@ -2513,7 +2513,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
       ${starter}
       ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
       <div class="product-grid">${items.map((p) => productCard(p, category, sectorKey)).join("")}</div>
-      ${showList && !items.length && !ss?.ids ? soonState("group", group ? group.label : (def ? def.title : title)) : ""}
+      ${showList && !items.length && !searching ? soonState("group", group ? group.label : (def ? def.title : title)) : ""}
       ${moreBtn}` : ""}
       ${cartBar(category)}
     </section>`;
