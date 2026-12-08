@@ -19,6 +19,11 @@ export const CONFIG = Object.freeze({
   // key stays empty until a real device has been shown to receive an alert; otherwise the merchant gets a
   // button that promises something unproven. Setting this one value turns the opt-in on.
   pushPublicKey: "",
+  // Cloudflare Turnstile. The test backend has captcha switched on in Supabase, so the widget has to be there and
+  // the token has to travel with every sign-in and sign-up, otherwise GoTrue answers captcha_failed. The key below
+  // is Cloudflare's always-pass test key, and it is set for the test host only: production keeps an empty value,
+  // which renders no widget and sends no token, exactly as before.
+  turnstileSiteKey: ON_TEST_ALIAS ? "1x00000000000000000000AA" : "",
   appName: "WASLA",
   appCity: "شبين القناطر",
   appRegion: "القليوبية",

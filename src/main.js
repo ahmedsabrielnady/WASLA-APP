@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 91;
+export const BUILD_ID = 92;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3208,6 +3208,7 @@ function authModal() {
             <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
             <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
           ` : ""}
+          ${CONFIG.turnstileSiteKey ? '<div class="cf-turnstile" data-turnstile-slot="auth"></div>' : ""}
           <button class="btn btn-primary btn-block" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "بيتنفّذ..." : (register ? "إنشاء الحساب" : "تسجيل الدخول")}</button>
         </form>
         ${!register && !signupClosed ? '<button class="switch-auth" data-action="forgot-password">استعادة حساب البريد الإلكتروني</button>' : ""}
@@ -4568,8 +4569,17 @@ async function replaySharedQuery() {
   try { await runHomeSearch(sharedQuery); } catch { /* the home screen still renders */ }
 }
 
+function readTurnstileToken() {
+  if (!CONFIG.turnstileSiteKey) return "";
+  const el = document.querySelector(".cf-turnstile");
+  const api = globalThis.turnstile;
+  if (!el || !api || typeof api.getResponse !== "function") return "";
+  try { return String(api.getResponse(el) || ""); } catch { return ""; }
+}
+
 async function submitAuth(form) {
   const values = Object.fromEntries(new FormData(form).entries());
+  const captchaToken = readTurnstileToken();
   const identifier = String(values.identifier ?? "").trim();
   const password = String(values.password ?? "");
   const register = state.authMode === "register";
@@ -4603,7 +4613,7 @@ async function submitAuth(form) {
     render();
 
     if (!register) {
-      await authApi.signIn(identifier, password);
+      await authApi.signIn(identifier, password, captchaToken);
       await afterLogin();
       showToast("تم تسجيل الدخول.", "success");
       return;
@@ -4615,7 +4625,8 @@ async function submitAuth(form) {
       password,
       fullName,
       phone: resolvedIdentifier.type === "phone" ? identifier : "",
-      contactEmail: recoveryEmail
+      contactEmail: recoveryEmail,
+      captchaToken
     });
 
     if (result?.access_token) {
@@ -4678,6 +4689,7 @@ function ensureTurnstileScript() {
 }
 function mountTurnstile(attempt = 0) {
   const el = document.querySelector(".cf-turnstile");
+  if (el && CONFIG.turnstileSiteKey && el.dataset.rendered !== "1") el.dataset.rendered = "pending";
   if (!el || !CONFIG.turnstileSiteKey || el.dataset.rendered === "1") return;
   ensureTurnstileScript();
   const api = globalThis.turnstile;

@@ -223,7 +223,7 @@ export const authApi = {
     }
   },
 
-  async signIn(identifier, password) {
+  async signIn(identifier, password, captchaToken = "") {
     const resolved = resolveAuthIdentifier(identifier);
     if (!resolved) throw new Error("أدخل رقم موبايل مصري صحيحًا أو بريدًا إلكترونيًا صحيحًا.");
     const email = toWaslaAuthEmail(identifier);
@@ -232,7 +232,8 @@ export const authApi = {
     try {
       result = await authRequest("/auth/v1/token?grant_type=password", {
         email,
-        password
+        password,
+        ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {})
       });
     } catch (error) {
       // An account that signed up by phone and gave a real email signs in with that email.
@@ -251,7 +252,7 @@ export const authApi = {
     return result;
   },
 
-  async signUp({ identifier, email, password, fullName, phone, contactEmail }) {
+  async signUp({ identifier, email, password, fullName, phone, contactEmail, captchaToken = "" }) {
     assertLiveWritesAllowed("إنشاء الحسابات");
     // Keep the previous email + phone signup contract working for callers and existing tests.
     const signupIdentifier = identifier ?? email;
@@ -278,7 +279,8 @@ export const authApi = {
     const result = await authRequest("/auth/v1/signup", {
       email: authEmail,
       password,
-      data
+      data,
+      ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {})
     });
 
     if (result?.access_token && result?.refresh_token) {
