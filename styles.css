@@ -3240,3 +3240,15 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
 .stats-grid .stat-card span { font-size: 13px; }
 .stats-grid .stat-card strong { font-size: 32px; line-height: 1.15; }
 .stats-grid > :last-child:nth-child(odd) { grid-column: auto; }
+
+/* Desktop navigation lives in the header (Ahmed, 8 Dec): the bottom tab bar is hidden on a wide
+   screen, so the same four destinations sit next to the logo as plain text links. The phone keeps
+   its tab bar and shows none of this. */
+.hdr-nav { display: none; }
+@media (min-width: 768px) {
+  .hdr-nav { display: flex; align-items: center; gap: 2px; margin-inline-end: auto; }
+  .hdr-link { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ds-ink);
+    padding: 9px 12px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  .hdr-link:hover { background: #f1f6f3; }
+  .hdr-link:focus-visible { outline: 2px solid var(--ds-brand); outline-offset: 2px; }
+}

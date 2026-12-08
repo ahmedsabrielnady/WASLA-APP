@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 99;
+export const BUILD_ID = 100;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -362,6 +362,12 @@ function header() {
       <a class="hdr-brand hm-brand" href="/" data-action="home" aria-label="وصلة، الرئيسية">
         <span class="wl" aria-hidden="true"><span class="wl-ar">وصلة</span><span class="wl-en">WASLA</span></span>
       </a>
+      <nav class="hdr-nav" aria-label="التنقل الرئيسي">
+        <button type="button" class="hdr-link" data-action="nav-sections">الأقسام</button>
+        <button type="button" class="hdr-link" data-action="orders">طلباتي</button>
+        <button type="button" class="hdr-link" data-action="nav-support">خدمة العملاء</button>
+        <button type="button" class="hdr-link" data-action="nav-account">حسابي</button>
+      </nav>
       <div class="hdr-end">
         <span class="hm-loc"><span class="hm-loc-ico" aria-hidden="true">${icon(ICON_SVG.pin)}</span><span>${escapeHTML(getLang() === "en" ? "Shibin" : CONFIG.appCity)}</span></span>
         ${authenticated ? `<button class="hdr-icon hdr-bell" data-action="open-notifs" aria-label="التنبيهات${unread ? ` (${unread} جديد)` : ""}">${BELL_SVG}${unread ? `<b class="hdr-count" aria-hidden="true">${unread > 9 ? "9+" : unread}</b>` : ""}</button>` : ""}
