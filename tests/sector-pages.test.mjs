@@ -22,17 +22,28 @@ test("order sections list only their own services", () => {
   assert.match(main, /serviceCards\(sector\.code\)/);
 });
 
-test("section pages have a way back and an honest empty state", () => {
+test("section pages have a way back and a deliberate coming-soon state", () => {
   const view = main.slice(main.indexOf("function sectorView"), main.indexOf("function orderTrackingPanel"));
   assert.match(view, /data-action="home"/);
-  // Every section is open now: an empty one says it is open and invites the visitor to register.
-  assert.match(view, /مفتوح، ومستنيين أول مقدم خدمة/);
-  assert.match(view, /data-action="provider-apply"/);
+  // Every section stays visible: one with no supply keeps its header and groups and shows «قريبًا»,
+  // never an error, an empty list or a spinner.
+  assert.match(view, /comingSoon \? soonSectorBody\(sector\)/);
+  assert.match(view, /: soonState\("section"\)/);
+  assert.doesNotMatch(view, /مفتوح، ومستنيين أول مقدم خدمة/);
 });
 
-test("an order section with no services stays open and asks for a provider", () => {
+test("an order section with no services stays open and says it is coming soon", () => {
   const cards = main.slice(main.indexOf("function serviceCards"), main.indexOf("function sectorView"));
-  assert.match(cards, /القسم مفتوح، ومستنيين أول مقدم خدمة/);
-  assert.match(cards, /data-action="provider-apply"/);
+  assert.match(cards, /soonState\("section"\)/);
+  assert.doesNotMatch(cards, /مفتوح، ومستنيين أول مقدم خدمة/);
   assert.doesNotMatch(cards, /404/);
+});
+
+test("a shelf group with no products shows «قريبًا» in place of the list", () => {
+  const start = main.indexOf("function storePanel");
+  const panel = main.slice(start, main.indexOf("\nfunction ", start + 10));
+  assert.match(panel, /soonState\("group"/);
+  assert.match(panel, /soonState\("section"\)/);
+  // The shelf keeps its tiles and its header even when it has nothing on it yet.
+  assert.doesNotMatch(panel, /if \(!all\.length && !ss\) return ""/);
 });

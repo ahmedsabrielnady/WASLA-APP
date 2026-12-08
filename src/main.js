@@ -97,6 +97,7 @@ const state = {
   clinicSlots: [],
   products: null,
   serviceNames: new Map(),
+  serviceAll: null,
   assistant: { open: false, messages: [] },
   deliveryQueue: null,
   cash: { summary: null, rows: {}, ledger: null },
@@ -182,7 +183,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 71;
+export const BUILD_ID = 72;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -397,7 +398,8 @@ const WIDE_SECTORS = new Set(["clinic", "delivery"]);
 // once a provider is approved: the answer comes from the database, not from a setting.
 function sectorComingSoon(code) {
   // Every section opens to the customer (Ahmed, 7 Dec): supply decides what a page shows, never whether
-  // the door is locked. A section with nothing in it says so and invites a provider to register.
+  // the door is locked. A section with nothing in it says «قريبًا» inside the section, where the list would
+  // have been, and keeps its header and its groups (Ahmed, 8 Dec).
   return Boolean(state.sectorAvail) && state.sectorAvail[code] === false;
 }
 
@@ -407,15 +409,39 @@ function comingSoonPanel(title, capability = "coming-soon") {
   </section>`;
 }
 
+// A section, a shelf group or a service with nothing in it yet says one warm line where the list would
+// have been (Ahmed, 8 Dec): deliberate, never an error, an empty list or a spinner. No dates, no promises.
+function soonState(kind = "section", label = "") {
+  const named = String(label || "").trim();
+  const copy = kind === "group"
+    ? { title: named || "قريبًا هنا", body: "الرف ده لسه بيتجهّز، وباقي الرفوف مفتوحة ومستنياك." }
+    : kind === "service"
+      ? { title: named || "قريبًا هنا", body: "بنجهّز الخدمة دي، وباقي الخدمات شغالة ومستنياك." }
+      : { title: "القسم ده لسه بيتجهّز", body: "بنجهّز القسم ده على أصوله، وباقي الأقسام مفتوحة ومستنياك." };
+  return `<div class="soon-state" role="status">
+    <span class="soon-tag">قريبًا</span>
+    <strong>${escapeHTML(copy.title)}</strong>
+    <p>${escapeHTML(copy.body)}</p>
+  </div>`;
+}
+
+// A section with no supply still opens properly: a shelf keeps its header, its search and its groups,
+// and only the products are missing. A service section shows its own header and the one line.
+function soonSectorBody(sector) {
+  const shelf = sector.code === "market" || sector.code === "shop" || sector.code === "food";
+  const panel = shelf ? sectorPanels(sector.code).trim() : "";
+  if (panel) return panel;
+  return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${escapeHTML(sector.title)}</span><h2>${escapeHTML(sector.title)}</h2><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p></div>${soonState("section")}`;
+}
+
+// Every section tile looks the same and opens (Ahmed, 8 Dec): a section with nothing in it yet says so
+// inside the section, where the list would be, not on the tile. No badge, no dimming, no dead tile.
 function sectorCards() {
   return SECTORS.map((sector) => {
-    const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
-    const soon = (sector.mode === "order" && !count && !state.user?.id ? false : sector.mode === "order" && !count) || sectorComingSoon(sector.code);
     return `
-      <button class="sec ${WIDE_SECTORS.has(sector.code) ? "sec-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${sector.mode === "order" && !count && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+      <button class="sec ${WIDE_SECTORS.has(sector.code) ? "sec-wide" : ""}" data-theme="${sector.code}" data-action="sector" data-sector="${sector.code}">
         <span class="sec-ico">${sectorIconSvg(sector.code)}</span>
         <span class="sec-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
-        ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
       </button>
     `;
   }).join("");
@@ -505,6 +531,14 @@ function serviceCards(onlySector = null) {
     return `<div class="empty-state"><strong>مش قادرين نحمّل الخدمات</strong><p>${escapeHTML(state.loadError)}</p><button class="btn btn-outline" data-action="reload">جرّب تاني</button></div>`;
   }
 
+  // Active services with no approved provider yet. They are not in the orderable catalogue, and they
+  // used to vanish without a word; now they are named once, where the list would have been.
+  const pendingNames = (state.serviceAll || [])
+    .filter((item) => item && item.active !== false && item.public_orderable !== true && canRequestService(item) && (!onlySector || item.sector === onlySector))
+    .map((item) => item.name)
+    .filter(Boolean);
+  const pendingNote = pendingNames.length ? soonState("service", pendingNames.join("، ")) : "";
+
   if (!filtered.length) {
     const sectionName = onlySector ? sectorLabel(onlySector) : "";
     if (search) {
@@ -513,12 +547,8 @@ function serviceCards(onlySector = null) {
         <div class="grp-bar grp-bar-flat">${SECTORS.map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div>
         <button class="btn btn-outline" data-action="clear-search">امسح البحث</button></div>`;
     }
-    // Every section is open now, so an empty one is a supply gap, not a locked door: say so plainly and
-    // give the visitor the way to become the provider the section is missing.
-    return `<div class="empty-state"><strong>${sectionName ? escapeHTML(sectionName) + ": القسم مفتوح، ومستنيين أول مقدم خدمة" : "القسم مفتوح، ومستنيين أول مقدم خدمة"}</strong>
-      <p>القسم شغال وباب التسجيل مفتوح، لكن لسه مفيش مقدم خدمة معتمد فيه. سجل نفسك وساعتها هتلاقي الخدمات هنا.</p>
-      <button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button>
-      <button class="btn btn-outline" type="button" data-action="home">الرئيسية</button></div>`;
+    // Nothing here yet: one deliberate line where the list would have been, never an error state.
+    return pendingNote || soonState("section");
   }
   const nearestNote = nearest ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : "";
 
@@ -545,7 +575,7 @@ function serviceCards(onlySector = null) {
         </div>
       </article>
     `;
-  }).join("");
+  }).join("") + pendingNote;
 }
 
 // Variant B of the home screen (for the owner to compare). Original drawings, no outside images.
@@ -570,12 +600,9 @@ function sectorArt(code, photoClass, photoOverride = "") {
 
 function sectorCardsB() {
   return SECTORS.map((sector) => {
-    const count = filterOrderableServices(state.services).filter((item) => item.sector === sector.code).length;
-    const soon = (sector.mode === "order" && !count) || sectorComingSoon(sector.code);
-    return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""} ${soon ? "is-soon" : ""}" data-theme="${sector.code}" ${soon && sector.mode === "order" && state.user?.id ? "disabled" : ""} data-action="sector" data-sector="${sector.code}">
+    return `<button class="secb ${WIDE_SECTORS.has(sector.code) ? "secb-wide" : ""}" data-theme="${sector.code}" data-action="sector" data-sector="${sector.code}">
       <span class="secb-art">${sectorArt(sector.code, "secb-photo")}</span>
       <span class="secb-txt"><strong>${escapeHTML(sector.title)}</strong><small>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</small></span>
-      ${soon ? '<span class="sec-soon">قريبًا</span>' : ""}
     </button>`;
   }).join("");
 }
@@ -766,9 +793,9 @@ function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
   const comingSoon = sectorComingSoon(sector.code);
-  const body = comingSoon ? comingSoonPanel(sector.title) : sector.mode === "order"
+  const body = comingSoon ? soonSectorBody(sector) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : `<div class="empty-state"><strong>${escapeHTML(sector.title)} مفتوح، ومستنيين أول مقدم خدمة</strong><p>القسم شغال وباب التسجيل مفتوح، لكن لسه مفيش مقدم خدمة معتمد فيه. سجل نفسك وساعتها هتلاقي الخدمات هنا.</p><button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button><button class="btn btn-outline" type="button" data-action="home">الرئيسية</button></div>`);
+    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : soonState("section"));
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
@@ -2430,8 +2457,10 @@ function cartBar(category) {
 function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
   const all = (state.products || []).filter((p) => (p.category || "market") === category);
   const ss = state.storeSearch?.[sectorKey];
-  if (!all.length && !ss) return "";
   const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
+  // A shelf with no products still shows its header and its groups, and says «قريبًا» once where the
+  // products would be. Only a shelf with neither products nor groups has nothing to say at all.
+  if (!all.length && !ss && !def) return "";
   const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
   const searching = Boolean(ss?.q);
   const allMode = Boolean(state.storeAll?.[sectorKey]);
@@ -2480,9 +2509,11 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
       ${aisleChips}
       ${sellerBar}
       ${tiles}
+      ${showTiles && !all.length ? soonState("section") : ""}
       ${starter}
       ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
       <div class="product-grid">${items.map((p) => productCard(p, category, sectorKey)).join("")}</div>
+      ${showList && !items.length && !ss?.ids ? soonState("group", group ? group.label : (def ? def.title : title)) : ""}
       ${moreBtn}` : ""}
       ${cartBar(category)}
     </section>`;
@@ -3824,9 +3855,11 @@ async function loadCatalog() {
   if (servicesResult.status === "fulfilled") {
     const { catalogue, names } = splitServices(servicesResult.value);
     state.services = catalogue;
+    state.serviceAll = Array.isArray(servicesResult.value) ? servicesResult.value : [];
     state.serviceNames = names;
   } else {
     state.services = [];
+    state.serviceAll = [];
     state.serviceNames = new Map();
     state.loadError = servicesResult.reason?.message || "مش قادرين نحمّل الخدمات.";
   }
