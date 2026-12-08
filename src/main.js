@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 85;
+export const BUILD_ID = 86;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3834,6 +3834,20 @@ document.addEventListener("input", (event) => {
   customDraft.pending = { ...(customDraft.pending || {}), [field.name]: field.value };
 });
 
+// A shelf search box has no form of its own, so Enter used to do nothing there. It now runs the same
+// search the «بحث» button runs, on every sector page.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.defaultPrevented) return;
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || !field.matches("[data-store-q]")) return;
+  const key = field.dataset.storeQ;
+  if (!key) return;
+  const go = root.querySelector(`[data-action="store-search"][data-category="${key}"]`);
+  if (!(go instanceof HTMLElement)) return;
+  event.preventDefault();
+  go.click();
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if (document.querySelector(".app-dialog-overlay")) return;
@@ -3891,7 +3905,7 @@ function render() {
     <footer class="site-footer">
       <div class="footer-brand">${BRAND_SVG}</div>
       <nav class="footer-policy-links" aria-label="السياسات"><a href="/support" data-action="nav-support">خدمة العملاء</a><a href="/terms.html">الشروط</a><a href="/privacy.html">الخصوصية</a><a href="./cancellation.html">الإلغاء والاسترداد</a></nav>
-      <small>وصلة · شبين القناطر <span class="build-tag" dir="ltr">b${BUILD_ID}</span></small>
+      <small>وصلة · شبين القناطر${state.profile?.role === "admin" ? ` <span class="build-tag" dir="ltr">b${BUILD_ID}</span>` : ""}</small>
     </footer>
     ${bottomNav()}
     ${assistantView()}
