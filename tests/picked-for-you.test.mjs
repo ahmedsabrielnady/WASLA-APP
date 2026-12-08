@@ -29,7 +29,9 @@ test("history carries into the account on sign-in and the row hides when it has 
 
 test("the row scrolls sideways without widening the page", () => {
   assert.match(css, /\.hm-picked \.picked-strip \{[^}]*overflow-x: auto/);
-  assert.match(css, /\.hm-picked \.picked-strip > \.product-card \{[^}]*flex: 0 0 150px/);
+  // Two whole cards at 390, so the next card is never sliced through its name or price.
+  assert.match(css, /\.hm-picked \.picked-strip > \.product-card \{[^}]*flex: 0 0 calc\(50% - 5px\)/);
+  assert.match(css, /@media \(min-width: 900px\) \{ \.hm-picked \.picked-strip > \.product-card \{ flex: 0 0 180px/);
 });
 
 test("the home page loads the catalogue itself instead of waiting for a store visit", () => {

@@ -93,7 +93,11 @@ test("UI hides clinic and store sections unless the database returns data, and g
   const js = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
   assert.match(js, /if \(!Array\.isArray\(state\.doctors\) \|\| !state\.doctors\.length\) return ""/);
   assert.match(js, /\(p\.category \|\| "market"\) === category/);
-  assert.match(js, /if \(!all\.length && !ss && !def\) return ""/);
+  assert.match(js, /if \(!all\.length && !ss && !def\) \{/);
+  // Each shelf searches its own category, and the shop shelf says «قريبًا» instead of showing the market's stock.
+  assert.match(js, /async function runStoreSearch\(key, reset, over = \{\}\) \{\s*const category = key;/);
+  assert.match(js, /storePanel\("shop", "تسوق"/);
+  assert.match(js, /sectorKey === "shop"\) return `<section class="page-panel store-panel" id="store-shop-empty">/);
   assert.match(js, /الحجز متاح لحسابات العملاء فقط/);
   assert.match(js, /الطلب متاح لحسابات العملاء فقط/);
   assert.match(js, /dataApi\.acceptRequiredConsents\(\);\s*(?:const \w+ = )?await dataApi\.bookClinicSlot/);

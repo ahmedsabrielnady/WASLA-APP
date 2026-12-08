@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 82;
+export const BUILD_ID = 83;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -254,6 +254,7 @@ function offerTicker() {
     if (!known.has(m.sector)) return `<span class="ad-card ticker-item" ${hidden ? 'aria-hidden="true"' : ""}>${label}</span>`;
     return `<button type="button" class="ad-card ticker-item" ${hidden ? 'aria-hidden="true" tabindex="-1"' : ""} data-action="offer" data-offer-id="${escapeHTML(String(m.id))}" data-sector="${escapeHTML(m.sector)}">${label}</button>`;
   };
+  if (offers.length === 1) return `<div class="ad-row ad-single" aria-label="إعلانات">${item(offers[0], false)}</div>`;
   const once = offers.map((m) => item(m, false)).join("");
   const twice = offers.map((m) => item(m, true)).join("");
   return `<div class="ad-row ad-ticker" aria-label="إعلانات" style="--ticker-dur:${tickerSeconds(offers.length)}s"><div class="ad-track">${once}${twice}</div></div>`;
@@ -795,7 +796,7 @@ function sectorPanels(code) {
     case "nursing": return nursingSection();
     case "food": return storePanel("food", "المطاعم", "اطلب وجبة", "وجبات من مطاعم شبين القناطر.");
     case "market": return storePanel("market", "الماركت", "سوبر ماركت", "بقالة وفاكهة وخضار.", true, "market");
-    case "shop": return storePanel("market", "تسوق", "تسوق", "أدوات منزلية وملابس ومنوعات.", true, "shop");
+    case "shop": return storePanel("shop", "تسوق", "تسوق", "أدوات منزلية وملابس ومنوعات.", true, "shop");
     case "education": return educationSection() + courseCatalogueSection();
     case "delivery": return deliverySection();
     default: return "";
@@ -2179,7 +2180,7 @@ function mergeProducts(rows) {
 }
 
 async function runStoreSearch(key, reset, over = {}) {
-  const category = key === "shop" ? "market" : key;
+  const category = key;
   const prev = state.storeSearch[key] || {};
   const q = over.q != null ? over.q : reset ? String(root.querySelector(`[data-store-q="${key}"]`)?.value || "") : prev.q || "";
   const aisle = over.aisle != null ? over.aisle : reset ? String(root.querySelector(`[data-store-aisle="${key}"]`)?.value || "") : prev.aisle || "";
@@ -2211,6 +2212,15 @@ async function runStoreSearch(key, reset, over = {}) {
       const page = await dataApi.searchProducts({ category, q, aisle, seller, offset, limit: 24 });
       rows = page.rows;
       more = page.more;
+    }
+    // «طقم ٥» must not come back as ten sets that have no 5: the server's rank treats a digit like any
+    // other word and matches near misses, so a typed number is enforced here as a hard filter.
+    const nums = normalizeArabic(q).split(" ").filter((t) => /^\d+$/.test(t));
+    if (nums.length) {
+      rows = rows.filter((p) => {
+        const words = normalizeArabic([p.name, p.keywords || []].flat().join(" ")).split(" ");
+        return nums.every((n) => words.includes(n));
+      });
     }
     mergeProducts(rows);
     const ids = (reset ? [] : prev.ids || []).concat(rows.map((p) => Number(p.id)));
@@ -2477,7 +2487,12 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const def = category === "market" ? STORE_SECTORS[sectorKey] : null;
   // A shelf with no products still shows its header and its groups, and says «قريبًا» once where the
   // products would be. Only a shelf with neither products nor groups has nothing to say at all.
-  if (!all.length && !ss && !def) return "";
+  if (!all.length && !ss && !def) {
+    // The shop shelf has its own catalogue: when it is empty it says «قريبًا» here rather than
+    // showing the market's products, which is what it used to do.
+    if (sectorKey === "shop") return `<section class="page-panel store-panel" id="store-shop-empty"><div class="store-intro"><h2>تسوق</h2><p>أدوات منزلية وملابس ومنوعات.</p></div>${soonState("section")}</section>`;
+    return "";
+  }
   const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
   const searching = Boolean(ss?.q);
   const allMode = Boolean(state.storeAll?.[sectorKey]);
