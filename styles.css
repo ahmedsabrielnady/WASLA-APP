@@ -3178,3 +3178,7 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
 @media (min-width: 900px) {
   .sector-page, .store-panel { max-width: 880px; margin-inline: auto; }
 }
+
+/* A plain sentence in the product sheet was coloured like a link and underlined, so it read as tappable.
+   It is a note, not a control. */
+.ps-guest { color: #6b7a72; text-decoration: none; }
