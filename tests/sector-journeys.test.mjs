@@ -95,8 +95,11 @@ test("UI hides clinic and store sections unless the database returns data, and g
   assert.match(js, /\(p\.category \|\| "market"\) === category/);
   assert.match(js, /if \(!all\.length && !ss && !def\) \{/);
   // Each shelf searches its own category, and the shop shelf says «قريبًا» instead of showing the market's stock.
-  assert.match(js, /async function runStoreSearch\(key, reset, over = \{\}\) \{\s*const category = key;/);
-  assert.match(js, /storePanel\("shop", "تسوق"/);
+  assert.match(js, /async function runStoreSearch\(key, reset, over = \{\}\) \{\s*const category = key === "shop" \? "market" : key;/);
+  assert.match(js, /storePanel\("market", "تسوق", "تسوق"/);
+  // One product category for both shelves, so the shelf is decided by aisle.
+  assert.match(js, /const SHOP_SHELF_AISLES = \["household", "clothing", "other"\];/);
+  assert.match(js, /function onShelf\(product, sectorKey\)/);
   assert.match(js, /sectorKey === "shop"\) return `<section class="page-panel store-panel" id="store-shop-empty">/);
   assert.match(js, /الحجز متاح لحسابات العملاء فقط/);
   assert.match(js, /الطلب متاح لحسابات العملاء فقط/);

@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 87;
+export const BUILD_ID = 88;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -796,7 +796,7 @@ function sectorPanels(code) {
     case "nursing": return nursingSection();
     case "food": return storePanel("food", "المطاعم", "اطلب وجبة", "وجبات من مطاعم شبين القناطر.");
     case "market": return storePanel("market", "الماركت", "سوبر ماركت", "بقالة وفاكهة وخضار.", true, "market");
-    case "shop": return storePanel("shop", "تسوق", "تسوق", "أدوات منزلية وملابس ومنوعات.", true, "shop");
+    case "shop": return storePanel("market", "تسوق", "تسوق", "أدوات منزلية وملابس ومنوعات.", true, "shop");
     case "education": return educationSection() + courseCatalogueSection();
     case "delivery": return deliverySection();
     default: return "";
@@ -2152,6 +2152,15 @@ function teacherSection() {
 
 // One cart per section. Market, food and medical supplies never share a cart, a checkout or a storage key.
 const CART_CATEGORIES = ["market", "food", "supplies"];
+// The تسوق shelf is the household, clothing and other aisles of the same market catalogue. The database
+// allows only market/food/supplies as a product category (and orders carry the same three), so the shelf
+// is decided by aisle rather than by a fourth category.
+const SHOP_SHELF_AISLES = ["household", "clothing", "other"];
+function onShelf(product, sectorKey) {
+  if (sectorKey !== "market" && sectorKey !== "shop") return true;
+  const shop = SHOP_SHELF_AISLES.includes(String(product?.aisle || "").toLowerCase());
+  return sectorKey === "shop" ? shop : !shop;
+}
 const CART_STORAGE_PREFIX = "wasla.cart.v2:";
 function cartKey(category) { return CART_CATEGORIES.includes(category) ? `${CART_STORAGE_PREFIX}${state.user?.id || "guest"}:${category}` : null; }
 function persistCart(category) {
@@ -2180,7 +2189,7 @@ function mergeProducts(rows) {
 }
 
 async function runStoreSearch(key, reset, over = {}) {
-  const category = key;
+  const category = key === "shop" ? "market" : key;
   const prev = state.storeSearch[key] || {};
   const q = over.q != null ? over.q : reset ? String(root.querySelector(`[data-store-q="${key}"]`)?.value || "") : prev.q || "";
   const aisle = over.aisle != null ? over.aisle : reset ? String(root.querySelector(`[data-store-aisle="${key}"]`)?.value || "") : prev.aisle || "";
@@ -2213,6 +2222,8 @@ async function runStoreSearch(key, reset, over = {}) {
       rows = page.rows;
       more = page.more;
     }
+    // The ranked search returns the whole market category, so a shelf trims the rows it does not own.
+    rows = rows.filter((p) => onShelf(p, key));
     // «طقم ٥» must not come back as ten sets that have no 5: the server's rank treats a digit like any
     // other word and matches near misses, so a typed number is enforced here as a hard filter.
     const nums = normalizeArabic(q).split(" ").filter((t) => /^\d+$/.test(t));
@@ -2482,7 +2493,7 @@ function cartBar(category) {
 }
 
 function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey = category) {
-  const all = (state.products || []).filter((p) => (p.category || "market") === category);
+  const all = (state.products || []).filter((p) => (p.category || "market") === category).filter((p) => onShelf(p, sectorKey));
   const ss = state.storeSearch?.[sectorKey];
   // Any shelf that has its own tiles gets them: the shop shelf was listing its products flat because
   // this was gated on the market category alone.
