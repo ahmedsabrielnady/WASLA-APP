@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 92;
+export const BUILD_ID = 93;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3945,6 +3945,8 @@ function render() {
   `;
   // A render must never look like a wiped form: put back whatever the customer already typed.
   restoreDrafts(root);
+  // The captcha widget lives inside the auth modal, so it is mounted after every render that could show it.
+  mountTurnstile();
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
   syncUrl();
   document.body.classList.toggle("bnav-off", Boolean(state.modal || state.psheet || state.menuOpen));
@@ -4689,7 +4691,6 @@ function ensureTurnstileScript() {
 }
 function mountTurnstile(attempt = 0) {
   const el = document.querySelector(".cf-turnstile");
-  if (el && CONFIG.turnstileSiteKey && el.dataset.rendered !== "1") el.dataset.rendered = "pending";
   if (!el || !CONFIG.turnstileSiteKey || el.dataset.rendered === "1") return;
   ensureTurnstileScript();
   const api = globalThis.turnstile;
