@@ -3213,3 +3213,17 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
   .store-panel .product-grid, .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .store-panel { max-width: 1080px; margin-inline: auto; }
 }
+
+/* The desktop card's photo is a short banner, not a square the width of the card (Ahmed, 8 Dec):
+   at most 140px tall with the image cropped to fill it, and a drawn icon centred at 56-64px in the
+   same 140px strip when the merchant has no photo. Three columns stay. */
+@media (min-width: 640px) {
+  .store-panel .pcrow .pc-tile, .pcv2 .pc-tile,
+  .store-panel .pcrow .pc-tile:has(.pc-img), .pcv2 .pc-tile:has(.pc-img) {
+    flex: 0 0 auto; width: 100%; height: 140px; min-height: 140px; max-height: 140px;
+    aspect-ratio: auto; margin: 0 0 8px; border-radius: 14px; overflow: hidden;
+  }
+  .store-panel .pcrow .pc-tile > svg, .pcv2 .pc-tile > svg { width: 60px; height: 60px; }
+  .store-panel .pcrow .pc-art, .store-panel .pcrow .pc-art svg { width: 60px; height: 60px; }
+  .pc-img, .pc-tile:has(.pc-img) .pc-img { width: 100%; height: 140px; aspect-ratio: auto; object-fit: cover; display: block; }
+}
