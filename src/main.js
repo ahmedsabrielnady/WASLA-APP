@@ -98,6 +98,7 @@ const state = {
   products: null,
   serviceNames: new Map(),
   serviceAll: null,
+  serviceSupply: null,
   assistant: { open: false, messages: [] },
   deliveryQueue: null,
   cash: { summary: null, rows: {}, ledger: null },
@@ -183,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 74;
+export const BUILD_ID = 75;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -541,8 +542,13 @@ function serviceCards(onlySector = null) {
 
   // Active services with no approved provider yet. They are not in the orderable catalogue, and they
   // used to vanish without a word; now they are named once, where the list would have been.
+  // A service is waiting when the database says no approved, active, non-test provider can take it, or
+  // when it has not been published yet. Without service_supply() on the backend the publish flag is the
+  // only signal the app has, which is why that fallback stays.
+  const supply = state.serviceSupply instanceof Map ? state.serviceSupply : null;
+  const waiting = (item) => (supply ? supply.get(Number(item.id)) !== true || item.public_orderable !== true : item.public_orderable !== true);
   const pendingNames = (state.serviceAll || [])
-    .filter((item) => item && item.active !== false && item.public_orderable !== true && canRequestService(item) && (!onlySector || item.sector === onlySector))
+    .filter((item) => item && item.active !== false && canRequestService(item) && (!onlySector || item.sector === onlySector) && waiting(item))
     .map((item) => item.name)
     .filter(Boolean);
   const pendingNote = pendingNames.length ? soonState("service", pendingNames) : "";
@@ -3850,12 +3856,16 @@ function render() {
 async function loadCatalog() {
   state.loadError = "";
 
-  const [servicesResult, offersResult, synonymsResult, storeDirResult] = await Promise.allSettled([
+  const [servicesResult, offersResult, synonymsResult, storeDirResult, supplyResult] = await Promise.allSettled([
     dataApi.getServices(),
     dataApi.getOffers(),
     dataApi.getCategorySynonyms(),
-    dataApi.getStoreDirectory()
+    dataApi.getStoreDirectory(),
+    dataApi.getServiceSupply()
   ]);
+  // Per-service supply from the database. null when the function is not installed there, and then the
+  // app falls back to the public_orderable flag it already had.
+  state.serviceSupply = supplyResult.status === "fulfilled" ? supplyResult.value : null;
   // Merchant id to store slug. Supplemental: without it a seller link filters the shelf instead of opening the store.
   state.storeDir = storeDirResult.status === "fulfilled" ? storeDirResult.value || {} : {};
   state.categorySynonyms = synonymsResult.status === "fulfilled" ? synonymsResult.value || {} : {};

@@ -2045,8 +2045,18 @@ export const dataApi = {
     } catch { return null; }
   },
 
-  async locatePoint(lat, lng) {
-    let token = null;
+  // Which services have a provider who can actually take the work. Public, and optional: on a backend
+  // where service_supply() is not installed yet this returns null and the app falls back to the
+  // public_orderable flag. A Map of service_item_id -> covered, or null when unknown.
+  async getServiceSupply() {
+    try {
+      const rows = await request("/rest/v1/rpc/service_supply", { method: "POST", token: null, body: {} });
+      if (!Array.isArray(rows)) return null;
+      return new Map(rows.map((r) => [Number(r.service_item_id), r.covered === true]));
+    } catch { return null; }
+  },
+
+  async locatePoint(lat, lng) {    let token = null;
     try { token = (await getValidSession())?.access_token || null; } catch { token = null; }
     const rows = await request("/rest/v1/rpc/locate_point", { method: "POST", token, body: { p_lat: Number(lat), p_lng: Number(lng) } });
     const r = Array.isArray(rows) ? rows[0] : rows;

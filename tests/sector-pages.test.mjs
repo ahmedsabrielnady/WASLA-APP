@@ -56,3 +56,14 @@ test("a service section with several unavailable services names each one on its 
   // A service the customer can order must never be named as coming soon.
   assert.match(main, /item\.public_orderable !== true/);
 });
+
+test("service supply comes from the database and falls back to the publish flag", () => {
+  const api = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+  const fn = api.slice(api.indexOf("async getServiceSupply"), api.indexOf("async locatePoint"));
+  assert.match(fn, /rest\/v1\/rpc\/service_supply/);
+  assert.match(fn, /token: null/);
+  assert.match(fn, /catch \{ return null; \}/);
+  assert.match(main, /state\.serviceSupply = supplyResult\.status === "fulfilled"/);
+  // Without the function the publish flag still decides, so a backend that lacks it keeps working.
+  assert.match(main, /supply \? supply\.get\(Number\(item\.id\)\) !== true \|\| item\.public_orderable !== true : item\.public_orderable !== true/);
+});
