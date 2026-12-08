@@ -3291,11 +3291,10 @@ body.has-bnav .cart-sticky { bottom: calc(64px + env(safe-area-inset-bottom, 0px
 @media (min-width: 1024px) { .pending-carts { max-width: 760px; margin-inline: auto; } }
 .cl-unit { font-size: 12.5px; font-weight: 600; color: var(--ds-muted); white-space: nowrap; }
 
-/* The cart's total bar floats over the form while the customer scrolls, so a field the browser brings
-   into view (focus, tab, keyboard) has to stop above the bar instead of hiding under it. */
-form[data-form="cart-checkout"] input,
-form[data-form="cart-checkout"] select,
-form[data-form="cart-checkout"] textarea { scroll-margin-bottom: 140px; }
+/* The cart's total bar floats over the form while the customer scrolls. Anything the browser brings into
+   view on its own (a focused field, a tab stop, an anchor jump) has to stop above the bar instead of
+   landing under it, so the page keeps that much room below the scrollport. */
+html { scroll-padding-bottom: 140px; }
 
 /* On a phone the name, the stepper, the price and the delete button fought for one line, so a product
    name broke into three words and the unit price wrapped under itself. The name takes the whole first
