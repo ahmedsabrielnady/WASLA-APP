@@ -185,7 +185,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 117;
+export const BUILD_ID = 118;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -774,7 +774,7 @@ function pickedForYou() {
 // shelves read the orders the app already stores. A shelf with nothing real yet stays on the page and
 // says «قريبًا» inside it, so the home page never shows an invented number.
 function homeShelf(title, sub, body) {
-  return `<section class="hm-sec">
+  return `<section class="hm-sec hm-picked">
       <h2 class="hm-h">${escapeHTML(title)}${sub ? ` <span>· ${escapeHTML(sub)}</span>` : ""}</h2>
       ${body}
     </section>`;
