@@ -13,7 +13,7 @@ const link = readFileSync(
 );
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const provider = readFileSync(new URL("../src/provider.js", import.meta.url), "utf8");
-const webhook = readFileSync(new URL("../supabase/functions/telegram-webhook/index.ts", import.meta.url), "utf8");
+const webhook = readFileSync(new URL("../supabase/functions/telegram-hook/index.ts", import.meta.url), "utf8");
 
 test("the test order is cancelled as a test, not deleted", () => {
   assert.match(stalled, /set status = 'cancelled', updated_at = now\(\)/);
@@ -39,7 +39,7 @@ test("a test order never reaches the owner's stalled queue", () => {
 
 test("the link code the bot is given is the shape the bot reads", () => {
   // The webhook only accepts /start CODE where CODE is exactly 8 characters.
-  assert.match(webhook, /\(\?:\\\/start\\s\+\)\?\(\[A-Za-z0-9\]\{8\}\)/);
+  assert.match(webhook, /\(\?:\\\/start\\s\+\)\?\(\[A-Z0-9\]\{8\}\)/);
   assert.match(link, /substr\(pg_catalog\.replace\(gen_random_uuid\(\)::text, '-', ''\), 1, 8\)/);
   assert.match(link, /interval '15 minutes'/);
 });
