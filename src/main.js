@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 75;
+export const BUILD_ID = 76;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -521,7 +521,15 @@ function serviceCards(onlySector = null) {
   }
 
   const search = state.search.trim();
-  const pool = filterOrderableServices(state.services).filter((item) => !onlySector || item.sector === onlySector);
+  // A service is waiting when the database says no approved, active, non-test provider can take it, or
+  // when it has not been published yet. Without service_supply() on the backend the publish flag is the
+  // only signal the app has, which is why that fallback stays.
+  const supply = state.serviceSupply instanceof Map ? state.serviceSupply : null;
+  const waiting = (item) => (supply ? supply.get(Number(item.id)) !== true || item.public_orderable !== true : item.public_orderable !== true);
+  // Only services a customer can actually get are offered as cards; the rest are named once, below.
+  const pool = filterOrderableServices(state.services)
+    .filter((item) => !onlySector || item.sector === onlySector)
+    .filter((item) => !waiting(item));
   const serviceFields = (item) => [item.name, sectorLabel(item.sector), item.keywords || [], synonymsFor(item.sector)];
   let filtered = pool;
   let nearest = false;
@@ -540,13 +548,8 @@ function serviceCards(onlySector = null) {
     return `<div class="empty-state"><strong>مش قادرين نحمّل الخدمات</strong><p>${escapeHTML(state.loadError)}</p><button class="btn btn-outline" data-action="reload">جرّب تاني</button></div>`;
   }
 
-  // Active services with no approved provider yet. They are not in the orderable catalogue, and they
-  // used to vanish without a word; now they are named once, where the list would have been.
-  // A service is waiting when the database says no approved, active, non-test provider can take it, or
-  // when it has not been published yet. Without service_supply() on the backend the publish flag is the
-  // only signal the app has, which is why that fallback stays.
-  const supply = state.serviceSupply instanceof Map ? state.serviceSupply : null;
-  const waiting = (item) => (supply ? supply.get(Number(item.id)) !== true || item.public_orderable !== true : item.public_orderable !== true);
+  // Active services nobody can deliver yet used to vanish without a word; now they are named once,
+  // where the list would have been.
   const pendingNames = (state.serviceAll || [])
     .filter((item) => item && item.active !== false && canRequestService(item) && (!onlySector || item.sector === onlySector) && waiting(item))
     .map((item) => item.name)

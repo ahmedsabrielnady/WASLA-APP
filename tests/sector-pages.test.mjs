@@ -67,3 +67,10 @@ test("service supply comes from the database and falls back to the publish flag"
   // Without the function the publish flag still decides, so a backend that lacks it keeps working.
   assert.match(main, /supply \? supply\.get\(Number\(item\.id\)\) !== true \|\| item\.public_orderable !== true : item\.public_orderable !== true/);
 });
+
+test("a service nobody can deliver is never offered as a card", () => {
+  const cards = main.slice(main.indexOf("function serviceCards"), main.indexOf("function sectorView"));
+  const pool = cards.slice(cards.indexOf("const pool ="), cards.indexOf("const serviceFields"));
+  assert.match(pool, /filterOrderableServices\(state\.services\)/);
+  assert.match(pool, /\.filter\(\(item\) => !waiting\(item\)\)/);
+});
