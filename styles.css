@@ -3256,3 +3256,13 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
   .hdr-link:hover { background: #f1f6f3; }
   .hdr-link:focus-visible { outline: 2px solid var(--ds-brand); outline-offset: 2px; }
 }
+
+/* The pickup time a cart offers is the merchant's own working hours, read from provider_schedules.
+   A merchant who publishes none shows «في أقرب وقت» and a line saying he will set the time with the
+   customer, never a time he never agreed to. */
+.cart-pickup { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--ds-line); border-radius: 14px; background: #fff; }
+.cart-pickup span, .cart-pickup label { font-size: 13px; font-weight: 800; color: var(--ds-ink); }
+.cart-pickup b { font-size: 14px; font-weight: 800; color: var(--ds-ink); }
+.cart-pickup small { display: block; width: 100%; font-size: 12px; color: var(--ds-muted); line-height: 1.6; }
+.cart-pickup select { margin-inline-start: auto; min-width: 190px; min-height: 44px; padding: 0 10px; border: 1px solid var(--ds-line); border-radius: 12px; font: inherit; background: #fff; color: var(--ds-ink); }
+.cart-pickup.is-loading b { color: var(--ds-muted); font-weight: 600; }

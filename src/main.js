@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 105;
+export const BUILD_ID = 106;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2350,6 +2350,22 @@ function merchantFee(merchantId) {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+// Slots are read once per merchant and kept for the session, the same way the catalogue is. The cart
+// asks for them when it first shows a merchant, then re-renders with the real times.
+function ensureCartSlots() {
+  state.cartSlots = state.cartSlots || {};
+  state.cartSlotsBoot = state.cartSlotsBoot || {};
+  const merchants = new Set();
+  CART_CATEGORIES.forEach((category) => cartLines(category).forEach((line) => { if (line.merchant) merchants.add(String(line.merchant)); }));
+  merchants.forEach((id) => {
+    if (state.cartSlots[id] !== undefined || state.cartSlotsBoot[id]) return;
+    state.cartSlotsBoot[id] = true;
+    dataApi.merchantSlots(id).then((rows) => { state.cartSlots[id] = Array.isArray(rows) ? rows : []; })
+      .catch(() => { state.cartSlots[id] = []; })
+      .then(() => { if (state.view === "orders") render(); });
+  });
+}
+
 function cartPanel(category) {
   const lines = cartLines(category);
   if (!lines.length) return "";
@@ -2373,10 +2389,20 @@ function cartPanel(category) {
       ${groups.size > 1 ? `<div class="cart-subtotal"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(subtotal + fee))}</strong></div>` : ""}</div>`;
   }).join("");
   const grand = lines.reduce((sum, row) => sum + row.total, 0) + [...groups.keys()].reduce((sum, id) => sum + merchantFee(id), 0);
+  const onlyMerchant = groups.size === 1 ? String([...groups.keys()][0]) : null;
+  const slots = onlyMerchant ? state.cartSlots?.[onlyMerchant] : null;
+  const pickup = groups.size > 1
+    ? '<div class="cart-pickup"><span>ميعاد الاستلام</span><b>في أقرب وقت</b><small>كل متجر هيكلمك ويظبط الميعاد معاك.</small></div>'
+    : slots === undefined
+      ? '<div class="cart-pickup is-loading"><span>ميعاد الاستلام</span><b>بنجهّز المواعيد…</b></div>'
+      : slots.length
+        ? `<div class="cart-pickup"><label for="pickup-${category}">ميعاد الاستلام</label><select id="pickup-${category}" name="pickup_slot"><option value="">في أقرب وقت</option>${slots.slice(0, 20).map((slot) => `<option value="${escapeHTML(String(slot.slot_start))}">${escapeHTML(formatAppointment(slot.slot_start))}</option>`).join("")}</select></div>`
+        : '<div class="cart-pickup"><span>ميعاد الاستلام</span><b>في أقرب وقت</b><small>التاجر مش ناشر ساعات عمل، فبنبلغه يظبط الميعاد معاك.</small></div>';
   return `<div class="cart-panel" id="cart-${category}" data-cart-category="${category}"><h3>سلتك</h3>${blocks}
     <p class="cart-note">كل متجر يستلم طلبًا منفصلًا. السعر النهائي يحسبه النظام عند التأكيد، والدفع عند الاستلام. لو أي صنف غير متوفر، لا يُسجل أي طلب.</p>
     <div class="cart-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(grand))}</strong></div>
     <form data-form="cart-checkout" data-category="${category}" novalidate>
+      ${pickup}
       <label>عنوان التسليم بالتفصيل<input name="address" maxlength="255" required minlength="5" autocomplete="street-address" value="${escapeHTML(state.pendingAddress || "")}" placeholder="الشارع، رقم العقار، الدور، الشقة">${addrNoteHtml()}</label>
       <label>ملاحظة للمندوب (اختياري)<input name="courier_note" maxlength="120" value="${escapeHTML(state.courierNote || "")}" placeholder="مثال: عمارة بجوار الصيدلية، الدور الثالث، شقة 7"></label>
       ${locationFields("مكان التسليم", "المندوب")}
@@ -3998,6 +4024,7 @@ function render() {
     ensureProducts().then(() => { if (state.view === "home") render(); });
   }
   { const key = state.view + ":" + (state.view === "sector" ? state.activeSector : "") + ":" + (state.user?.id || ""); const app = root.querySelector(".app-main"); if (app && key !== window.__wvKey) { window.__wvKey = key; app.classList.add("is-entering"); setTimeout(() => app.classList.remove("is-entering"), 800); } }
+  if (state.view === "orders" && CART_CATEGORIES.some((category) => cartLines(category).length)) ensureCartSlots();
   if (state.view === "operations" || state.view === "provider") applySectionTabs(root.querySelector(".app-main"), state.pageTabs[state.view], document, state.view === "provider");
   mountGeoWidgets();
   if (getLang() === "en" && ["home", "sector", "support"].includes(state.view)) translateDOM(root);
@@ -6858,12 +6885,15 @@ root.addEventListener("submit", async (event) => {
         if (geo.phone && !isValidEgyptPhone(geo.phone)) throw new Error("رقم الموبايل غير صحيح. اكتب 11 رقمًا يبدأ بـ 01.");
       }
       const courierNote = String(values.courier_note ?? "").trim().slice(0, 120);
+      const pickupSlot = String(values.pickup_slot ?? "").trim();
+      const pickupNote = pickupSlot ? `ميعاد الاستلام المطلوب: ${formatAppointment(pickupSlot)}` : "";
       let placed = [];
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
         try {
-          placed = await dataApi.placeCartOrder(lines, addr, courierNote ? `ملاحظة للمندوب: ${courierNote}` : null);
+          const orderNote = [pickupNote, courierNote ? `ملاحظة للمندوب: ${courierNote}` : ""].filter(Boolean).join(" — ");
+          placed = await dataApi.placeCartOrder(lines, addr, orderNote || null);
         } catch (error) {
           // Same customer, same product, same quantity inside two minutes: the order already went through.
           // Send him to his orders with the number of the first one instead of letting him send it twice.

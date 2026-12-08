@@ -2397,6 +2397,14 @@ export const dataApi = {
     } catch { return {}; }
   },
 
+  // The pickup times a cart offers are the merchant's own working hours, read from provider_schedules
+  // through merchant_slots. A merchant with no rows there returns nothing, and the cart says
+  // «في أقرب وقت» rather than inventing a time he never agreed to.
+  async merchantSlots(providerId) {
+    try { return await request("/rest/v1/rpc/merchant_slots", { method: "POST", body: { p_provider: providerId, p_days: 7 } }); }
+    catch { return null; }
+  },
+
   async placeCartOrder(lines, address, notes) {
     assertLiveWritesAllowed("طلب منتجات");
     const clean = (Array.isArray(lines) ? lines : []).map((line) => {
