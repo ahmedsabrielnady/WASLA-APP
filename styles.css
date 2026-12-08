@@ -3172,3 +3172,9 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
 /* The store breadcrumb names the store it leads back from, next to the back link. */
 .sector-back { display: flex; align-items: center; gap: 6px; }
 .sector-back .crumb-here { font-size: 12px; font-weight: 800; color: #6b7a72; }
+
+/* On a laptop the sector and store lists stretched to the whole window: one product per row with a
+   small photo and a wide empty card. Cap the column so the mobile composition stays readable. */
+@media (min-width: 900px) {
+  .sector-page, .store-panel { max-width: 880px; margin-inline: auto; }
+}
