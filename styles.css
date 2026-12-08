@@ -3168,3 +3168,7 @@ html[data-theme=dark] .join-page .join-steps, html[data-theme=dark] .join-page .
 .mo-no-channel .btn { width: 100%; }
 html[data-theme=dark] .mo-no-channel { background: #453314; border-color: #6b5320; }
 html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
+
+/* The store breadcrumb names the store it leads back from, next to the back link. */
+.sector-back { display: flex; align-items: center; gap: 6px; }
+.sector-back .crumb-here { font-size: 12px; font-weight: 800; color: #6b7a72; }

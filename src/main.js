@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 79;
+export const BUILD_ID = 80;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2605,11 +2605,11 @@ function storePageView() {
   const cats = [...new Set(list.map((p) => p.category || "market"))];
   const groups = cats.map((cat) => {
     const items = list.filter((p) => (p.category || "market") === cat);
-    return `<div class="store-group"><div class="results-bar"><strong>${escapeHTML(STORE_CAT_TITLES[cat] || "منتجات")}</strong><span>${items.length}</span></div><div class="product-grid">${items.map((p) => productCard(p, cat, "", { hideSeller: true })).join("")}</div></div>`;
+    return `<div class="store-group"><div class="results-bar"><strong>${escapeHTML(STORE_CAT_TITLES[cat] || "منتجات")}</strong><span>${escapeHTML(Number(items.length).toLocaleString("ar-EG"))}</span></div><div class="product-grid">${items.map((p) => productCard(p, cat, "", { hideSeller: true })).join("")}</div></div>`;
   }).join("");
   const fee = Number(m.delivery_fee_egp) || 0;
   return `<section class="page-panel store-panel" id="store-page" data-store-slug="${escapeHTML(m.store_slug)}">
-    <div class="sector-back"><button class="back-link" type="button" data-action="home">› الرئيسية</button></div>
+    <div class="sector-back"><button class="back-link" type="button" data-action="home">› الرئيسية</button><span class="crumb-here">${escapeHTML(m.display_name)}</span></div>
     ${storeHeadCard(m.display_name, true)}
     <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span><span>${(() => { const rs = state.ratingStats?.byMerchant?.[String(m.id)]; return rs && rs.n ? `★ ${escapeHTML(String(rs.avg))} من ٥ · ${escapeHTML(String(rs.n))} تقييم` : (mine ? "لسه محدش قيّم متجرك" : "لسه مفيش تقييمات"); })()}</span></div>
     ${storeShareRow(m.store_slug, m.display_name)}
