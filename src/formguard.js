@@ -8,6 +8,14 @@ const drafts = new Map();
 
 const SKIP_TYPES = new Set(["submit", "button", "reset", "file", "image", "hidden"]);
 
+// Consent is an act, not a remembered state (Ahmed, 8 Dec): the terms and privacy boxes are never
+// captured or restored from a draft, and a form's submit stays disabled until the customer ticks them.
+const CONSENT_NAMES = new Set(["terms", "privacy"]);
+
+function isConsentBox(el) {
+  return el?.type === "checkbox" && (CONSENT_NAMES.has(el.name) || Boolean(el.hasAttribute?.("data-consent")));
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^(?:\+?\d{9,15}|01\d{9})$/;
 
@@ -27,6 +35,7 @@ export function captureDraft(form) {
   for (const el of Array.from(form.elements || [])) {
     if (!el.name || el.disabled) continue;
     if (SKIP_TYPES.has(el.type)) continue;
+    if (isConsentBox(el)) continue;
     if (el.type === "radio") {
       if (el.checked) fields[el.name] = { kind: "radio", value: el.value };
       continue;
@@ -62,6 +71,7 @@ export function restoreDrafts(scope) {
     for (const el of Array.from(form.elements || [])) {
       const saved = el.name ? draft[el.name] : null;
       if (!saved) continue;
+      if (isConsentBox(el)) { el.checked = false; continue; }
       if (saved.kind === "checkbox") el.checked = saved.checked;
       else if (saved.kind === "radio") { if (el.value === saved.value) el.checked = true; }
       else if (el.value !== saved.value) el.value = saved.value;
@@ -69,6 +79,31 @@ export function restoreDrafts(scope) {
     }
   }
   return restored;
+}
+
+// The submit button of a form that carries a consent box waits for the customer's own tick. A form that
+// was already disabled for another reason (a busy screen, a preview host) stays disabled either way.
+export function gateConsent(scope) {
+  if (!scope?.querySelectorAll) return 0;
+  let gated = 0;
+  for (const form of Array.from(scope.querySelectorAll("form"))) {
+    const boxes = Array.from(form.elements || []).filter(isConsentBox);
+    if (!boxes.length) continue;
+    const submit = form.querySelector('button[type="submit"], input[type="submit"]');
+    if (!submit) continue;
+    const sync = () => {
+      const ticked = boxes.every((box) => box.checked);
+      submit.disabled = !ticked || submit.dataset.consentBase === "1";
+    };
+    if (submit.dataset.consentGate !== "1") {
+      submit.dataset.consentGate = "1";
+      submit.dataset.consentBase = submit.disabled ? "1" : "0";
+      boxes.forEach((box) => box.addEventListener("change", sync));
+      gated += 1;
+    }
+    sync();
+  }
+  return gated;
 }
 
 export function fieldLabel(el) {

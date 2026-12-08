@@ -158,9 +158,10 @@ test("two forms of the same kind keep separate drafts", () => {
 });
 
 test("the app validates before submitting, keeps the DOM on error and restores drafts on render", () => {
-  assert.match(main, /import \{ captureDraft, clearDraft, restoreDrafts, showFormError, validateForm \} from "\.\/formguard\.js"/);
+  assert.match(main, /import \{ captureDraft, clearDraft, gateConsent, restoreDrafts, showFormError, validateForm \} from "\.\/formguard\.js"/);
   assert.match(main, /captureDraft\(form\);\n  if \(validateForm\(form\)\.length\) return;/);
   assert.match(main, /restoreDrafts\(root\);/);
+  assert.match(main, /gateConsent\(root\);/);
   assert.match(main, /showFormError\(form, message\)/);
   assert.match(main, /if \(submitted\) \{ clearDraft\(form\); render\(\); \}/);
   // The old failure path re-rendered the whole app and wiped every field.

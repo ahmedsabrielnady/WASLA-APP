@@ -20,7 +20,7 @@ import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, 
 import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz, primeNotificationSound } from "./sound.js";
 import { watchNotifications } from "./live.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
-import { captureDraft, clearDraft, restoreDrafts, showFormError, validateForm } from "./formguard.js";
+import { captureDraft, clearDraft, gateConsent, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 import { getLang, setLang, translateDOM, arabicLeft } from "./i18n.js";
 
 const root = document.querySelector("#app");
@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 95;
+export const BUILD_ID = 96;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -444,6 +444,30 @@ function soonSectorBody(sector) {
   return `<div class="sector-hero"><span class="hero-kicker">وصلة · ${escapeHTML(sector.title)}</span><h2>${escapeHTML(sector.title)}</h2><p>${escapeHTML(SECTOR_BLURB[sector.code] || sector.description)}</p></div>${soonState("section")}`;
 }
 
+// Suggestion chips name only the sections a customer can actually get something from right now, and
+// every page draws them from this one list, so the count never changes from section to section (Ahmed, 8 Dec).
+function sectorsWithStock() {
+  const codes = new Set();
+  for (const product of Array.isArray(state.products) ? state.products : []) {
+    if (!product || product.active === false) continue;
+    const stock = Number(product.stock);
+    if (Number.isFinite(stock) && stock <= 0) continue;
+    if (product.category) codes.add(String(product.category));
+  }
+  const supply = state.serviceSupply instanceof Map ? state.serviceSupply : null;
+  for (const item of filterOrderableServices(state.services)) {
+    if (supply && supply.get(Number(item.id)) !== true) continue;
+    codes.add(String(item.sector));
+  }
+  return SECTORS.filter((sector) => codes.has(sector.code));
+}
+
+function suggestionChips() {
+  return sectorsWithStock()
+    .map((sector) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sector.code)}">${escapeHTML(sector.title)}</button>`)
+    .join("");
+}
+
 // Every section tile looks the same and opens (Ahmed, 8 Dec): a section with nothing in it yet says so
 // inside the section, where the list would be, not on the tile. No badge, no dimming, no dead tile.
 function sectorCards() {
@@ -560,10 +584,17 @@ function serviceCards(onlySector = null) {
   if (!filtered.length) {
     const sectionName = onlySector ? sectorLabel(onlySector) : "";
     if (search) {
-      // No match and nothing close: offer the sections instead of a dead end.
-      return `<div class="empty-state"><strong>مفيش حاجة بالاسم ده</strong><p>${sectionName ? `مفيش خدمة مطابقة في ${escapeHTML(sectionName)}.` : ""} جرّب كلمة تانية، أو اختار قسم من الأقسام:</p>
-        <div class="grp-bar grp-bar-flat">${SECTORS.map((sec) => `<button type="button" class="grp-chip" data-action="sector" data-sector="${escapeHTML(sec.code)}">${escapeHTML(sec.title)}</button>`).join("")}</div>
-        <button class="btn btn-outline" data-action="clear-search">امسح البحث</button></div>`;
+      // A section's own announced services answer the search even when nobody can deliver them yet, and
+      // the «قريبًا» card stays under the answer instead of disappearing (Ahmed, 8 Dec).
+      const announced = pendingNames.length
+        ? rankItems(search, pendingNames, (name) => [name], { limit: 6, fuzzy: true }).map((entry) => entry.item)
+        : [];
+      const lead = announced.length
+        ? `<p class="nearest-note" role="status">${sectionName ? `الخدمة دي معلنة في ${escapeHTML(sectionName)}` : "الخدمة دي معلنة عندنا"} ولسه بتتجهّز:</p>`
+        : `<div class="empty-state"><strong>مفيش حاجة بالاسم ده</strong><p>${sectionName ? `مفيش خدمة مطابقة في ${escapeHTML(sectionName)}.` : ""} جرّب كلمة تانية، أو اختار قسم من الأقسام:</p></div>`;
+      const soonCard = announced.length ? soonState("service", announced) : pendingNote;
+      const chips = suggestionChips();
+      return `${lead}${soonCard}${chips ? `<div class="grp-bar grp-bar-flat">${chips}</div>` : ""}<button class="btn btn-outline" data-action="clear-search">امسح البحث</button>`;
     }
     // Nothing here yet: one deliberate line where the list would have been, never an error state.
     return pendingNote || soonState("section");
@@ -1054,7 +1085,7 @@ function orderCard(order) {
   return `
     <article class="order-card" id="order-${escapeHTML(order.id)}">
       <div class="oc-head" data-theme="${escapeHTML(orderIconKey(order))}"><span class="oc-ico">${icon(sectorIconSvg(orderIconKey(order)))}</span>
-        <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">#${escapeHTML(String(order.ref).replace(/^[A-Za-z]+-/, ""))}</bdi>` : ""}</span></div>
+        <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">${escapeHTML(String(order.ref))}</bdi>` : ""}</span></div>
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
       ${orderRefRow(order)}
       ${paymentLine(order)}
@@ -2330,7 +2361,7 @@ function cartPanel(category) {
         <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}
       <div class="cart-subtotal"><span>إجمالي المنتجات</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div>
       <div class="cart-subtotal"><span>التوصيل (نقدًا للمندوب عند الاستلام)</span><strong>${fee ? escapeHTML(formatEGP(fee)) : "بدون رسوم"}</strong></div>
-      <div class="cart-subtotal"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(subtotal + fee))}</strong></div></div>`;
+      ${groups.size > 1 ? `<div class="cart-subtotal"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(subtotal + fee))}</strong></div>` : ""}</div>`;
   }).join("");
   const grand = lines.reduce((sum, row) => sum + row.total, 0) + [...groups.keys()].reduce((sum, id) => sum + merchantFee(id), 0);
   return `<div class="cart-panel" id="cart-${category}" data-cart-category="${category}"><h3>سلتك</h3>${blocks}
@@ -3945,6 +3976,8 @@ function render() {
   `;
   // A render must never look like a wiped form: put back whatever the customer already typed.
   restoreDrafts(root);
+  // Consent is the customer's own tick: a restored draft never carries it, and the submit waits for it.
+  gateConsent(root);
   // The captcha widget lives inside the auth modal, so it is mounted after every render that could show it.
   mountTurnstile();
   document.body.classList.toggle("has-bnav", Boolean(root.querySelector(".bnav")));
