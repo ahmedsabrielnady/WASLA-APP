@@ -1891,6 +1891,11 @@ body:has(.cart-bar) #toast { bottom: 90px; }
 .oc-main { display: grid; gap: 2px; min-width: 0; }
 .oc-title { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--ds-ink); overflow-wrap: anywhere; }
 .oc-sub { font-size: 12.5px; color: var(--ds-muted); }
+/* One order, several lines: the customer reads every صنف under the same order number. */
+.oc-items { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.oc-items li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ds-ink); }
+.oc-items li small { color: var(--ds-muted); font-size: 12px; }
+.oc-items li b { font-weight: 600; white-space: nowrap; }
 .oc-ref { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .oc-side { display: grid; justify-items: end; gap: 6px; }
 .oc-price { font-size: 15.5px; font-weight: 800; white-space: nowrap; }

@@ -699,21 +699,30 @@ export const dataApi = {
 
     // Optional columns exist only after the draft migrations (quote acceptance, product category
     // snapshot). Older schemas drop them one at a time and keep the base columns.
-    const optional = { quote: true, category: true, preferred: true, name: true };
+    // A cart is one order now, so an order carries its lines: order_items comes with the order itself.
+    const optional = { quote: true, category: true, preferred: true, name: true, items: true };
+    const itemsSelect = "order_items(product_name,quantity,unit_price_egp,line_total_egp,weight_g)";
+    const withItems = (rows) => {
+      (Array.isArray(rows) ? rows : []).forEach((order) => {
+        if (Array.isArray(order.order_items)) { order.items = order.order_items; delete order.order_items; }
+      });
+      return rows;
+    };
     for (let attempt = 0; attempt < 6; attempt += 1) {
-      const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : "", optional.name ? "product_name" : ""].filter(Boolean).join(",");
+      const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : "", optional.name ? "product_name" : "", optional.items ? itemsSelect : ""].filter(Boolean).join(",");
       try {
-        return await attachVehicleDetails(await attachProductNames(await loadAll(select), session.access_token), session.access_token);
+        return await attachVehicleDetails(await attachProductNames(withItems(await loadAll(select)), session.access_token), session.access_token);
       } catch (error) {
         const message = String(error?.message);
         if (optional.preferred && /preferred_at/.test(message)) optional.preferred = false;
         else if (optional.name && /product_name/.test(message)) optional.name = false;
+        else if (optional.items && /order_items|product_name|unit_price_egp|line_total_egp|weight_g/.test(message)) optional.items = false;
         else if (optional.category && /product_category/.test(message)) optional.category = false;
         else if (optional.quote && /quote_price_egp|quote_version/.test(message)) optional.quote = false;
         else throw error;
       }
     }
-    return attachVehicleDetails(await attachProductNames(await loadAll(base), session.access_token), session.access_token);
+    return attachVehicleDetails(await attachProductNames(withItems(await loadAll(base)), session.access_token), session.access_token);
   },
 
   async getOrder(orderId) {
@@ -1039,16 +1048,19 @@ export const dataApi = {
       return { provider, orders: [] };
     }
 
-    const orderQuery = new URLSearchParams({
-      select: "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable",
+    const providerSelect = "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable";
+    const fetchProviderOrders = (select) => request(`/rest/v1/orders?${new URLSearchParams({
+      select,
       provider_id: `eq.${provider.id}`,
       order: "created_at.desc",
       limit: "100"
-    });
-    const orders = await request(`/rest/v1/orders?${orderQuery}`, {
-      token: session.access_token
-    });
+    })}`, { token: session.access_token });
+    // One order carries several lines now; the merchant reads them under the order, never as separate orders.
+    let orders;
+    try { orders = await fetchProviderOrders(providerSelect + ",order_items(product_name,quantity,unit_price_egp,line_total_egp,weight_g)"); }
+    catch { orders = await fetchProviderOrders(providerSelect); }
     const list = Array.isArray(orders) ? orders : [];
+    list.forEach((order) => { if (Array.isArray(order.order_items)) { order.items = order.order_items; delete order.order_items; } });
     const ids = [...new Set(list.map((o) => o.product_id).filter((id) => id != null).map(Number).filter(Number.isInteger))];
     if (ids.length) {
       try {

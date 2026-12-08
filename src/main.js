@@ -185,7 +185,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 121;
+export const BUILD_ID = 122;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1138,13 +1138,34 @@ function orderRefBanner() {
     </div>`;
 }
 
+// سلة العميل بقت طلب واحد: الطلب بيحمل سطوره في order_items، فالكارت لازم يعرضهم كلهم مرة واحدة.
+function orderLinesOf(order) {
+  return Array.isArray(order?.items) ? order.items.filter((line) => line && line.product_name) : [];
+}
+function orderTitle(order) {
+  const lines = orderLinesOf(order);
+  if (lines.length > 1) return `${lines.length} أصناف`;
+  return orderItemName(order);
+}
+function orderLinesBlock(order) {
+  const lines = orderLinesOf(order);
+  if (lines.length < 2) return "";
+  return `<ul class="oc-items">${lines.map((line) => {
+    const grams = Number(line.weight_g);
+    const qty = grams > 0 ? formatWeight(grams) : `× ${Number(line.quantity) || 1}`;
+    const total = Number(line.line_total_egp);
+    return `<li><span>${escapeHTML(String(line.product_name))} <small>${escapeHTML(String(qty))}</small></span>${Number.isFinite(total) ? `<b>${escapeHTML(formatEGP(total))}</b>` : ""}</li>`;
+  }).join("")}</ul>`;
+}
+
 function orderCard(order) {
   const price = order.price_egp === null ? (order.status === "quoted" ? "بانتظار موافقتك" : "السعر يتحدد بالاتفاق") : formatEGP(order.price_egp);
   return `
     <article class="order-card" id="order-${escapeHTML(order.id)}">
       <div class="oc-head" data-theme="${escapeHTML(orderIconKey(order))}"><span class="oc-ico">${icon(sectorIconSvg(orderIconKey(order)))}</span>
-        <div class="oc-main"><strong class="oc-title">${escapeHTML(orderItemName(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">${escapeHTML(String(order.ref))}</bdi>` : ""}</span></div>
+        <div class="oc-main"><strong class="oc-title">${escapeHTML(orderTitle(order))}</strong><span class="oc-sub">${escapeHTML(shortWhen(order.created_at))}${order.ref ? ` · <bdi dir="ltr" class="oc-ref">${escapeHTML(String(order.ref))}</bdi>` : ""}</span></div>
         <div class="oc-side"><strong class="oc-price">${escapeHTML(price)}</strong><span class="status-pill st-${escapeHTML(order.status)}"><i></i>${escapeHTML(statusLabel(order.status))}</span></div></div>
+      ${orderLinesBlock(order)}
       ${orderRefRow(order)}
       ${paymentLine(order)}
       ${order.sector === "store" && Number(order.delivery_fee_egp) > 0 ? `<p class="order-detail"><b>التوصيل:</b> ${escapeHTML(formatEGP(order.delivery_fee_egp))} نقدًا للمندوب عند الاستلام</p>` : ""}
@@ -3205,10 +3226,15 @@ function merchantOrderCard(order) {
   const total = Number(order.price_egp);
   const qty = Number(order.quantity) || 1;
   const name = order.product_name || "منتج";
+  const lines = orderLinesOf(order);
+  // One order, several lines: the merchant reads every صنف under the same order number.
+  const itemsHtml = lines.length > 1
+    ? lines.map((line) => `<div class="mo-item"><span>${escapeHTML(String(line.product_name))} × ${escapeHTML(String(Number(line.quantity) || 1))}</span><strong>${escapeHTML(formatEGP(Number(line.line_total_egp) || 0))}</strong></div>`).join("")
+    : `<div class="mo-item"><span>${escapeHTML(name)} × ${escapeHTML(String(qty))}</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div>`;
   const chips = [10, 20, 30].map((minutes) => `<button type="button" class="mo-prep-chip ${Number(pick) === minutes ? "is-active" : ""}" data-action="prep-pick" data-order-id="${escapeHTML(order.id)}" data-minutes="${minutes}">${minutes} د</button>`).join("");
   return `<article class="mo-card" data-order-id="${escapeHTML(order.id)}">
     <div class="mo-head"><strong dir="ltr">#${escapeHTML(String(order.ref || "").replace(/^[A-Za-z]+-/, ""))}</strong><span class="mo-when">${escapeHTML(shortWhen(order.created_at))}</span></div>
-    <div class="mo-items"><div class="mo-item"><span>${escapeHTML(name)} × ${escapeHTML(String(qty))}</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div></div>
+    <div class="mo-items">${itemsHtml}</div>
     ${order.address ? `<p class="mo-addr">${escapeHTML(String(order.address).slice(0, 120))}</p>` : ""}
     <div class="mo-total"><span>الدفع عند الاستلام</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div>
     <div class="mo-prep" role="group" aria-label="وقت التجهيز"><span>وقت التجهيز</span>${chips}</div>
@@ -6969,8 +6995,11 @@ root.addEventListener("submit", async (event) => {
         persistCart(category);
         try { state.myOrders = await dataApi.getMyOrders(state.user.id); } catch { /* refreshed on next load */ }
         try { state.products = await dataApi.getProducts(); } catch { /* keep current list */ }
-        const count = Array.isArray(placed) ? placed.length : 0;
-        showToast(`تم استلام ${count} طلب (طلب لكل متجر/صنف). الدفع عند الاستلام.`, "success");
+        const rows = Array.isArray(placed) ? placed : [];
+        const firstRef = rows[0]?.out_ref ? String(rows[0].out_ref) : "";
+        showToast(rows.length > 1
+          ? `تم استلام ${rows.length} طلبات (طلب لكل متجر). الدفع عند الاستلام.`
+          : `تم استلام طلبك${firstRef ? ` رقم ${firstRef}` : ""}. الدفع عند الاستلام.`, "success");
         state.view = "orders"; state.activeSector = null;
       });
       render();
