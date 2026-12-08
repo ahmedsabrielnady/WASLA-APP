@@ -1715,6 +1715,10 @@ html[data-theme=dark] .aisle-tile.is-active { background: var(--ds-brand); borde
 .prov-wrap { display: grid; gap: 14px; }
 .prov-wrap > .page-panel, .prov-wrap > section { margin: 0; }
 .prov-wrap .provider-page { gap: 14px; }
+/* 58vh was meant to keep a short page from looking cramped, but on a provider screen it is just white
+   space under the last card: 304px at 1440x900, and the 396px the founder measured on his screen. The
+   provider area is a stack of panels, so each panel sizes to its own content instead. */
+.prov-wrap > .page-panel { min-height: 0; }
 .prov-wrap .sh { margin: 0; }
 .prov-wrap .sh p { max-width: 68%; }
 .prov-wrap .eyebrow, .prov-wrap .section-heading .eyebrow { color: var(--th); font-weight: 800; }
