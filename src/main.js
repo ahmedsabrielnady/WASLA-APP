@@ -184,7 +184,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 108;
+export const BUILD_ID = 109;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -6885,14 +6885,12 @@ root.addEventListener("submit", async (event) => {
       }
       const courierNote = String(values.courier_note ?? "").trim().slice(0, 120);
       const pickupSlot = String(values.pickup_slot ?? "").trim();
-      const pickupNote = pickupSlot ? `ميعاد الاستلام المطلوب: ${formatAppointment(pickupSlot)}` : "";
       let placed = [];
       await runWithBusyState(state, async () => {
         render();
         await dataApi.acceptRequiredConsents();
         try {
-          const orderNote = [pickupNote, courierNote ? `ملاحظة للمندوب: ${courierNote}` : ""].filter(Boolean).join(" — ");
-          placed = await dataApi.placeCartOrder(lines, addr, orderNote || null);
+          placed = await dataApi.placeCartOrder(lines, addr, courierNote ? `ملاحظة للمندوب: ${courierNote}` : null, pickupSlot || null);
         } catch (error) {
           // Same customer, same product, same quantity inside two minutes: the order already went through.
           // Send him to his orders with the number of the first one instead of letting him send it twice.

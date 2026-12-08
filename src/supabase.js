@@ -2405,7 +2405,7 @@ export const dataApi = {
     catch { return null; }
   },
 
-  async placeCartOrder(lines, address, notes) {
+  async placeCartOrder(lines, address, notes, preferredAt) {
     assertLiveWritesAllowed("طلب منتجات");
     const clean = (Array.isArray(lines) ? lines : []).map((line) => {
       const out = { product: Number(line.product) };
@@ -2422,7 +2422,7 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
     return request("/rest/v1/rpc/place_cart_order", {
       method: "POST", token: session.access_token,
-      body: { p_lines: clean, p_address: a, p_notes: String(notes || "").trim().slice(0, 300) || null, p_source: "web" }
+      body: { p_lines: clean, p_address: a, p_notes: String(notes || "").trim().slice(0, 300) || null, p_source: "web", p_preferred_at: preferredAt || null }
     });
   },
 
