@@ -183,7 +183,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 73;
+export const BUILD_ID = 74;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -411,17 +411,25 @@ function comingSoonPanel(title, capability = "coming-soon") {
 
 // A section, a shelf group or a service with nothing in it yet says one warm line where the list would
 // have been (Ahmed, 8 Dec): deliberate, never an error, an empty list or a spinner. No dates, no promises.
+// A service section with several unavailable services names them on their own lines rather than in one
+// long sentence.
 function soonState(kind = "section", label = "") {
-  const named = String(label || "").trim();
+  const names = (Array.isArray(label) ? label : [label]).map((n) => String(n || "").trim()).filter(Boolean);
   const copy = kind === "group"
-    ? { title: named || "قريبًا هنا", body: "الرف ده لسه بيتجهّز، وباقي الرفوف مفتوحة ومستنياك." }
+    ? { title: names[0] || "قريبًا هنا", body: "الرف ده لسه بيتجهّز، وباقي الرفوف مفتوحة ومستنياك." }
     : kind === "service"
-      ? { title: named || "قريبًا هنا", body: "بنجهّز الخدمة دي، وباقي الخدمات شغالة ومستنياك." }
+      ? {
+        title: names.length && names.length <= 2 ? names.join("، ") : "الخدمات دي لسه بتتجهّز",
+        body: names.length > 2 ? "بنجهّزها دلوقتي، وباقي الأقسام مفتوحة ومستنياك." : "بنجهّز الخدمة دي، وباقي الأقسام مفتوحة ومستنياك."
+      }
       : { title: "القسم ده لسه بيتجهّز", body: "بنجهّز القسم ده على أصوله، وباقي الأقسام مفتوحة ومستنياك." };
+  const list = kind === "service" && names.length > 2
+    ? `<ul class="soon-list">${names.map((n) => `<li>${escapeHTML(n)}</li>`).join("")}</ul>`
+    : "";
   return `<div class="soon-state" role="status">
     <span class="soon-tag">قريبًا</span>
     <strong>${escapeHTML(copy.title)}</strong>
-    <p>${escapeHTML(copy.body)}</p>
+    <p>${escapeHTML(copy.body)}</p>${list}
   </div>`;
 }
 
@@ -537,7 +545,7 @@ function serviceCards(onlySector = null) {
     .filter((item) => item && item.active !== false && item.public_orderable !== true && canRequestService(item) && (!onlySector || item.sector === onlySector))
     .map((item) => item.name)
     .filter(Boolean);
-  const pendingNote = pendingNames.length ? soonState("service", pendingNames.join("، ")) : "";
+  const pendingNote = pendingNames.length ? soonState("service", pendingNames) : "";
 
   if (!filtered.length) {
     const sectionName = onlySector ? sectorLabel(onlySector) : "";

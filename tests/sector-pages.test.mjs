@@ -47,3 +47,12 @@ test("a shelf group with no products shows «قريبًا» in place of the list
   // The shelf keeps its tiles and its header even when it has nothing on it yet.
   assert.doesNotMatch(panel, /if \(!all\.length && !ss\) return ""/);
 });
+
+test("a service section with several unavailable services names each one on its own line", () => {
+  const fn = main.slice(main.indexOf("function soonState"), main.indexOf("function soonSectorBody"));
+  assert.match(fn, /Array\.isArray\(label\)/);
+  assert.match(fn, /class="soon-list"/);
+  assert.match(main, /soonState\("service", pendingNames\)/);
+  // A service the customer can order must never be named as coming soon.
+  assert.match(main, /item\.public_orderable !== true/);
+});
