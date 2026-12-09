@@ -3320,6 +3320,12 @@ html { scroll-padding-bottom: 200px; }
 /* A shelf with two or three cards must not leave half a desktop row empty: the strip centres its cards
    while they fit, and stays a plain scroller the moment they do not. */
 .hm-shelf .picked-strip { justify-content: safe center; }
+/* A shelf whose cards do not fill a desktop row shrinks its own band to the cards instead of
+   leaving a wide empty box around them. Six or more cards, and the «قريبًا» state, keep the
+   full-width band. */
+@media (min-width: 900px) {
+  .hm-shelf:not(:has(.picked-strip > .product-card:nth-child(6))):not(:has(.hm-shelf-soon)) { width: fit-content; max-width: 100%; margin-inline: auto; }
+}
 /* The floating cart bar is fixed over the page, so the home page keeps room under its last row instead
    of letting the bar sit on a price. */
 .hm-tail { height: 96px; }
