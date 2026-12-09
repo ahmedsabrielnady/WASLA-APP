@@ -26,8 +26,8 @@ test("the provider can read his own channel", () => {
 
 test("the banner states the cost and points at the number field", () => {
   const html = merchantPhoneBanner();
-  assert.match(html, /مفيش رقم واتساب مسجل/);
-  assert.match(html, /بيضيع عليك البيع/);
+  assert.match(html, /مفيش رقم موبايل مسجل/);
+  assert.match(html, /نكلمك لو الطلب محتاج متابعة/);
   assert.match(html, /data-action="phone-open"/);
 });
 

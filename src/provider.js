@@ -169,7 +169,7 @@ function pendingOnboarding(provider, tg, disabled) {
     '<p class="ops-muted">كل تنبيه طلب بيوصل على تيليجرام، والخطوة دقيقتين. تقدر تكمل من غيرها، بس هتفتح الصفحة بنفسك عشان تشوف الطلبات الجديدة.</p>' +
     linkBlock +
     '</section>' +
-    '<div class="geo-card geo-phone"><label>رقم واتساب للتواصل (بنكلمك عليه لو الطلب اتأخر)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (disabled ? " disabled" : "") + '>حفظ الرقم</button></div>' +
+    '<div class="geo-card geo-phone"><label>رقم موبايل للتواصل (بنكلمك عليه لو الطلب اتأخر)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (disabled ? " disabled" : "") + '>حفظ الرقم</button></div>' +
     '<div class="empty-state"><strong>' + (provider.approved ? "حسابك غير نشط حاليًا" : "حسابك بانتظار مراجعة الإدارة") + '</strong><p>لن تظهر لك طلبات العملاء قبل اعتماد ملفك وتفعيل حسابك من إدارة وصلة.</p></div>' +
     '</section>';
 }
@@ -188,7 +188,7 @@ export function launchOfferBanner() {
 // Telegram alert cannot reach him and the owner has no chat to open. Not blocking, but it stays.
 export function merchantPhoneBanner() {
   return '<div class="tg-banner phone-banner" role="status">' +
-    '<p>مفيش رقم واتساب مسجل. من غيره الطلبات الجديدة مش بتوصلك غير لما تفتح الصفحة، وده بيضيع عليك البيع.</p>' +
+    '<p>مفيش رقم موبايل مسجل. سجّله عشان نكلمك لو الطلب محتاج متابعة.</p>' +
     '<button class="btn btn-primary btn-small" type="button" data-action="phone-open">سجّل رقمك</button></div>';
 }
 
