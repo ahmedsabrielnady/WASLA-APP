@@ -185,7 +185,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 127;
+export const BUILD_ID = 128;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2046,7 +2046,7 @@ function merchantProductsSection() {
       <form class="delivery-fee-form" data-form="merchant-delivery-fee" novalidate>
         <p class="muted">رسوم التوصيل النقدي: الرقم ده يظهر للعميل في السلة ويُدفع نقدًا للمندوب عند الاستلام. مش بيدخل حساب وصلة ولا عمولة وصلة.</p>
         <label>رسوم التوصيل بالجنيه<input name="fee" type="number" min="0" max="500" step="1" value="${Number(state.providerRecord?.delivery_fee_egp) || 0}" required></label>
-        ${Number(state.providerRecord?.delivery_fee_egp) > 0 ? "" : '<p class="muted ret-note">رسوم التوصيل دلوقتي صفر، يعني العميل هيشوف «بدون رسوم» ومش هيدفع حاجة للمندوب.</p>'}
+        ${Number(state.providerRecord?.delivery_fee_egp) > 0 ? "" : '<p class="muted ret-note">رسوم التوصيل دلوقتي صفر، يعني العميل هيشوف «الرسوم بالاتفاق» والرسوم بتتحدد معاك.</p>'}
         <button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ رسوم التوصيل</button>
       </form>
       <form class="delivery-fee-form" data-form="merchant-delivery-mode" novalidate>
@@ -2502,7 +2502,7 @@ function cartPanel(category) {
         <span class="cl-price">${escapeHTML(formatEGP(row.total))}</span>
         <button class="cl-del" type="button" aria-label="حذف" data-action="cart-remove" data-category="${category}" data-product="${escapeHTML(row.product.id)}" data-key="${k}">${trash}</button></div>`; }).join("")}
       <div class="cart-subtotal"><span>إجمالي المنتجات</span><strong>${escapeHTML(formatEGP(subtotal))}</strong></div>
-      <div class="cart-subtotal"><span>التوصيل (نقدًا للمندوب عند الاستلام)</span><strong>${fee === null ? "بنجهّز الإجمالي…" : fee > 0 ? escapeHTML(formatEGP(fee)) : "بدون رسوم"}</strong></div>
+      <div class="cart-subtotal"><span>التوصيل (نقدًا للمندوب عند الاستلام)</span><strong>${fee === null ? "بنجهّز الإجمالي…" : fee > 0 ? escapeHTML(formatEGP(fee)) : "الرسوم بالاتفاق"}</strong></div>
       ${groups.size > 1 ? `<div class="cart-subtotal"><span>الإجمالي</span><strong>${fee === null ? "—" : escapeHTML(formatEGP(subtotal + fee))}</strong></div>` : ""}</div>`;
   }).join("");
   const grand = quoteReady ? Number(quote.data.grand_total) : null;
@@ -2671,7 +2671,7 @@ function cartBar(category) {
   // A number here that the order will not charge is worse than no number at all.
   const quote = cartQuoteFor(category);
   const feeNote = quote.status === "ready"
-    ? (Number(quote.data.delivery_total) > 0 ? `شامل توصيل ${formatEGP(quote.data.delivery_total)}` : "بدون رسوم توصيل")
+    ? (Number(quote.data.delivery_total) > 0 ? `شامل توصيل ${formatEGP(quote.data.delivery_total)}` : "رسوم التوصيل بالاتفاق")
     : quote.status === "error" ? "تعذر حساب السلة" : "بنجهّز الإجمالي…";
   const total = quote.status === "ready" ? formatEGP(quote.data.grand_total) : "—";
   return `<a class="cart-bar" href="./" data-action="open-cart"><span><b>عرض السلة · ${count}</b><small>${escapeHTML(feeNote)}</small></span><strong>${escapeHTML(total)}</strong></a>`;
@@ -2824,7 +2824,7 @@ function storePageView() {
   return `<section class="page-panel store-panel" id="store-page" data-store-slug="${escapeHTML(m.store_slug)}">
     <div class="sector-back"><button class="back-link" type="button" data-action="home">› الرئيسية</button><span class="crumb-here">${escapeHTML(m.display_name)}</span></div>
     ${storeHeadCard(m.display_name, true)}
-    <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "توصيل بدون رسوم"}</span><span>الدفع عند الاستلام</span><span>${(() => { const rs = state.ratingStats?.byMerchant?.[String(m.id)]; return rs && rs.n ? `★ ${escapeHTML(String(rs.avg))} من ٥ · ${escapeHTML(String(rs.n))} تقييم` : (mine ? "لسه محدش قيّم متجرك" : "لسه مفيش تقييمات"); })()}</span></div>
+    <div class="store-meta-row"><span>${fee ? "توصيل " + escapeHTML(formatEGP(fee)) : "رسوم التوصيل بالاتفاق"}</span><span>الدفع عند الاستلام</span><span>${(() => { const rs = state.ratingStats?.byMerchant?.[String(m.id)]; return rs && rs.n ? `★ ${escapeHTML(String(rs.avg))} من ٥ · ${escapeHTML(String(rs.n))} تقييم` : (mine ? "لسه محدش قيّم متجرك" : "لسه مفيش تقييمات"); })()}</span></div>
     ${storeShareRow(m.store_slug, m.display_name)}
     ${list.length ? groups : (mine
       ? '<div class="empty-state"><strong>لسه مضفتش منتجات</strong><p>ضيف أول منتج وهيبان هنا على لينك متجرك على طول.</p><button class="btn btn-primary" type="button" data-action="goto-merchant-products">ضيف أول منتج</button></div>'
@@ -2889,7 +2889,7 @@ function pagedRows(key, list, render) {
 function deliveryFeeLabel(item) {
   if (item.promo_applied) return "مجاني (عرض)";
   if (item.customer_fee_egp > 0) return `رسوم التوصيل ${formatEGP(item.customer_fee_egp)}`;
-  return "مجاني للعميل";
+  return "الرسوم بالاتفاق";
 }
 
 function deliveryPromoBanner() {
@@ -3768,7 +3768,7 @@ function supportOrderRow(order, key) {
   const meta = [
     order.ageMin === null || order.ageMin === undefined ? "" : `اتعمل ${ageText(order.ageMin)}`,
     order.due > 0 ? `المطلوب عند الاستلام ${formatEGP(order.due)}` : "",
-    order.fee === null || order.fee === undefined ? "" : (order.fee > 0 ? `التوصيل ${formatEGP(order.fee)}` : "التوصيل بدون رسوم")
+    order.fee === null || order.fee === undefined ? "" : (order.fee > 0 ? `التوصيل ${formatEGP(order.fee)}` : "رسوم التوصيل بالاتفاق")
   ].filter(Boolean);
   return `<div class="sup-order">
     <div class="sup-order-top"><strong dir="ltr">#${escapeHTML(String(order.ref || "").replace(/^[A-Za-z]+-/, ""))}</strong><span class="status-pill st-${escapeHTML(status)}"><i></i>${escapeHTML(statusLabel(status))}</span></div>
@@ -3780,7 +3780,7 @@ function supportOrderRow(order, key) {
 
 function supportCaseBody(view) {
   const fees = view.key === "fees" && view.fees.length
-    ? `<ul class="sup-fee-list">${view.fees.map((f) => `<li><span>${escapeHTML(f.name)}</span><strong>${f.fee > 0 ? escapeHTML(formatEGP(f.fee)) : "بدون رسوم"}</strong></li>`).join("")}</ul>`
+    ? `<ul class="sup-fee-list">${view.fees.map((f) => `<li><span>${escapeHTML(f.name)}</span><strong>${f.fee > 0 ? escapeHTML(formatEGP(f.fee)) : "بالاتفاق"}</strong></li>`).join("")}</ul>`
     : "";
   const login = view.needsLogin
     ? '<button type="button" class="btn btn-primary btn-small" data-action="support-login">سجّل الدخول</button>'
