@@ -25,7 +25,7 @@ test("a guest gets the case list and the fee answer, but no orders and no ticket
   const fees = S.buildSupportCase("fees", { signedIn: false, storeFees: [{ display_name: "بقالة النور", delivery_fee_egp: 0 }], now: NOW });
   assert.equal(fees.needsLogin, false);
   assert.ok(fees.lines.some((l) => l.includes("بقالة النور")));
-  assert.ok(fees.lines.some((l) => l.includes("بدون رسوم")));
+  assert.ok(fees.lines.some((l) => l.includes("بالاتفاق")));
 
   for (const key of ["where", "cancel", "return", "merchant", "payment"]) {
     const view = S.buildSupportCase(key, { signedIn: false, orders: [order()], now: NOW });

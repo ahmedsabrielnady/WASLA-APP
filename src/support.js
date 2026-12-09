@@ -78,17 +78,17 @@ export function buildSupportCase(key, ctx = {}) {
     const free = stores.filter((s) => !(Number(s.delivery_fee_egp) > 0));
     const paid = stores.filter((s) => Number(s.delivery_fee_egp) > 0);
     base.lines.push("رسوم التوصيل بيحددها كل متجر، وبتظهر في السلة قبل ما تأكد الطلب، وبتتدفع كاش للمندوب عند الاستلام.");
-    base.lines.push("بتبقى «بدون رسوم» لما المتجر يحدد الرسوم صفر.");
+    base.lines.push("لو المتجر لسه محددش رقم، الرسوم بتبقى بالاتفاق معاه.");
     base.fees = stores.map((s) => ({ name: String(s.display_name), fee: Number(s.delivery_fee_egp) || 0 }));
     if (stores.length) {
       if (paid.length) base.lines.push(`المتاجر اللي ليها رسوم دلوقتي: ${paid.map((s) => `${s.display_name} (${formatEGP(Number(s.delivery_fee_egp))})`).join("، ")}.`);
-      if (free.length) base.lines.push(`بدون رسوم توصيل دلوقتي: ${free.map((s) => s.display_name).join("، ")}.`);
+      if (free.length) base.lines.push(`الرسوم بالاتفاق دلوقتي: ${free.map((s) => s.display_name).join("، ")}.`);
     } else {
       base.lines.push("مش قادرين نحمّل رسوم المتاجر دلوقتي. الرسوم الأكيدة بتظهر في السلة.");
     }
     if (signedIn) {
       const lastStore = all.find((o) => o.sector === "store" && o.fee !== null);
-      if (lastStore) base.lines.push(`آخر طلب متجر ليك (${lastStore.ref}): ${lastStore.fee > 0 ? "رسوم التوصيل " + formatEGP(lastStore.fee) : "بدون رسوم توصيل"}.`);
+      if (lastStore) base.lines.push(`آخر طلب متجر ليك (${lastStore.ref}): ${lastStore.fee > 0 ? "رسوم التوصيل " + formatEGP(lastStore.fee) : "رسوم التوصيل بالاتفاق"}.`);
     }
     return base;
   }
