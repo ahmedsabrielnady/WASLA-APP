@@ -185,7 +185,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 124;
+export const BUILD_ID = 125;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1516,7 +1516,7 @@ function notificationInfoLine(notification) {
 const NOTIFICATION_TEXT = {
   provider_signup: "مقدم خدمة جديد سجل بكود دعوة ومستني موافقة.",
   provider_approved: "مقدم خدمة اتوافق عليه.",
-  provider_no_phone: "سجل رقم واتساب عشان الطلبات الجديدة توصلك في وقتها.",
+  provider_no_phone: "سجل رقم موبايلك عشان نكلمك لو الطلب محتاج متابعة.",
   provider_rejected: "مقدم خدمة اترفض.",
   order_status: "حالة طلبك اتغيرت. افتح الطلب لتشوف التفاصيل.",
   support_reply: "فريق وصلة رد على رسالتك.",
@@ -3285,7 +3285,7 @@ function merchantOrderCard(order) {
     ${order.address ? `<p class="mo-addr">${escapeHTML(String(order.address).slice(0, 120))}</p>` : ""}
     <div class="mo-total"><span>الدفع عند الاستلام</span><strong>${escapeHTML(formatEGP(Number.isFinite(total) ? total : 0))}</strong></div>
     <div class="mo-prep" role="group" aria-label="وقت التجهيز"><span>وقت التجهيز</span>${chips}</div>
-    ${state.telegramLinked === true ? "" : '<div class="mo-no-channel" role="status"><p>الطلب ده مش هيوصلك عليه تنبيه: مفيش تيليجرام مربوط ومفيش رقم واتساب مسجل. اربط تيليجرام من هنا في دقيقة.</p><button class="btn btn-primary btn-small" type="button" data-action="link-telegram-open">اربط تيليجرام الآن</button></div>'}
+    ${state.telegramLinked === true ? "" : '<div class="mo-no-channel" role="status"><p>الطلب ده مش هيوصلك عليه تنبيه: مفيش تيليجرام مربوط. اربط تيليجرام من هنا في دقيقة.</p><button class="btn btn-primary btn-small" type="button" data-action="link-telegram-open">اربط تيليجرام الآن</button></div>'}
     <div class="mo-actions">
       <button class="btn btn-primary" type="button" data-action="store-respond" data-accept="yes" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>اقبل الطلب</button>
       <button class="btn btn-outline" type="button" data-action="store-respond" data-accept="no" data-order-id="${escapeHTML(order.id)}" ${state.providerSaving || CONFIG.isPublicPreview ? "disabled" : ""}>معتذر</button>
@@ -3548,8 +3548,8 @@ function joinView() {
     <span class="eyebrow">الانضمام إلى وصلة</span>
     <h1>سجل شغلك في وصلة</h1>
     ${launchOfferBanner()}
-    <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، وفريق وصلة يعتمد حسابك، وبعدها الطلبات توصلك على تيليجرام أو واتساب.</p>
-    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>فريق وصلة يعتمد الحساب ويحدد سعر الخدمة.</li><li>اربط تيليجرام أو سجل رقم واتساب عشان كل طلب جديد يوصلك في وقته.</li></ol>
+    <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، وفريق وصلة يعتمد حسابك، وبعدها الطلبات توصلك على تيليجرام.</p>
+    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>فريق وصلة يعتمد الحساب ويحدد سعر الخدمة.</li><li>اربط تيليجرام عشان كل طلب جديد يوصلك في وقته، وسجل رقمك عشان نكلمك لو الطلب محتاج متابعة.</li></ol>
     ${body}
     <button class="btn btn-outline btn-block" type="button" data-action="home">رجوع للرئيسية</button>
   </section>`;
