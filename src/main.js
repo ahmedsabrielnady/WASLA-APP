@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 135;
+export const BUILD_ID = 136;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1406,7 +1406,7 @@ function clinicSection() {
           <option value="">اختر الطبيب</option>
           ${state.doctors.map((d) => `<option value="${escapeHTML(d.id)}" ${d.id === state.clinicDoctorId ? "selected" : ""}>${escapeHTML(d.display_name)}${d.specialty ? " - " + escapeHTML(d.specialty) : ""}${d.clinic_fee_egp ? " - " + escapeHTML(formatEGP(d.clinic_fee_egp)) : ""}</option>`).join("")}
         </select></label>
-        ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))} (الدفع في العيادة).</p>` : '<p class="geo-hint" data-clinic-fee>سعر الكشف لم يُحدد بعد لهذا الطبيب، والحجز مش متاح دلوقتي.</p>'; })()}
+        ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))} (الدفع في العيادة).</p>` : '<p class="geo-hint" data-clinic-fee>الحجز متاح، والدفع في العيادة.</p>'; })()}
         ${state.clinicDoctorId ? clinicLocationInfo(state.clinicDoctorId) : ""}
         <label>اليوم<input type="date" name="day" data-clinic-pick="day" value="${escapeHTML(state.clinicDay)}" min="${cairoDay(0)}" max="${cairoDay(30)}" required></label>
         <label>الموعد<select name="slot" required>
