@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 134;
+export const BUILD_ID = 135;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1102,8 +1102,10 @@ function paymentLine(order) {
   const due = Number(order.payment_due_egp);
   const st = order.payment_status || "due";
   const got = Number(order.payment_collected_egp) || 0;
+  // A clinic appointment is paid at the clinic, not on delivery: the same figure, honest wording.
+  const clinic = order.sector === "clinic";
   const text = ({
-    due: `الدفع نقدًا عند الاستلام · المستحق ${formatEGP(due)}`,
+    due: clinic ? `الدفع في العيادة · المستحق ${formatEGP(due)}` : `الدفع نقدًا عند الاستلام · المستحق ${formatEGP(due)}`,
     collected: `تم الدفع نقدًا · ${formatEGP(got)}`,
     short: `اتدفع ${formatEGP(got)} من ${formatEGP(due)} نقدًا`,
     unpaid: `مدفعتش حاجة · كان المستحق ${formatEGP(due)}`,
