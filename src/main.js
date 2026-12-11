@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 133;
+export const BUILD_ID = 134;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -4368,7 +4368,17 @@ async function ensureGuestSectorData(code) {
     if (Array.isArray(state[key])) return;
     jobs.push(fn().then((rows) => { state[key] = Array.isArray(rows) ? rows : []; }).catch(() => { state[key] = []; }));
   };
-  if (code === "clinic") fill("doctors", () => dataApi.getPublicDoctors());
+  if (code === "clinic") {
+    fill("doctors", () => dataApi.getPublicDoctors());
+    // Opening hours are public too: a visitor sees when the clinic works before he signs in.
+    if (!Object.keys(state.doctorHours || {}).length) {
+      jobs.push(dataApi.getClinicDoctorHours().then((rows) => {
+        const byProvider = {};
+        for (const row of rows || []) { (byProvider[row.provider_id] ||= []).push(row); }
+        state.doctorHours = byProvider;
+      }).catch(() => { state.doctorHours = {}; }));
+    }
+  }
   if (code === "nursing") fill("nursingItems", () => dataApi.getPublicNursingItems());
   if (code === "education") fill("courses", () => dataApi.getPublicCourses());
   if (code === "delivery") fill("deliveryAreas", () => dataApi.getDeliveryAreas());
