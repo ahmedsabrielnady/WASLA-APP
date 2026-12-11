@@ -1452,7 +1452,8 @@ section[hidden] { display: none !important; }
 .doctor-avatar svg { width: 28px; height: 28px; }
 .doctor-body { flex: 1; min-width: 0; }
 .doctor-body h3 { margin: 0; font-size: var(--t-md); font-weight: 800; }
-.doctor-spec { margin: 2px 0 12px; font-size: var(--t-sm); color: var(--ds-muted); }
+.doctor-spec { margin: 2px 0 6px; font-size: var(--t-sm); color: var(--ds-muted); }
+.doctor-hours { margin: 0 0 12px; font-size: var(--t-xs); color: var(--ds-ink); font-weight: 600; }
 .doctor-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .doctor-row .price { font-size: var(--t-lg); font-weight: 800; }
 .doctor-card .btn-primary { background: var(--th); border-color: var(--th); }

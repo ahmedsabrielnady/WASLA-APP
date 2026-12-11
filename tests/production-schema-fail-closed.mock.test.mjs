@@ -51,10 +51,10 @@ test("education, courses and nursing loaders either hide or throw into a caller 
   assert.match(main, /soft\(\(\) => dataApi\.getMyDeliveries\(\), null\)/);
 });
 
-test("clinic booking is closed unless the TEST backend is active, and shows an honest unavailable notice", () => {
+test("clinic booking renders the form and fails honestly if the database refuses the booking", () => {
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   const config = readFileSync(new URL("../src/config.js", import.meta.url), "utf8");
-  assert.match(config, /clinicBookingEnabled: ON_TEST_ALIAS/);
+  assert.match(config, /clinicBookingEnabled: true/);
   const sec = main.slice(main.indexOf("function clinicSection()"), main.indexOf("function sessionModeLabel"));
   assert.ok(sec.indexOf("clinicBookingEnabled") < sec.indexOf('data-form="clinic-book"'));
   assert.match(sec, /comingSoonPanel\("حجز العيادات", "clinic-booking-unavailable"\)/);

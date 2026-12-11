@@ -2125,6 +2125,14 @@ export const dataApi = {
     return request("/rest/v1/rpc/staff_dispatch_order", { method: "POST", token: session.access_token, body: area ? { p_order: orderId, p_area: area } : { p_order: orderId } });
   },
 
+  // Weekly clinic hours for the public doctor list. Readable signed out: it is opening hours, nothing personal.
+  async getClinicDoctorHours() {
+    try {
+      const rows = await request("/rest/v1/rpc/clinic_doctor_hours", { method: "POST", token: null, body: {} });
+      return Array.isArray(rows) ? rows : [];
+    } catch { return []; }
+  },
+
   async getClinicSlots(providerId, day) {
     if (!providerId || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) return [];
     const session = await getValidSession();

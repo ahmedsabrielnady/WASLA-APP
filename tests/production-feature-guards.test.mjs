@@ -11,8 +11,10 @@ test("receipt confirmation is limited to the test backend", () => {
   assert.match(main, /order\.status === "done" && CONFIG\.receiptConfirmEnabled/);
 });
 
-test("clinic booking (with the intake form) stays closed on production", () => {
-  assert.match(config, /clinicBookingEnabled:\s*ON_TEST_ALIAS/);
+test("clinic booking is open on both backends, and the database still owns the gate", () => {
+  // Approved by the founder on 12 Dec: booking is live. The gate is the grant on book_clinic_slot, not the bundle.
+  assert.match(config, /clinicBookingEnabled:\s*true/);
+  assert.match(api, /حجز العيادات غير مفعل حاليًا/);
 });
 
 test("loyalty config read fails soft when the RPC is missing", () => {

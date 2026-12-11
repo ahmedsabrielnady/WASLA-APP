@@ -28,8 +28,9 @@ export const CONFIG = Object.freeze({
   appCity: "شبين القناطر",
   appRegion: "القليوبية",
   isTestBackend: ON_TEST_ALIAS,
-  // Clinic booking needs book_clinic_slot, which is revoked on production on purpose. Closed there until a reviewed replacement is applied.
-  clinicBookingEnabled: ON_TEST_ALIAS,
+  // Clinic booking is open on both backends: book_clinic_slot and doctor_set_appointment_status are granted to
+  // signed-in users only, and a patient needs an account before he can hold a slot.
+  clinicBookingEnabled: true,
   // Receipt confirmation and loyalty exist only on the test backend. Production lacks confirm_order_receipt, so the button stays hidden there.
   receiptConfirmEnabled: ON_TEST_ALIAS,
   // Returns (draft policy) exist only on the test backend. Production has no returns tables or functions.

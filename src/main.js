@@ -108,6 +108,7 @@ const state = {
   sectorAvail: null,
   promoStatus: null,
   clinicFees: {},
+  doctorHours: {},
   mySchedule: null,
   trackingOrderId: "",
   trackingLoadingId: "",
@@ -185,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 129;
+export const BUILD_ID = 133;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1327,21 +1328,47 @@ function clinicHero() {
     </div>`;
 }
 
+// The weekly clinic hours as one short line per time range, e.g. «الأحد–الخميس · من 10:00 لـ 14:00».
+function clinicHoursText(providerId) {
+  const rows = (state.doctorHours || {})[providerId] || [];
+  if (!rows.length) return "";
+  const groups = [];
+  for (const row of rows) {
+    const start = String(row.start_time || "").slice(0, 5);
+    const end = String(row.end_time || "").slice(0, 5);
+    if (!start || !end) continue;
+    const key = `${start}-${end}`;
+    const found = groups.find((g) => g.key === key);
+    if (found) found.days.push(Number(row.weekday));
+    else groups.push({ key, start, end, days: [Number(row.weekday)] });
+  }
+  return groups.slice(0, 2).map((g) => {
+    const days = [...new Set(g.days)].sort((a, b) => a - b);
+    const label = days.length > 2 && days[days.length - 1] - days[0] === days.length - 1
+      ? `${WEEKDAYS_AR[days[0]]}–${WEEKDAYS_AR[days[days.length - 1]]}`
+      : days.map((d) => WEEKDAYS_AR[d]).filter(Boolean).join("، ");
+    return `${label} · من ${g.start} لـ ${g.end}`;
+  }).join(" | ");
+}
+
 function doctorCards() {
   const docs = state.doctors || [];
   const specs = [...new Set(docs.map((d) => String(d.specialty || "").trim()).filter(Boolean))];
   const shown = docs.filter((d) => !state.clinicSpec || String(d.specialty || "").trim() === state.clinicSpec);
   const chips = specs.length > 1 ? `<div class="chip-filter"><button class="chip ${state.clinicSpec ? "" : "is-active"}" data-action="clinic-spec" data-spec="">الكل</button>${specs.map((sp) => `<button class="chip ${state.clinicSpec === sp ? "is-active" : ""}" data-action="clinic-spec" data-spec="${escapeHTML(sp)}">${escapeHTML(sp)}</button>`).join("")}</div>` : "";
   const cards = shown.map((d) => {
-    const bookable = Boolean(d.clinic_fee_egp);
+    const hours = clinicHoursText(d.id);
+    // Booking is open without a fee: the price is settled at the clinic, and the slot comes from the doctor's week.
+    const bookable = Boolean(hours);
     return `
       <article class="doctor-card" data-theme="clinic">
         <div class="doctor-avatar" aria-hidden="true">${icon(ICON_SVG.user)}</div>
         <div class="doctor-body">
           <h3>${escapeHTML(d.display_name)}</h3>
-          <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}</p>
+          <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}${d.area ? ` · ${escapeHTML(d.area)}` : ""}</p>
+          <p class="doctor-hours" data-doctor-hours>${hours ? escapeHTML(hours) : "مواعيد العيادة لسه مش منشورة"}</p>
           <div class="doctor-row">
-            <strong class="price">${bookable ? escapeHTML(formatEGP(d.clinic_fee_egp)) : "السعر يتحدد بالاتفاق"}</strong>
+            <strong class="price">${d.clinic_fee_egp !== null && Number.isFinite(Number(d.clinic_fee_egp)) ? escapeHTML(formatEGP(d.clinic_fee_egp)) : "الدفع في العيادة"}</strong>
             <button class="btn btn-primary btn-small" data-action="clinic-choose" data-doctor-id="${escapeHTML(d.id)}" ${bookable ? "" : "disabled"}>${bookable ? "احجز ميعادك" : "الحجز مش متاح دلوقتي"}</button>
           </div>
         </div>
@@ -4445,7 +4472,8 @@ async function fetchCustomerData() {
     soft(() => dataApi.getMyDeliveries(), null).then((v) => { state.deliveries = v; }),
     soft(() => dataApi.getDeliveryPromo(), null).then((v) => { state.deliveryPromo = v; }),
     soft(() => dataApi.getDeliveryAreas(), []).then((v) => { state.deliveryAreas = v; }),
-    soft(() => dataApi.getDoctors(), null).then((v) => { state.doctors = v; }),
+    soft(() => dataApi.getPublicDoctors(), []).then((v) => { state.doctors = Array.isArray(v) && v.length ? v : null; }),
+    soft(async () => { const rows = await dataApi.getClinicDoctorHours(); const byProvider = {}; for (const row of rows || []) { (byProvider[row.provider_id] ||= []).push(row); } return byProvider; }, {}).then((v) => { state.doctorHours = v; }),
     soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
     soft(() => dataApi.getNursingItems(), null).then((v) => { state.nursingItems = v; }),
     soft(() => dataApi.getMyLoyalty(), null).then((v) => { state.loyalty = v; }),
