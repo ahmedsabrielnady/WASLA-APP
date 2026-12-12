@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 143;
+export const BUILD_ID = 144;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1410,9 +1410,12 @@ function teacherCards() {
       <article class="doctor-card" data-teacher-id="${escapeHTML(t.id)}">
         <div class="doctor-avatar" aria-hidden="true">${icon(ICON_SVG.user)}</div>
         <div class="doctor-body">
+          <span class="teacher-inperson">حضوري في شبين</span>
           <h3>${escapeHTML(t.display_name)}</h3>
           <p class="doctor-spec">${escapeHTML(t.teaches || "مدرس")}${t.area ? ` · ${escapeHTML(t.area)}` : ""}</p>
           <p class="doctor-hours">${hours ? escapeHTML(hours) : "مواعيد التدريس لسه مش منشورة"}</p>
+          <p class="doctor-spec">${Number(t.rating_count) > 0 && t.rating_avg !== null ? `${Number(t.rating_avg).toFixed(1)} من ٥ · ${t.rating_count} تقييم` : "جديد على وصلة"}${Number(t.price_egp) > 0 ? ` · ${escapeHTML(formatEGP(t.price_egp))} للحصة` : ""}</p>
+          <div class="doctor-row"><a class="btn btn-primary btn-small" href="/t/${escapeHTML(t.slug || "")}">صفحة المدرس</a></div>
         </div>
       </article>`;
   }).join("");
@@ -1484,6 +1487,52 @@ function safeMeetingUrl(value) {
 
 async function loadSessionLinks() {
   try { state.sessionLinks = await dataApi.getSessionLinks(); } catch { state.sessionLinks = {}; }
+}
+
+// The teacher's own page: the one link he can put in a WhatsApp status. «حضوري في شبين» comes first because
+// that is the thing an online course platform cannot say. Price, subject, stage and area are all readable
+// before anyone calls. The rating line never invents a number: with no real reviews it says «جديد على وصلة».
+function teacherPageView() {
+  if (state.teacherLoading) {
+    return '<section class="pg teacher-page"><p class="tracking-empty">بنحمّل صفحة المدرس…</p></section>';
+  }
+  const t = state.teacherPage;
+  if (!t) {
+    return `<section class="pg teacher-page">
+      <div class="empty-state"><strong>المدرس مش موجود</strong>
+      <p>الرابط ممكن يكون قديم، أو الحساب لسه مستني اعتماد وصلة.</p>
+      <button class="btn btn-primary" type="button" data-action="sector" data-sector="education">شوف كل المدرسين</button></div>
+    </section>`;
+  }
+  const hours = weeklyHoursText(t.hours);
+  const reviews = Number(t.rating_count) || 0;
+  const ratingLine = reviews > 0 && t.rating_avg !== null && t.rating_avg !== undefined
+    ? `${Number(t.rating_avg).toFixed(1)} من ٥ · ${reviews} تقييم`
+    : "جديد على وصلة";
+  const students = Number(t.students_count) || 0;
+  const price = Number(t.price_egp) > 0 ? `${formatEGP(t.price_egp)} للحصة` : "السعر يتفق عليه";
+  const sent = state.teacherRequestSent;
+  return `<section class="pg teacher-page" data-theme="education">
+    <span class="teacher-inperson">حضوري في شبين</span>
+    <h1>${escapeHTML(t.display_name)}</h1>
+    <p class="teacher-teaches">${escapeHTML(t.teaches || "مدرس")}</p>
+    <div class="teacher-facts">
+      <div><span>المنطقة</span><strong>${escapeHTML(t.area || "شبين القناطر")}</strong></div>
+      <div><span>السعر</span><strong>${escapeHTML(price)}</strong></div>
+      <div><span>المواعيد</span><strong>${hours ? escapeHTML(hours) : "لسه مش منشورة"}</strong></div>
+      <div><span>التقييم</span><strong data-teacher-rating>${escapeHTML(ratingLine)}</strong></div>
+      ${students > 0 ? `<div><span>الطلبة</span><strong>${students} طالب حضر معاه</strong></div>` : ""}
+    </div>
+    <p class="geo-hint">الدفع مع المدرس مباشرة. وصلة بتوصلك بيه وبس.</p>
+    <form data-form="teacher-request" novalidate>
+      <label>اسمك<input name="name" required minlength="2" maxlength="60" placeholder="اسمك"></label>
+      <label>رقم موبايلك<input name="phone" type="tel" inputmode="tel" dir="ltr" required placeholder="01XXXXXXXXX"></label>
+      <label>محتاج إيه<textarea name="wants" rows="3" required minlength="2" maxlength="400" placeholder="مثال: عايز دروس رياضيات لإعدادي مرتين في الأسبوع"></textarea></label>
+      <button class="btn btn-primary btn-block" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>ابعت الطلب للمدرس</button>
+    </form>
+    ${sent ? `<p class="notice" role="status">${escapeHTML(sent)}</p>` : ""}
+    <button class="btn btn-outline btn-block" type="button" data-action="sector" data-sector="education">شوف كل المدرسين</button>
+  </section>`;
 }
 
 function educationSection() {
@@ -3717,6 +3766,7 @@ function providerApplyFields() {
               </select></label>
             </div>
             <label>منطقة التدريس<input name="teacher_area" minlength="2" maxlength="120" placeholder="شبين القناطر" disabled></label>
+            <label>سعر الحصة (ج.م) <small class="form-hint">بيظهر على صفحتك، والدفع معاك مباشرة</small><input name="teacher_price" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="مثال: 100" disabled></label>
             <fieldset class="hours-box">
               <legend>مواعيد التدريس في الأسبوع</legend>
               <p class="form-hint">علّم اليوم اللي بتدرّس فيه، واكتب من ساعة لساعة. شيل العلامة لو اليوم مقفول.</p>
@@ -4170,6 +4220,17 @@ function applyRoute(route) {
     state.activeSector = route.sector || "";
     state.search = route.search || "";
     prefetchCustomerData();
+  } else if (route.view === "teacher") {
+    state.view = "teacher";
+    state.teacherSlug = String(route.teacher || "");
+    state.teacherPage = null;
+    state.teacherLoading = true;
+    dataApi.getTeacherPage(state.teacherSlug).then((row) => {
+      if (state.teacherSlug !== String(route.teacher || "")) return;
+      state.teacherPage = row;
+      state.teacherLoading = false;
+      renderIfIdle();
+    }).catch(() => { state.teacherLoading = false; renderIfIdle(); });
   } else if (route.view === "orders") {
     state.view = "orders";
     // A guest's cart lives in storage, not in an account. Load the catalogue it points at so the
@@ -4307,6 +4368,7 @@ function render() {
     : state.view === "sector" ? sectorView()
     : state.view === "support" ? supportView()
     : state.view === "join" ? joinView()
+    : state.view === "teacher" ? teacherPageView()
     : state.view === "notfound" ? notFoundView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : homeView();
@@ -6928,6 +6990,32 @@ root.addEventListener("submit", async (event) => {
       });
       render();
     }
+    if (form.dataset.form === "teacher-request") {
+      if (CONFIG.isPublicPreview) throw new Error("إرسال الطلب متوقف في نسخة المعاينة.");
+      const values = Object.fromEntries(new FormData(form).entries());
+      const name = String(values.name || "").trim();
+      const phone = String(values.phone || "").trim();
+      const wants = String(values.wants || "").trim();
+      if (name.length < 2) throw new Error("اكتب اسمك.");
+      if (!/^01[0-9]{9}$/.test(phone)) throw new Error("اكتب رقم موبايل صحيح زي 01xxxxxxxxx.");
+      if (wants.length < 2) throw new Error("اكتب محتاج إيه.");
+      await runWithBusyState(state, async () => {
+        render();
+        const result = await dataApi.requestTeacher({ slug: state.teacherSlug, name, phone, wants });
+        const channel = String(result?.channel || "owner");
+        const delivered = result?.delivered === true;
+        const phone = String(result?.teacher_phone || "").trim();
+        // The page says which way it went. «تم الإرسال» when nobody received it would be a lie, so a failed
+        // alert gives the student the teacher's own number instead.
+        state.teacherRequestSent = channel === "teacher" && delivered
+          ? "طلبك وصل للمدرس على تليجرام. هيكلمك على الرقم اللي كتبته."
+          : delivered
+            ? "طلبك وصل لفريق وصلة. المدرس لسه مش مربوط بتليجرام، فالفريق هيكلمه على رقمه ويوصلك."
+            : `طلبك اتسجل عندنا، بس التنبيه ما وصلش للمدرس دلوقتي.${phone ? ` رقمه ${phone} — كلمه مباشرة.` : " هنكلمه على رقمه المسجل."}`;
+        showToast(delivered ? "وصل طلبك." : "اتسجل الطلب، والتنبيه محتاج متابعة.", delivered ? "success" : "info");
+      });
+      render();
+    }
     if (form.dataset.form === "teacher-profile") {
       if (CONFIG.isPublicPreview) throw new Error("الحفظ متوقف في نسخة المعاينة.");
       const data = new FormData(form);
@@ -7430,6 +7518,10 @@ root.addEventListener("submit", async (event) => {
             : "";
       const specialty = String((isClinic ? values.clinic_specialty : isTeacher ? teaches : values.specialty) || "").trim();
       const area = String((isClinic ? values.clinic_area : isTeacher ? values.teacher_area : values.area) || "").trim();
+      const teacherPrice = isTeacher ? Math.round(Number(values.teacher_price)) : null;
+      if (isTeacher && (!Number.isFinite(teacherPrice) || teacherPrice === null || teacherPrice < 0 || teacherPrice > 100000)) {
+        throw new Error("اكتب سعر الحصة.");
+      }
       if (isTeacher && teaches.split(" · ").length < 2) {
         throw new Error(teacherKind === "school" ? "اختار المرحلة واكتب المادة." : teacherKind === "courses" ? "اكتب اسم الكورس." : teacherKind === "quran" ? "اختار تحفيظ ولا تجويد." : "اختار بيدرّس إيه الأول.");
       }
@@ -7449,7 +7541,7 @@ root.addEventListener("submit", async (event) => {
         if (isClinic) {
           await dataApi.applyProviderClinic({ display_name: displayName, specialty, area, hours });
         } else if (isTeacher) {
-          await dataApi.applyProviderTeacher({ display_name: displayName, teaches: specialty, area, hours });
+          await dataApi.applyProviderTeacher({ display_name: displayName, teaches: specialty, area, hours, price: teacherPrice });
         } else {
           await dataApi.applyProvider({
             display_name: displayName,

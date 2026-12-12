@@ -1994,8 +1994,42 @@ export const dataApi = {
   // A teacher's card is public: name, what he teaches, the area and his week, all readable before signing in.
   async getPublicTeachers() {
     try {
-      return await request(`/rest/v1/public_teachers?${new URLSearchParams({ select: "id,display_name,teaches,area,hours", order: "display_name.asc", limit: "30" })}`, { token: null });
+      return await request(`/rest/v1/public_teacher_pages?${new URLSearchParams({ select: "slug,id,display_name,teaches,area,price_egp,hours,rating_count,rating_avg,students_count", order: "display_name.asc", limit: "30" })}`, { token: null });
     } catch { return []; }
+  },
+
+  // One teacher's page, read by anyone with the link. Rating numbers are whatever the database really has.
+  async getTeacherPage(slug) {
+    try {
+      const rows = await request(`/rest/v1/public_teacher_pages?${new URLSearchParams({ select: "slug,id,display_name,teaches,area,price_egp,hours,rating_count,rating_avg,students_count", slug: `eq.${String(slug || "").trim()}`, limit: "1" })}`, { token: null });
+      return Array.isArray(rows) && rows.length ? rows[0] : null;
+    } catch { return null; }
+  },
+
+  // The request goes to the teacher on Telegram when he is linked, and to the founder when he is not.
+  async requestTeacher({ slug, name, phone, wants }) {
+    assertLiveWritesAllowed("إرسال الطلب للمدرس");
+    return request("/rest/v1/rpc/request_teacher", {
+      method: "POST",
+      token: null,
+      body: {
+        p_slug: String(slug || "").trim(),
+        p_name: String(name || "").trim(),
+        p_phone: String(phone || "").trim(),
+        p_wants: String(wants || "").trim()
+      }
+    });
+  },
+
+  async rateTeacher({ slug, rating, note }) {
+    assertLiveWritesAllowed("تقييم المدرس");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/rate_teacher", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_slug: String(slug || "").trim(), p_rating: Number(rating), p_note: String(note || "").trim() || null }
+    });
   },
 
   async getPublicCourses() {
@@ -3237,7 +3271,7 @@ export const dataApi = {
   },
 
   // A teacher applies from /join with what he teaches and his week: same approval, same admin screen.
-  async applyProviderTeacher({ display_name, teaches, area, hours }) {
+  async applyProviderTeacher({ display_name, teaches, area, hours, price }) {
     assertLiveWritesAllowed("تسجيل المدرسين");
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
@@ -3254,7 +3288,8 @@ export const dataApi = {
         p_display_name: String(display_name || "").trim(),
         p_teaches: String(teaches || "").trim(),
         p_area: String(area || "").trim(),
-        p_hours: week
+        p_hours: week,
+        p_price: Number.isFinite(Number(price)) ? Math.round(Number(price)) : null
       }
     });
   },

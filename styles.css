@@ -3338,3 +3338,12 @@ html { scroll-padding-bottom: 200px; }
 /* The floating cart bar is fixed over the page, so the home page keeps room under its last row instead
    of letting the bar sit on a price. */
 .hm-tail { height: 96px; }
+
+/* A teacher's page: the in-person badge leads, because that is what an online course cannot offer. */
+.teacher-inperson { display: inline-block; background: #1d6b4a; color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.teacher-page .teacher-inperson { font-size: 13px; padding: 5px 12px; margin-bottom: 8px; }
+.teacher-teaches { color: #3c515b; font-weight: 600; margin: 2px 0 12px; }
+.teacher-facts { display: grid; gap: 8px; margin: 12px 0; }
+.teacher-facts > div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed #d8e3dd; padding-bottom: 6px; font-size: 13px; }
+.teacher-facts span { color: #6b7d86; }
+.teacher-facts strong { text-align: left; }

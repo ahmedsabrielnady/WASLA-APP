@@ -36,6 +36,9 @@ export function parseRoute(pathname, search) {
       search: String(params.get("q") || "").slice(0, 80)
     };
   }
+  // A teacher's page, short enough to paste into a WhatsApp status.
+  const teacher = path.match(/^\/t\/([a-z0-9-]{4,24})$/);
+  if (teacher) return { view: "teacher", teacher: teacher[1] };
   if (path === "/join") return { view: "join" };
   if (path === "/orders") return { view: "orders" };
   if (path === "/support") return { view: "support" };

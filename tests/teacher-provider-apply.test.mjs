@@ -51,7 +51,7 @@ test("what he teaches is composed into one line the card can show", () => {
 test("the teacher application calls its own function with the week", () => {
   assert.match(api, /rpc\/apply_provider_teacher/);
   assert.match(api, /p_teaches/);
-  assert.match(main, /await dataApi\.applyProviderTeacher\(\{ display_name: displayName, teaches: specialty, area, hours \}\)/);
+  assert.match(main, /await dataApi\.applyProviderTeacher\(\{ display_name: displayName, teaches: specialty, area, hours, price: teacherPrice \}\)/);
   assert.match(main, /تم استلام طلبك كمدرس/);
 });
 
@@ -65,11 +65,12 @@ test("the function creates a teacher row that is not approved, keeps the week, a
 });
 
 test("a visitor reads the teacher card from a public view, and education opens when one is approved", () => {
-  assert.match(sql, /create or replace view public\.public_teachers as/);
+  const pagesSql = readFileSync(new URL("../supabase/migrations/20261212230000_teacher_page_and_requests.sql", import.meta.url), "utf8");
+  assert.match(pagesSql, /create or replace view public\.public_teacher_pages as/);
   assert.match(sql, /where p\.kind = 'teacher' and p\.approved and p\.active and not p\.is_test/);
-  assert.match(sql, /grant select on public\.public_teachers to anon, authenticated/);
+  assert.match(pagesSql, /grant select on public\.public_teacher_pages to anon, authenticated/);
   assert.match(sql, /select 'education', \(\s*exists \(select 1 from live where kind = 'teacher'\)/);
-  assert.match(api, /rest\/v1\/public_teachers/);
+  assert.match(api, /rest\/v1\/public_teacher_pages/);
 });
 
 test("the education section lists teachers and says so honestly when there are none", () => {
