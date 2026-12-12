@@ -3347,3 +3347,17 @@ html { scroll-padding-bottom: 200px; }
 .teacher-facts > div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed #d8e3dd; padding-bottom: 6px; font-size: 13px; }
 .teacher-facts span { color: #6b7d86; }
 .teacher-facts strong { text-align: left; }
+
+/* The teacher's request form: one field per line, the label above its input, full width on a phone. */
+.teacher-page form { display: grid; gap: 14px; margin: 12px 0 18px; }
+.teacher-page form label { display: block; font-weight: 600; font-size: 14px; color: #172b3b; line-height: 1.6; }
+.teacher-page form input,
+.teacher-page form textarea {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 6px;
+  padding: 12px 14px; border: 1px solid #d8e3dd; border-radius: 14px;
+  background: #fff; color: #172b3b; font: inherit; font-weight: 400;
+}
+.teacher-page form textarea { min-height: 88px; resize: vertical; }
+.teacher-page form input:focus,
+.teacher-page form textarea:focus { outline: 2px solid #0f9b70; outline-offset: 1px; }
+.teacher-page form button { width: 100%; margin-top: 4px; }
