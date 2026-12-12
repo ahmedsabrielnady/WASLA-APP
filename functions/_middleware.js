@@ -110,6 +110,8 @@ export async function onRequest(context) {
     if (file && file.status === 200) return file;
     return notFound();
   }
+  // A teacher's page is a real address: /t/<slug>, short enough to paste into a WhatsApp status.
+  if (/^\/t\/[a-z0-9-]{4,24}$/.test(clean)) return context.next();
   const sector = clean.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
   if (sector && SECTOR_CODES.has(sector[1].toLowerCase())) return context.next();
   return notFound();

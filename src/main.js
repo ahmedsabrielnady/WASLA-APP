@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 144;
+export const BUILD_ID = 145;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -7004,14 +7004,13 @@ root.addEventListener("submit", async (event) => {
         const result = await dataApi.requestTeacher({ slug: state.teacherSlug, name, phone, wants });
         const channel = String(result?.channel || "owner");
         const delivered = result?.delivered === true;
-        const phone = String(result?.teacher_phone || "").trim();
-        // The page says which way it went. «تم الإرسال» when nobody received it would be a lie, so a failed
-        // alert gives the student the teacher's own number instead.
+        // The page says which way it went. «تم الإرسال» when nobody received it would be a lie, and a
+        // visitor never sees the teacher's own number: the team carries the follow-up instead.
         state.teacherRequestSent = channel === "teacher" && delivered
           ? "طلبك وصل للمدرس على تليجرام. هيكلمك على الرقم اللي كتبته."
           : delivered
             ? "طلبك وصل لفريق وصلة. المدرس لسه مش مربوط بتليجرام، فالفريق هيكلمه على رقمه ويوصلك."
-            : `طلبك اتسجل عندنا، بس التنبيه ما وصلش للمدرس دلوقتي.${phone ? ` رقمه ${phone} — كلمه مباشرة.` : " هنكلمه على رقمه المسجل."}`;
+            : "طلبك اتسجل عندنا. التنبيه ما وصلش للمدرس دلوقتي، وفريق وصلة بيتابعه معاه ويوصلك على رقمك.";
         showToast(delivered ? "وصل طلبك." : "اتسجل الطلب، والتنبيه محتاج متابعة.", delivered ? "success" : "info");
       });
       render();
