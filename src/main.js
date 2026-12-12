@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 138;
+export const BUILD_ID = 139;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3153,8 +3153,8 @@ function doctorScheduleSection() {
   const rows = WEEKDAYS_AR.map((name, i) => {
     const r = byDay[i];
     return `<form class="schedule-row" data-form="doctor-schedule" data-weekday="${i}"><strong>${name}</strong>
-      <label>من<input name="start" type="time" value="${r ? hm(r.start_time) : ""}" required></label>
-      <label>إلى<input name="end" type="time" value="${r ? hm(r.end_time) : ""}" required></label>
+      <label>من<select name="start" required>${clinicTimeOptions(r ? hm(r.start_time) : APPLY_CLINIC_DEFAULT_START)}</select></label>
+      <label>إلى<select name="end" required>${clinicTimeOptions(r ? hm(r.end_time) : APPLY_CLINIC_DEFAULT_END)}</select></label>
       <label>مدة الكشف (دقيقة)<input name="slot" type="number" min="10" max="120" value="${r ? r.slot_minutes : 30}" required></label>
       <button class="btn btn-outline btn-small" type="submit" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>حفظ</button>
       ${r ? `<button class="btn btn-outline btn-small" type="button" data-action="schedule-clear" data-weekday="${i}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>مسح اليوم</button>` : ""}</form>`;
@@ -3569,6 +3569,8 @@ const APPLY_CLINIC_DEFAULT_END = "20:00";
 // time («4:00 م»), and the value that travels stays the plain 24-hour "16:00".
 function clinicTimeOptions(selected) {
   const options = [];
+  const extra = String(selected || "");
+  const known = [];
   for (let minutes = 8 * 60; minutes <= 23 * 60 + 30; minutes += 30) {
     const value = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
     let label = value;
@@ -3576,7 +3578,12 @@ function clinicTimeOptions(selected) {
       label = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })
         .format(new Date(`2026-01-01T${value}:00+02:00`));
     } catch { /* keep the 24-hour value as the label */ }
+    known.push(value);
     options.push(`<option value="${value}" ${value === selected ? "selected" : ""}>${escapeHTML(label)}</option>`);
+  }
+  // A saved time that is not on the half hour still has to show up, or opening the row would silently move it.
+  if (/^[0-2][0-9]:[0-5][0-9]$/.test(extra) && !known.includes(extra)) {
+    options.unshift(`<option value="${extra}" selected>${escapeHTML(extra)}</option>`);
   }
   return options.join("");
 }
