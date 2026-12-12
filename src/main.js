@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 142;
+export const BUILD_ID = 143;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3691,7 +3691,31 @@ function providerApplyFields() {
             <p class="form-hint">مفيش دفع أونلاين في وصلة: المريض بيحجز ميعاد، والدفع في العيادة.</p>
           </div>
           <div data-apply-group="teacher" hidden>
-            <label>بيدرّس إيه<input name="teacher_teaches" minlength="2" maxlength="120" placeholder="مثال: رياضيات إعدادي، أو تحفيظ قرآن" disabled></label>
+            <label>بيدرّس إيه<select name="teacher_kind" data-teacher-kind disabled>
+              <option value="">اختر</option>
+              <option value="school">دروس مدرسية</option>
+              <option value="courses">كورسات</option>
+              <option value="quran">قرآن</option>
+            </select></label>
+            <div data-teacher-sub="school" hidden>
+              <label>المرحلة<select name="teacher_stage" disabled>
+                <option value="">اختر</option>
+                <option value="ابتدائي">ابتدائي</option>
+                <option value="إعدادي">إعدادي</option>
+                <option value="ثانوي">ثانوي</option>
+              </select></label>
+              <label>المادة<input name="teacher_subject" minlength="2" maxlength="60" placeholder="مثال: رياضيات، لغة عربية، علوم" disabled></label>
+            </div>
+            <div data-teacher-sub="courses" hidden>
+              <label>اسم الكورس<input name="teacher_course" minlength="2" maxlength="80" placeholder="مثال: كورس الفيزياء للثانوية" disabled></label>
+            </div>
+            <div data-teacher-sub="quran" hidden>
+              <label>تحفيظ ولا تجويد<select name="teacher_quran" disabled>
+                <option value="">اختر</option>
+                <option value="تحفيظ">تحفيظ</option>
+                <option value="تجويد">تجويد</option>
+              </select></label>
+            </div>
             <label>منطقة التدريس<input name="teacher_area" minlength="2" maxlength="120" placeholder="شبين القناطر" disabled></label>
             <fieldset class="hours-box">
               <legend>مواعيد التدريس في الأسبوع</legend>
@@ -7395,12 +7419,24 @@ root.addEventListener("submit", async (event) => {
       const isClinic = trade === "clinic";
       const isTeacher = trade === "teacher";
       const displayName = String(values.display_name || "").trim();
-      const specialty = String((isClinic ? values.clinic_specialty : isTeacher ? values.teacher_teaches : values.specialty) || "").trim();
+      // A teacher says what he teaches in one of three shapes, and the card shows that line as it was chosen.
+      const teacherKind = String(values.teacher_kind || "").trim();
+      const teaches = !isTeacher ? "" : teacherKind === "school"
+        ? ["دروس مدرسية", String(values.teacher_stage || "").trim(), String(values.teacher_subject || "").trim()].filter(Boolean).join(" · ")
+        : teacherKind === "courses"
+          ? ["كورسات", String(values.teacher_course || "").trim()].filter(Boolean).join(" · ")
+          : teacherKind === "quran"
+            ? ["قرآن", String(values.teacher_quran || "").trim()].filter(Boolean).join(" · ")
+            : "";
+      const specialty = String((isClinic ? values.clinic_specialty : isTeacher ? teaches : values.specialty) || "").trim();
       const area = String((isClinic ? values.clinic_area : isTeacher ? values.teacher_area : values.area) || "").trim();
+      if (isTeacher && teaches.split(" · ").length < 2) {
+        throw new Error(teacherKind === "school" ? "اختار المرحلة واكتب المادة." : teacherKind === "courses" ? "اكتب اسم الكورس." : teacherKind === "quran" ? "اختار تحفيظ ولا تجويد." : "اختار بيدرّس إيه الأول.");
+      }
       if (displayName.length < 2 || specialty.length < 2 || area.length < 2) {
         throw new Error(isClinic
           ? "أكمل الاسم وتخصص العيادة ومنطقة العيادة."
-          : isTeacher ? "أكمل الاسم والمادة اللي بتدرّسها ومنطقة التدريس." : "أكمل الاسم والتخصص ومنطقة التغطية.");
+          : isTeacher ? "أكمل الاسم واللي بتدرّسه ومنطقة التدريس." : "أكمل الاسم والتخصص ومنطقة التغطية.");
       }
       // Read the week before the first render: the form element is replaced by render() below.
       const hours = isClinic || isTeacher ? clinicHoursPayload(form) : null;
@@ -7950,6 +7986,17 @@ root.addEventListener("change", async (event) => {
       // A hidden field still counts as required, and that silently stopped the submit button from doing
       // anything at all. Turning the other path's controls off keeps the form to the one being filled.
       group.querySelectorAll("input, select, textarea").forEach((el) => { el.disabled = !active; });
+    });
+    return;
+  }
+  // «بيدرّس إيه» has three shapes: school subjects, a course, or Quran. Only the chosen one is filled and sent.
+  if (event.target.matches?.("[data-teacher-kind]")) {
+    const group = event.target.closest("[data-apply-group=\"teacher\"]");
+    const kind = event.target.value;
+    group?.querySelectorAll?.("[data-teacher-sub]").forEach((sub) => {
+      const active = sub.dataset.teacherSub === kind;
+      sub.hidden = !active;
+      sub.querySelectorAll("input, select").forEach((el) => { el.disabled = !active; });
     });
     return;
   }

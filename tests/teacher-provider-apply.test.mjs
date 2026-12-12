@@ -10,25 +10,42 @@ const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const api = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
 const sql = readFileSync(new URL("../supabase/migrations/20261212160000_teacher_apply.sql", import.meta.url), "utf8");
 
-test("the signup offers a teacher path with a free-text subject, the area and the week", () => {
-  const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 3600);
+test("the signup offers a teacher path with the three kinds he named, the area and the week", () => {
+  const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 5200);
   assert.match(fields, /<option value="teacher">مدرس<\/option>/);
   assert.match(fields, /data-apply-group="teacher" hidden/);
-  assert.match(fields, /name="teacher_teaches"/);
+  assert.match(fields, /<select name="teacher_kind" data-teacher-kind disabled>/);
+  // Ahmed: «عاوزك تعمل لكله» — school lessons, courses, Quran, picked inside the one path.
+  assert.match(fields, /<option value="school">دروس مدرسية<\/option>/);
+  assert.match(fields, /<option value="courses">كورسات<\/option>/);
+  assert.match(fields, /<option value="quran">قرآن<\/option>/);
+  assert.match(fields, /data-teacher-sub="school" hidden[\s\S]*?name="teacher_stage"/);
+  assert.match(fields, /name="teacher_subject"/);
+  assert.match(fields, /data-teacher-sub="courses" hidden[\s\S]*?name="teacher_course"/);
+  assert.match(fields, /data-teacher-sub="quran" hidden[\s\S]*?name="teacher_quran"/);
+  assert.match(fields, /<option value="ابتدائي">ابتدائي<\/option>/);
+  assert.match(fields, /<option value="تحفيظ">تحفيظ<\/option>/);
   assert.match(fields, /name="teacher_area"/);
   assert.match(fields, /مواعيد التدريس في الأسبوع/);
-  // The subject is a text field on purpose: school subjects, courses or Quran all fit it.
-  assert.match(fields, /<input name="teacher_teaches"/);
-  assert.doesNotMatch(fields, /<select name="teacher_teaches"/);
 });
 
-test("the teacher path is disabled until chosen, like the clinic one", () => {
-  const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 3600);
-  assert.match(fields, /name="teacher_teaches"[^>]*disabled/);
+test("the teacher path is disabled until chosen, and only the chosen kind is filled", () => {
+  const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 5200);
+  assert.match(fields, /name="teacher_kind" data-teacher-kind disabled/);
   assert.match(fields, /name="teacher_area"[^>]*disabled/);
   const toggle = main.match(/if \(event\.target\.matches\?\.\("\[data-apply-trade\]"\)\)[\s\S]*?return;/);
   assert.ok(toggle);
   assert.match(toggle[0], /group\.dataset\.applyGroup === trade/);
+  const kindSwitch = main.match(/if \(event\.target\.matches\?\.\("\[data-teacher-kind\]"\)\)[\s\S]*?return;/);
+  assert.ok(kindSwitch, "the kind switch is handled in one place");
+  assert.match(kindSwitch[0], /el\.disabled = !active/);
+});
+
+test("what he teaches is composed into one line the card can show", () => {
+  assert.match(main, /\["دروس مدرسية", String\(values\.teacher_stage/);
+  assert.match(main, /\["كورسات", String\(values\.teacher_course/);
+  assert.match(main, /\["قرآن", String\(values\.teacher_quran/);
+  assert.match(main, /اختار بيدرّس إيه الأول\./);
 });
 
 test("the teacher application calls its own function with the week", () => {
