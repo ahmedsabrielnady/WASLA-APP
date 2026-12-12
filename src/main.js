@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 139;
+export const BUILD_ID = 140;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3591,9 +3591,9 @@ function clinicTimeOptions(selected) {
 function clinicHoursRows() {
   return WEEKDAYS_AR.map((label, weekday) => `<div class="hours-row" data-hours-row data-weekday="${weekday}">
               <span class="hours-day">${escapeHTML(label)}</span>
-              <label class="check-row"><input type="checkbox" data-hours-open checked> فاتح</label>
-              <select data-hours-start aria-label="من">${clinicTimeOptions(APPLY_CLINIC_DEFAULT_START)}</select>
-              <select data-hours-end aria-label="لـ">${clinicTimeOptions(APPLY_CLINIC_DEFAULT_END)}</select>
+              <label class="check-row"><input type="checkbox" data-hours-open checked disabled> فاتح</label>
+              <select data-hours-start aria-label="من" disabled>${clinicTimeOptions(APPLY_CLINIC_DEFAULT_START)}</select>
+              <select data-hours-end aria-label="لـ" disabled>${clinicTimeOptions(APPLY_CLINIC_DEFAULT_END)}</select>
             </div>`).join("");
 }
 
@@ -3625,8 +3625,8 @@ function providerApplyFields() {
             <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس، والإدارة هي اللي تعتمد السعر النهائي</small><input name="price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 150"></label>
           </div>
           <div data-apply-group="clinic" hidden>
-            <label>تخصص العيادة<select name="clinic_specialty">${APPLY_CLINIC_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
-            <label>منطقة العيادة<input name="clinic_area" minlength="2" maxlength="120" placeholder="شبين القناطر"></label>
+            <label>تخصص العيادة<select name="clinic_specialty" disabled>${APPLY_CLINIC_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+            <label>منطقة العيادة<input name="clinic_area" minlength="2" maxlength="120" placeholder="شبين القناطر" disabled></label>
             <fieldset class="hours-box">
               <legend>مواعيد العيادة في الأسبوع</legend>
               <p class="form-hint">علّم اليوم اللي العيادة فاتحة فيه، واكتب من ساعة لساعة. شيل العلامة لو اليوم مقفول.</p>
@@ -7868,7 +7868,11 @@ root.addEventListener("change", async (event) => {
     const scope = event.target.closest("form") || event.target.closest(".join-gate") || root;
     const clinic = event.target.value === "clinic";
     scope.querySelectorAll?.("[data-apply-group]").forEach((group) => {
-      group.hidden = (group.dataset.applyGroup === "clinic") !== clinic;
+      const active = (group.dataset.applyGroup === "clinic") === clinic;
+      group.hidden = !active;
+      // A hidden field still counts as required, and that silently stopped the submit button from doing
+      // anything at all. Turning the other path's controls off keeps the form to the one being filled.
+      group.querySelectorAll("input, select, textarea").forEach((el) => { el.disabled = !active; });
     });
     return;
   }

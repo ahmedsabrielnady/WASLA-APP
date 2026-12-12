@@ -73,3 +73,19 @@ test("an empty clinic section says so honestly instead of drawing a blank page",
   // The section still closes itself when the database says the sector has nothing (sector_availability).
   assert.match(main, /if \(sectorComingSoon\("clinic"\)\) return comingSoonPanel\("حجز العيادات"/);
 });
+
+test("the path not being filled cannot block the submit button", () => {
+  // A hidden field still counts as required. Before this, pressing «إرسال طلب الانضمام» on the clinic
+  // path did nothing at all: validation stopped on the empty technician price field and returned silently.
+  const rows = main.match(/function clinicHoursRows\(\)[\s\S]*?\n\}/);
+  assert.ok(rows);
+  assert.match(rows[0], /data-hours-open checked disabled/);
+  assert.match(rows[0], /data-hours-start aria-label="من" disabled/);
+  const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 3200);
+  assert.match(fields, /name="clinic_specialty" disabled/);
+  assert.match(fields, /name="clinic_area"[^>]*disabled/);
+  const toggle = main.match(/if \(event\.target\.matches\?\.\("\[data-apply-trade\]"\)\)[\s\S]*?return;/);
+  assert.ok(toggle, "the trade switch is handled in one place");
+  assert.match(toggle[0], /el\.disabled = !active/);
+  assert.match(toggle[0], /group\.hidden = !active/);
+});
