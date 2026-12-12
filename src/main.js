@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 147;
+export const BUILD_ID = 148;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -8357,6 +8357,9 @@ async function init() {
   if ("requestIdleCallback" in window) requestIdleCallback(warmShelves, { timeout: 2500 }); else setTimeout(warmShelves, 1200);
   const storeSlug = initialRoute.store || (() => { try { return String(new URLSearchParams(location.search).get("store") || "").trim(); } catch { return ""; } })();
   if (storeSlug) await loadStore(storeSlug);
+  // A teacher's link is opened from a WhatsApp status, not from inside the app: the boot has to load it,
+  // the same way a store link is loaded, or the page would sit on «المدرس مش موجود» with the slug unread.
+  if (initialRoute.view === "teacher" && initialRoute.teacher) applyRoute({ view: "teacher", teacher: initialRoute.teacher });
   else await replaySharedQuery();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
