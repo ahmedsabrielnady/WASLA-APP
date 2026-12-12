@@ -532,6 +532,12 @@ async function attachVehicleDetails(rows, token) {
   return list;
 }
 
+// The address of a teacher's page is derived, not stored twice: «t-» plus the first eight hex of his uuid.
+export function teacherSlugFor(id) {
+  const hex = String(id || "").replace(/-/g, "").toLowerCase();
+  return hex.length >= 8 ? `t-${hex.slice(0, 8)}` : "";
+}
+
 export const dataApi = {
   async getProfile(userId) {
     const session = await getValidSession();
@@ -2000,9 +2006,19 @@ export const dataApi = {
 
   // One teacher's page, read by anyone with the link. Rating numbers are whatever the database really has.
   async getTeacherPage(slug) {
+    const clean = String(slug || "").trim();
+    // The page view carries the price and the honest rating. It is the first choice whenever it answers.
     try {
-      const rows = await request(`/rest/v1/public_teacher_pages?${new URLSearchParams({ select: "slug,id,display_name,teaches,area,price_egp,hours,rating_count,rating_avg,students_count", slug: `eq.${String(slug || "").trim()}`, limit: "1" })}`, { token: null });
-      return Array.isArray(rows) && rows.length ? rows[0] : null;
+      const rows = await request(`/rest/v1/public_teacher_pages?${new URLSearchParams({ select: "slug,id,display_name,teaches,area,price_egp,hours,rating_count,rating_avg,students_count", slug: `eq.${clean}`, limit: "1" })}`, { token: null });
+      if (Array.isArray(rows) && rows.length) return rows[0];
+    } catch { /* the view may not be in the schema cache yet; the public card below still opens the page */ }
+    // The same public teacher card the education section already reads, matched by the slug built from his id:
+    // «t-» plus the first eight hex of the uuid. A visitor can always open the page this way.
+    try {
+      const list = await request(`/rest/v1/public_teachers?${new URLSearchParams({ select: "id,display_name,teaches,area,hours", limit: "200" })}`, { token: null });
+      const row = (Array.isArray(list) ? list : []).find((r) => teacherSlugFor(r && r.id) === clean);
+      if (!row) return null;
+      return { slug: clean, id: row.id, display_name: row.display_name, teaches: row.teaches, area: row.area, hours: row.hours, price_egp: 0, rating_count: 0, rating_avg: null, students_count: 0 };
     } catch { return null; }
   },
 
