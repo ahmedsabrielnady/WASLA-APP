@@ -3205,6 +3205,30 @@ export const dataApi = {
     });
   },
 
+  // A clinic applies from /join with its week: same approval, same admin screen, plus the hours that
+  // become the bookable slots once the founder approves.
+  async applyProviderClinic({ display_name, specialty, area, hours }) {
+    assertLiveWritesAllowed("تسجيل العيادات");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const week = (Array.isArray(hours) ? hours : []).map((day) => ({
+      weekday: Number(day?.weekday),
+      closed: Boolean(day?.closed),
+      start: day?.closed ? "" : String(day?.start || ""),
+      end: day?.closed ? "" : String(day?.end || "")
+    }));
+    return request("/rest/v1/rpc/apply_provider_clinic", {
+      method: "POST",
+      token: session.access_token,
+      body: {
+        p_display_name: String(display_name || "").trim(),
+        p_specialty: String(specialty || "").trim(),
+        p_area: String(area || "").trim(),
+        p_hours: week
+      }
+    });
+  },
+
   async approveProvider(providerId) {
     assertLiveWritesAllowed("اعتماد مقدمي الخدمة");
     if (!providerId) throw new Error("مقدم الخدمة غير محدد.");

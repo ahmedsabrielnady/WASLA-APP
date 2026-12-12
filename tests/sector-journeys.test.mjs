@@ -91,7 +91,9 @@ test("provider view offers doctor actions for clinic orders only", () => {
 
 test("UI hides clinic and store sections unless the database returns data, and guards role and consent", async () => {
   const js = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.match(js, /if \(!Array\.isArray\(state\.doctors\) \|\| !state\.doctors\.length\) return ""/);
+  // An empty clinic section says so where the list would be, and offers the clinic signup, instead of a blank page.
+  assert.match(js, /مفيش عيادات معتمدة لسه/);
+  assert.match(js, /data-action="provider-apply">سجل عيادتك في وصلة/);
   assert.match(js, /\(p\.category \|\| "market"\) === category/);
   assert.match(js, /if \(!all\.length && !ss && !def\) \{/);
   // Each shelf searches its own category, and the shop shelf says «قريبًا» instead of showing the market's stock.

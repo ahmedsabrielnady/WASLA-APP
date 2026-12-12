@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 136;
+export const BUILD_ID = 137;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1381,7 +1381,15 @@ function doctorCards() {
 
 function clinicSection() {
   if (sectorComingSoon("clinic")) return comingSoonPanel("حجز العيادات", "clinic-booking-unavailable");
-  if (!Array.isArray(state.doctors) || !state.doctors.length) return "";
+  if (!Array.isArray(state.doctors) || !state.doctors.length) {
+    // The section is open and the list is empty: say so where the list would have been, and offer the
+    // clinic signup, instead of drawing a blank page.
+    return `<section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
+      <div class="empty-state"><strong>مفيش عيادات معتمدة لسه</strong>
+      <p>أول ما نعتمد أول عيادة، هتلاقي هنا التخصص والمنطقة ومواعيد الأسبوع وتحجز ميعادك.</p>
+      <button class="btn btn-primary" type="button" data-action="provider-apply">سجل عيادتك في وصلة</button></div>
+    </section>`;
+  }
   if (!CONFIG.clinicBookingEnabled) {
     // Booking itself stays closed on production until the reviewed booking function is applied, but the
     // section is open: it says what is happening instead of pretending the whole section is absent.
@@ -3549,13 +3557,59 @@ function providerInviteModal() {
 // existing service item instead of creating a near-duplicate.
 const APPLY_SPECIALTIES = Object.freeze(["سباكة", "كهرباء", "نجارة", "تنظيف", "مكافحة حشرات", "صيانة موبايلات"]);
 
+// A clinic signs up from the same page (Ahmed, 12 Dec: dentists hear about وصلة on reels, and until
+// now a doctor had no way in). The trades above stay for technicians; «عيادة» opens the clinic
+// fields: the specialty and the week's hours, day by day, with a closed day allowed.
+const APPLY_CLINIC_SPECIALTIES = Object.freeze(["أسنان", "جلدية", "باطنة", "أطفال", "عيون", "أنف وأذن", "نساء وتوليد", "عظام"]);
+const APPLY_CLINIC_DEFAULT_START = "16:00";
+const APPLY_CLINIC_DEFAULT_END = "20:00";
+
+function clinicHoursRows() {
+  return WEEKDAYS_AR.map((label, weekday) => `<div class="hours-row" data-hours-row data-weekday="${weekday}">
+              <span class="hours-day">${escapeHTML(label)}</span>
+              <label class="check-row"><input type="checkbox" data-hours-open checked> فاتح</label>
+              <input type="time" data-hours-start value="${APPLY_CLINIC_DEFAULT_START}" step="900" aria-label="من">
+              <input type="time" data-hours-end value="${APPLY_CLINIC_DEFAULT_END}" step="900" aria-label="لـ">
+            </div>`).join("");
+}
+
+// One row per day, exactly what the doctor typed. A closed day travels as closed with no times, so the
+// function never has to guess what an empty time meant.
+function clinicHoursPayload(form) {
+  return [...(form?.querySelectorAll?.("[data-hours-row]") || [])].map((row) => {
+    const open = row.querySelector("[data-hours-open]")?.checked !== false;
+    return {
+      weekday: Number(row.dataset.weekday),
+      closed: !open,
+      start: open ? String(row.querySelector("[data-hours-start]")?.value || "") : "",
+      end: open ? String(row.querySelector("[data-hours-end]")?.value || "") : ""
+    };
+  });
+}
+
 // The fields are the same ones the in-app modal asks for, written once so /join and the modal can
 // never drift apart.
 function providerApplyFields() {
   return `<label>الاسم الذي سيظهر للعملاء<input name="display_name" required minlength="2" maxlength="100" placeholder="الاسم أو اسم النشاط"></label>
-          <label>التخصص<select name="specialty" required>${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
-          <label>منطقة التغطية<input name="area" required minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة"></label>
-          <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس، والإدارة هي اللي تعتمد السعر النهائي</small><input name="price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 150"></label>`;
+          <label>نوع النشاط<select name="trade" data-apply-trade>
+            ${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}
+            <option value="clinic">عيادة (دكتور)</option>
+          </select></label>
+          <div data-apply-group="technician">
+            <label>التخصص<select name="specialty" required>${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+            <label>منطقة التغطية<input name="area" required minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة"></label>
+            <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس، والإدارة هي اللي تعتمد السعر النهائي</small><input name="price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 150"></label>
+          </div>
+          <div data-apply-group="clinic" hidden>
+            <label>تخصص العيادة<select name="clinic_specialty">${APPLY_CLINIC_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+            <label>منطقة العيادة<input name="clinic_area" minlength="2" maxlength="120" placeholder="شبين القناطر"></label>
+            <fieldset class="hours-box">
+              <legend>مواعيد العيادة في الأسبوع</legend>
+              <p class="form-hint">علّم اليوم اللي العيادة فاتحة فيه، واكتب من ساعة لساعة. شيل العلامة لو اليوم مقفول.</p>
+              ${clinicHoursRows()}
+            </fieldset>
+            <p class="form-hint">مفيش دفع أونلاين في وصلة: المريض بيحجز ميعاد، والدفع في العيادة.</p>
+          </div>`;
 }
 
 // The public address a tradesman can be sent to from anywhere: /join. It works signed out: the
@@ -3594,10 +3648,7 @@ function providerApplyModal() {
         ${launchOfferBanner()}
         <p class="modal-subtitle">اكتب بياناتك المهنية. الحساب يفضل «بانتظار الاعتماد» لحد ما الإدارة تعتمده وتحدد سعر الخدمة.</p>
         <form data-form="provider-apply" novalidate>
-          <label>الاسم الذي سيظهر للعملاء<input name="display_name" required minlength="2" maxlength="100" placeholder="الاسم أو اسم النشاط"></label>
-          <label>التخصص<select name="specialty" required>${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
-          <label>منطقة التغطية<input name="area" required minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة"></label>
-          <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس — الإدارة هي اللي تعتمد السعر النهائي</small><input name="price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 150"></label>
+          ${providerApplyFields()}
           <button class="btn btn-primary btn-block" type="submit" ${state.providerInviteSaving || CONFIG.isPublicPreview ? "disabled" : ""}>${state.providerInviteSaving ? "بنبعت الطلب..." : "إرسال طلب الانضمام"}</button>
         </form>
         ${CONFIG.isPublicPreview ? '<p class="form-footnote preview-auth-note">تفعيل الحسابات متوقف في نسخة المعاينة.</p>' : ""}
@@ -7247,24 +7298,35 @@ root.addEventListener("submit", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("تسجيل مقدمي الخدمة متوقف في نسخة المعاينة.");
       if (!state.user || !isCustomerLike()) throw new Error("سجل الدخول بحساب عميل أولًا.");
       const values = Object.fromEntries(new FormData(form).entries());
-      if (String(values.display_name || "").trim().length < 2
-        || String(values.specialty || "").trim().length < 2
-        || String(values.area || "").trim().length < 2) {
-        throw new Error("أكمل الاسم والتخصص ومنطقة التغطية.");
+      const isClinic = String(values.trade || "") === "clinic";
+      const displayName = String(values.display_name || "").trim();
+      const specialty = String((isClinic ? values.clinic_specialty : values.specialty) || "").trim();
+      const area = String((isClinic ? values.clinic_area : values.area) || "").trim();
+      if (displayName.length < 2 || specialty.length < 2 || area.length < 2) {
+        throw new Error(isClinic ? "أكمل الاسم وتخصص العيادة ومنطقة العيادة." : "أكمل الاسم والتخصص ومنطقة التغطية.");
+      }
+      // Read the week before the first render: the form element is replaced by render() below.
+      const hours = isClinic ? clinicHoursPayload(form) : null;
+      if (isClinic && !hours.some((day) => !day.closed && day.start && day.end)) {
+        throw new Error("اختار يوم واحد على الأقل العيادة فاتحة فيه.");
       }
       state.providerInviteSaving = true;
       render();
       try {
-        await dataApi.applyProvider({
-          display_name: String(values.display_name || "").trim(),
-          specialty: String(values.specialty || "").trim(),
-          area: String(values.area || "").trim(),
-          price: String(values.price || "").trim()
-        });
+        if (isClinic) {
+          await dataApi.applyProviderClinic({ display_name: displayName, specialty, area, hours });
+        } else {
+          await dataApi.applyProvider({
+            display_name: displayName,
+            specialty,
+            area,
+            price: String(values.price || "").trim()
+          });
+        }
         state.modal = null;
         await loadAccount();
         await refreshProvider();
-        showToast("تم استلام طلبك. الحساب بانتظار اعتماد الإدارة.", "success");
+        showToast(isClinic ? "تم استلام طلب عيادتك. الحساب بانتظار اعتماد الإدارة." : "تم استلام طلبك. الحساب بانتظار اعتماد الإدارة.", "success");
       } finally {
         state.providerInviteSaving = false;
         render();
@@ -7776,6 +7838,23 @@ root.addEventListener("input", (event) => {
 root.addEventListener("change", async (event) => {
   const typedForm = event.target?.closest?.("form[data-form]");
   if (typedForm) captureDraft(typedForm);
+  // /join: «عيادة» swaps the technician fields for the clinic ones without re-rendering, so nothing the
+  // applicant already typed is lost.
+  if (event.target.matches?.("[data-apply-trade]")) {
+    const scope = event.target.closest("form") || event.target.closest(".join-gate") || root;
+    const clinic = event.target.value === "clinic";
+    scope.querySelectorAll?.("[data-apply-group]").forEach((group) => {
+      group.hidden = (group.dataset.applyGroup === "clinic") !== clinic;
+    });
+    return;
+  }
+  // A closed day keeps its times visible but disabled, so it can never be submitted by accident.
+  if (event.target.matches?.("[data-hours-open]")) {
+    const row = event.target.closest("[data-hours-row]");
+    const open = event.target.checked;
+    row?.querySelectorAll?.("[data-hours-start], [data-hours-end]").forEach((el) => { el.disabled = !open; });
+    return;
+  }
   if (event.target?.name === "soldBy") { const lab = event.target.closest("form")?.querySelector(".step-field"); if (lab) lab.hidden = event.target.value !== "weight"; }
   if (event.target.matches?.("[data-edu-subject]")) { state.edu = { ...state.edu, subject: event.target.value }; render(); return; }
   if (event.target.matches?.("[data-ops-status], [data-ops-sector]")) {

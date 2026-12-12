@@ -20,9 +20,10 @@ test("the provider landing invites a new tradesman instead of asking for an invi
 });
 
 test("the application form asks for the trade, the area and a proposed price, and never for a code", () => {
-  const start = main.indexOf("function providerApplyModal()");
+  // The modal and /join share one set of fields, so the assertions read the shared function.
+  const start = main.indexOf("function providerApplyFields()");
   assert.ok(start > -1);
-  const block = main.slice(start, start + 2000);
+  const block = main.slice(start, start + 3200);
   assert.match(block, /data-form="provider-apply"/);
   assert.match(block, /name="display_name"/);
   assert.match(block, /name="specialty"/);
