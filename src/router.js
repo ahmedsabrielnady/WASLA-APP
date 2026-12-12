@@ -9,6 +9,8 @@ const ADMIN_VIEWS = new Set(["operations", "crm", "provider", "verify-phone"]);
 export function routeForState(state) {
   if (ADMIN_VIEWS.has(state.view)) return "/?view=" + encodeURIComponent(state.view);
   if (state.view === "store" && state.store && state.store.slug) return "/?store=" + encodeURIComponent(state.store.slug);
+  // A teacher's page keeps the address it was opened with, so the bar still shows the link a visitor can share.
+  if (state.view === "teacher" && state.teacherSlug) return "/t/" + encodeURIComponent(state.teacherSlug);
   if (state.view === "sector" && state.activeSector) {
     const base = "/sector/" + encodeURIComponent(state.activeSector);
     const term = String(state.search || "").trim();
