@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 148;
+export const BUILD_ID = 149;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -4237,8 +4237,10 @@ function applyRoute(route) {
       if (state.teacherSlug !== String(route.teacher || "")) return;
       state.teacherPage = row;
       state.teacherLoading = false;
-      renderIfIdle();
-    }).catch(() => { state.teacherLoading = false; renderIfIdle(); });
+      // renderIfIdle only repaints the home, sector and orders screens, so a teacher link would stay on
+      // «بنحمّل صفحة المدرس…» forever. This screen owns its own repaint.
+      if (state.view === "teacher") render(); else renderIfIdle();
+    }).catch(() => { state.teacherLoading = false; if (state.view === "teacher") render(); else renderIfIdle(); });
   } else if (route.view === "orders") {
     state.view = "orders";
     // A guest's cart lives in storage, not in an account. Load the catalogue it points at so the
