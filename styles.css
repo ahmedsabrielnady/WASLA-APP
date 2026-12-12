@@ -1636,7 +1636,7 @@ html[data-theme=dark] .aisle-tile.is-active { background: var(--ds-brand); borde
 .hours-row { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 8px; font-size: 13px; }
 .hours-row .hours-day { font-weight: 600; color: #3c515b; }
 .hours-row .check-row { margin: 0; }
-.hours-row input[type=time] { width: auto; min-width: 96px; padding: 6px 8px; }
+.hours-row select { width: auto; min-width: 104px; padding: 6px 8px; }
 @media (max-width: 420px) { .hours-row { grid-template-columns: 1fr 1fr; } .hours-row .hours-day { grid-column: 1 / -1; } }
 .intake-box textarea { width: 100%; font: inherit; padding: 10px; border: 1px solid #cfd9d3; border-radius: 10px; resize: vertical; }
 .intake-card { border-top: 1px solid #e3ebe6; padding: 10px 0; display: grid; gap: 6px; }

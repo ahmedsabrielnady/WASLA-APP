@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 137;
+export const BUILD_ID = 138;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3564,12 +3564,29 @@ const APPLY_CLINIC_SPECIALTIES = Object.freeze(["أسنان", "جلدية", "ب�
 const APPLY_CLINIC_DEFAULT_START = "16:00";
 const APPLY_CLINIC_DEFAULT_END = "20:00";
 
+// The browser's own time field prints "04:00 PM" whatever the page language is, and the rest of the form
+// is Arabic. The clinic week therefore picks from half-hour options written the way the site writes a
+// time («4:00 م»), and the value that travels stays the plain 24-hour "16:00".
+function clinicTimeOptions(selected) {
+  const options = [];
+  for (let minutes = 8 * 60; minutes <= 23 * 60 + 30; minutes += 30) {
+    const value = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    let label = value;
+    try {
+      label = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })
+        .format(new Date(`2026-01-01T${value}:00+02:00`));
+    } catch { /* keep the 24-hour value as the label */ }
+    options.push(`<option value="${value}" ${value === selected ? "selected" : ""}>${escapeHTML(label)}</option>`);
+  }
+  return options.join("");
+}
+
 function clinicHoursRows() {
   return WEEKDAYS_AR.map((label, weekday) => `<div class="hours-row" data-hours-row data-weekday="${weekday}">
               <span class="hours-day">${escapeHTML(label)}</span>
               <label class="check-row"><input type="checkbox" data-hours-open checked> فاتح</label>
-              <input type="time" data-hours-start value="${APPLY_CLINIC_DEFAULT_START}" step="900" aria-label="من">
-              <input type="time" data-hours-end value="${APPLY_CLINIC_DEFAULT_END}" step="900" aria-label="لـ">
+              <select data-hours-start aria-label="من">${clinicTimeOptions(APPLY_CLINIC_DEFAULT_START)}</select>
+              <select data-hours-end aria-label="لـ">${clinicTimeOptions(APPLY_CLINIC_DEFAULT_END)}</select>
             </div>`).join("");
 }
 
