@@ -62,3 +62,10 @@ test("the education section lists teachers and says so honestly when there are n
   assert.match(main, /data-action="provider-apply">سجل كمدرس في وصلة/);
   assert.match(main, /fill\("teachers", \(\) => dataApi\.getPublicTeachers\(\)\)/);
 });
+
+test("only the visible path's week is sent", () => {
+  // Both the clinic and the teacher group carry a week. Reading the whole form sent every day twice.
+  const payload = main.match(/function clinicHoursPayload\(form\)[\s\S]*?\n\}/);
+  assert.ok(payload);
+  assert.match(payload[0], /data-apply-group\]:not\(\[hidden\]\)/);
+});

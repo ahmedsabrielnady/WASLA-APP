@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 141;
+export const BUILD_ID = 142;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3652,7 +3652,10 @@ function clinicHoursRows() {
 // One row per day, exactly what the doctor typed. A closed day travels as closed with no times, so the
 // function never has to guess what an empty time meant.
 function clinicHoursPayload(form) {
-  return [...(form?.querySelectorAll?.("[data-hours-row]") || [])].map((row) => {
+  // Only the path being filled: both the clinic and the teacher group carry a week, and reading the whole
+  // form sent every day twice.
+  const scope = form?.querySelector?.("[data-apply-group]:not([hidden])") || form;
+  return [...(scope?.querySelectorAll?.("[data-hours-row]") || [])].map((row) => {
     const open = row.querySelector("[data-hours-open]")?.checked !== false;
     return {
       weekday: Number(row.dataset.weekday),
