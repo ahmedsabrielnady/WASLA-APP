@@ -1991,6 +1991,13 @@ export const dataApi = {
     } catch { return []; }
   },
 
+  // A teacher's card is public: name, what he teaches, the area and his week, all readable before signing in.
+  async getPublicTeachers() {
+    try {
+      return await request(`/rest/v1/public_teachers?${new URLSearchParams({ select: "id,display_name,teaches,area,hours", order: "display_name.asc", limit: "30" })}`, { token: null });
+    } catch { return []; }
+  },
+
   async getPublicCourses() {
     try {
       const rows = await request(`/rest/v1/public_courses?${new URLSearchParams({ select: "id,title,subject,description,lessons,mode,price_egp,seats,teacher_name", order: "created_at.desc", limit: "50" })}`, { token: null });
@@ -3223,6 +3230,29 @@ export const dataApi = {
       body: {
         p_display_name: String(display_name || "").trim(),
         p_specialty: String(specialty || "").trim(),
+        p_area: String(area || "").trim(),
+        p_hours: week
+      }
+    });
+  },
+
+  // A teacher applies from /join with what he teaches and his week: same approval, same admin screen.
+  async applyProviderTeacher({ display_name, teaches, area, hours }) {
+    assertLiveWritesAllowed("تسجيل المدرسين");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const week = (Array.isArray(hours) ? hours : []).map((day) => ({
+      weekday: Number(day?.weekday),
+      closed: Boolean(day?.closed),
+      start: day?.closed ? "" : String(day?.start || ""),
+      end: day?.closed ? "" : String(day?.end || "")
+    }));
+    return request("/rest/v1/rpc/apply_provider_teacher", {
+      method: "POST",
+      token: session.access_token,
+      body: {
+        p_display_name: String(display_name || "").trim(),
+        p_teaches: String(teaches || "").trim(),
         p_area: String(area || "").trim(),
         p_hours: week
       }

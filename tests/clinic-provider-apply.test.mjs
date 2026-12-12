@@ -52,7 +52,7 @@ test("the clinic application is a database call, not a client-side role change",
   assert.match(api, /p_hours: week/);
   assert.match(api, /weekday: Number\(day\?\.weekday\)/);
   assert.match(main, /await dataApi\.applyProviderClinic\(\{ display_name: displayName, specialty, area, hours \}\)/);
-  assert.match(main, /const hours = isClinic \? clinicHoursPayload\(form\) : null;/);
+  assert.match(main, /const hours = isClinic \|\| isTeacher \? clinicHoursPayload\(form\) : null;/);
 });
 
 test("the function creates a doctor row that is not approved, keeps the week, and asks for one open day", () => {

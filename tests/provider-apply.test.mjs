@@ -24,7 +24,7 @@ test("the application form asks for the trade, the area and a proposed price, an
   const start = main.indexOf("function providerApplyFields()");
   assert.ok(start > -1);
   const block = main.slice(start, start + 3200);
-  assert.match(block, /data-form="provider-apply"/);
+  assert.match(main, /<form data-form="provider-apply" novalidate>/);
   assert.match(block, /name="display_name"/);
   assert.match(block, /name="specialty"/);
   assert.match(block, /name="area"/);

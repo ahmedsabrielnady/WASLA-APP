@@ -137,7 +137,9 @@ test("education: enroll and cancel surface refusals; missing tables hide the sec
 
 test("education UI is hidden without data and guarded by role", async () => {
   const js = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.match(js, /if \(!Array\.isArray\(state\.sessions\)/);
+  // An empty education section says so where the list would be and offers the teacher signup.
+  assert.match(js, /مفيش مدرسين معتمدين لسه/);
+  assert.match(js, /const hasSessions = Array\.isArray\(state\.sessions\)/);
   assert.match(js, /state\.profile\?\.role !== "teacher" \|\| !Array\.isArray\(state\.teacherSessions\)/);
   assert.match(js, /التسجيل متاح لحسابات العملاء فقط/);
   assert.match(js, /هذه العملية للمدرس فقط/);

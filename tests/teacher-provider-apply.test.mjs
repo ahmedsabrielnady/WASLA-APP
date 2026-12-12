@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// Ahmed, 12 Dec: «المدرسين برضه عاوزين نروجلهم زى العيادات». A teacher signs up from the same /join page
+// with what he teaches, the area and his week, lands in the same approval queue, and appears on the
+// education section by himself once approved.
+
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const api = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+const sql = readFileSync(new URL("../supabase/migrations/20261212160000_teacher_apply.sql", import.meta.url), "utf8");
+
+test("the signup offers a teacher path with a free-text subject, the area and the week", () => {
+  const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 3600);
+  assert.match(fields, /<option value="teacher">مدرس<\/option>/);
+  assert.match(fields, /data-apply-group="teacher" hidden/);
+  assert.match(fields, /name="teacher_teaches"/);
+  assert.match(fields, /name="teacher_area"/);
+  assert.match(fields, /مواعيد التدريس في الأسبوع/);
+  // The subject is a text field on purpose: school subjects, courses or Quran all fit it.
+  assert.match(fields, /<input name="teacher_teaches"/);
+  assert.doesNotMatch(fields, /<select name="teacher_teaches"/);
+});
+
+test("the teacher path is disabled until chosen, like the clinic one", () => {
+  const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 3600);
+  assert.match(fields, /name="teacher_teaches"[^>]*disabled/);
+  assert.match(fields, /name="teacher_area"[^>]*disabled/);
+  const toggle = main.match(/if \(event\.target\.matches\?\.\("\[data-apply-trade\]"\)\)[\s\S]*?return;/);
+  assert.ok(toggle);
+  assert.match(toggle[0], /group\.dataset\.applyGroup === trade/);
+});
+
+test("the teacher application calls its own function with the week", () => {
+  assert.match(api, /rpc\/apply_provider_teacher/);
+  assert.match(api, /p_teaches/);
+  assert.match(main, /await dataApi\.applyProviderTeacher\(\{ display_name: displayName, teaches: specialty, area, hours \}\)/);
+  assert.match(main, /تم استلام طلبك كمدرس/);
+});
+
+test("the function creates a teacher row that is not approved, keeps the week, and asks for one open day", () => {
+  assert.match(sql, /create or replace function public\.apply_provider_teacher\(/);
+  assert.match(sql, /values \(v_uid, 'teacher', v_name, v_teaches, v_area, false, true, false\)/);
+  assert.match(sql, /insert into public\.provider_schedules \(provider_id, weekday, start_time, end_time, slot_minutes, active\)/);
+  assert.match(sql, /if v_open = 0 then/);
+  assert.match(sql, /update public\.profiles set role = 'teacher' where id = v_uid/);
+  assert.match(sql, /grant execute on function public\.apply_provider_teacher\(text, text, text, jsonb\) to authenticated/);
+});
+
+test("a visitor reads the teacher card from a public view, and education opens when one is approved", () => {
+  assert.match(sql, /create or replace view public\.public_teachers as/);
+  assert.match(sql, /where p\.kind = 'teacher' and p\.approved and p\.active and not p\.is_test/);
+  assert.match(sql, /grant select on public\.public_teachers to anon, authenticated/);
+  assert.match(sql, /select 'education', \(\s*exists \(select 1 from live where kind = 'teacher'\)/);
+  assert.match(api, /rest\/v1\/public_teachers/);
+});
+
+test("the education section lists teachers and says so honestly when there are none", () => {
+  assert.match(main, /function teacherCards\(\)/);
+  assert.match(main, /مدرسين شبين/);
+  assert.match(main, /مفيش مدرسين معتمدين لسه/);
+  assert.match(main, /data-action="provider-apply">سجل كمدرس في وصلة/);
+  assert.match(main, /fill\("teachers", \(\) => dataApi\.getPublicTeachers\(\)\)/);
+});

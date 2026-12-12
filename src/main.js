@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 140;
+export const BUILD_ID = 141;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1379,6 +1379,46 @@ function doctorCards() {
   return `<div class="section-heading"><div><h2>دكاترة شبين</h2></div><span class="section-aside">${shown.length} من ${docs.length}</span></div>${chips}<div class="doctor-list">${cards || '<div class="empty-state"><strong>مفيش دكاترة في التخصص ده لسه</strong></div>'}</div>`;
 }
 
+// The same week, printed the same way for a teacher: one line per distinct time, the days grouped.
+function weeklyHoursText(rows) {
+  const groups = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const start = String(row.start || row.start_time || "").slice(0, 5);
+    const end = String(row.end || row.end_time || "").slice(0, 5);
+    if (!start || !end) continue;
+    const key = `${start}-${end}`;
+    const found = groups.find((g) => g.key === key);
+    if (found) found.days.push(Number(row.weekday));
+    else groups.push({ key, start, end, days: [Number(row.weekday)] });
+  }
+  return groups.slice(0, 2).map((g) => {
+    const days = [...new Set(g.days)].sort((a, b) => a - b);
+    const label = days.length > 2 && days[days.length - 1] - days[0] === days.length - 1
+      ? `${WEEKDAYS_AR[days[0]]}–${WEEKDAYS_AR[days[days.length - 1]]}`
+      : days.map((d) => WEEKDAYS_AR[d]).filter(Boolean).join("، ");
+    return `${label} · من ${g.start} لـ ${g.end}`;
+  }).join(" | ");
+}
+
+// A teacher's card: what he teaches, where, and his week. No price, because the money is settled with him.
+function teacherCards() {
+  const teachers = state.teachers || [];
+  if (!teachers.length) return "";
+  const cards = teachers.map((t) => {
+    const hours = weeklyHoursText(t.hours);
+    return `
+      <article class="doctor-card" data-teacher-id="${escapeHTML(t.id)}">
+        <div class="doctor-avatar" aria-hidden="true">${icon(ICON_SVG.user)}</div>
+        <div class="doctor-body">
+          <h3>${escapeHTML(t.display_name)}</h3>
+          <p class="doctor-spec">${escapeHTML(t.teaches || "مدرس")}${t.area ? ` · ${escapeHTML(t.area)}` : ""}</p>
+          <p class="doctor-hours">${hours ? escapeHTML(hours) : "مواعيد التدريس لسه مش منشورة"}</p>
+        </div>
+      </article>`;
+  }).join("");
+  return `<div class="section-heading"><div><h2>مدرسين شبين</h2></div><span class="section-aside">${teachers.length}</span></div><div class="doctor-list">${cards}</div>`;
+}
+
 function clinicSection() {
   if (sectorComingSoon("clinic")) return comingSoonPanel("حجز العيادات", "clinic-booking-unavailable");
   if (!Array.isArray(state.doctors) || !state.doctors.length) {
@@ -1447,7 +1487,18 @@ async function loadSessionLinks() {
 }
 
 function educationSection() {
-  if (!Array.isArray(state.sessions) || (!state.sessions.length && !(state.enrollments || []).length)) return "";
+  if (sectorComingSoon("education")) return comingSoonPanel("التعليم", "education-unavailable");
+  const teachers = teacherCards();
+  const hasSessions = Array.isArray(state.sessions) && (state.sessions.length > 0 || (state.enrollments || []).length > 0);
+  if (!teachers && !hasSessions) {
+    // Same rule as the clinic: the section says what is missing where the list would be, and offers the
+    // teacher signup, instead of drawing a blank page.
+    return `<section class="page-panel education-panel" id="education">
+      <div class="empty-state"><strong>مفيش مدرسين معتمدين لسه</strong>
+      <p>أول ما نعتمد أول مدرس، هتلاقي هنا المادة والمنطقة ومواعيد التدريس في الأسبوع.</p>
+      <button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمدرس في وصلة</button></div>
+    </section>`;
+  }
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const liveEnrollments = (state.enrollments || []).filter((e) => e.status === "booked" && e.session?.title);
   const enrolledIds = new Set(liveEnrollments.map((e) => e.session_id));
@@ -1473,6 +1524,7 @@ function educationSection() {
     <section class="page-panel education-panel" id="education">
       <div class="section-heading"><div><span class="eyebrow">التعليم</span><h2>حصص ودروس</h2></div></div>
       <p>التسجيل يتطلب موافقتك على الشروط والخصوصية. الإلغاء متاح قبل الحصة بساعتين على الأقل.</p>
+      ${teachers}
       ${mine ? `<h3>تسجيلاتي</h3><div class="orders-list">${mine}</div>` : ""}
       ${open ? `<h3>حصص متاحة</h3><div class="orders-list">${open}</div>` : '<p class="tracking-empty">مفيش حصص متاحة دلوقتي.</p>'}
     </section>`;
@@ -3618,6 +3670,7 @@ function providerApplyFields() {
           <label>نوع النشاط<select name="trade" data-apply-trade>
             ${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}
             <option value="clinic">عيادة (دكتور)</option>
+            <option value="teacher">مدرس</option>
           </select></label>
           <div data-apply-group="technician">
             <label>التخصص<select name="specialty" required>${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
@@ -3633,6 +3686,15 @@ function providerApplyFields() {
               ${clinicHoursRows()}
             </fieldset>
             <p class="form-hint">مفيش دفع أونلاين في وصلة: المريض بيحجز ميعاد، والدفع في العيادة.</p>
+          </div>
+          <div data-apply-group="teacher" hidden>
+            <label>بيدرّس إيه<input name="teacher_teaches" minlength="2" maxlength="120" placeholder="مثال: رياضيات إعدادي، أو تحفيظ قرآن" disabled></label>
+            <label>منطقة التدريس<input name="teacher_area" minlength="2" maxlength="120" placeholder="شبين القناطر" disabled></label>
+            <fieldset class="hours-box">
+              <legend>مواعيد التدريس في الأسبوع</legend>
+              <p class="form-hint">علّم اليوم اللي بتدرّس فيه، واكتب من ساعة لساعة. شيل العلامة لو اليوم مقفول.</p>
+              ${clinicHoursRows()}
+            </fieldset>
           </div>`;
 }
 
@@ -4457,7 +4519,10 @@ async function ensureGuestSectorData(code) {
     }
   }
   if (code === "nursing") fill("nursingItems", () => dataApi.getPublicNursingItems());
-  if (code === "education") fill("courses", () => dataApi.getPublicCourses());
+  if (code === "education") {
+    fill("courses", () => dataApi.getPublicCourses());
+    fill("teachers", () => dataApi.getPublicTeachers());
+  }
   if (code === "delivery") fill("deliveryAreas", () => dataApi.getDeliveryAreas());
   if (!jobs.length) return;
   state.sectorLoading = true;
@@ -4560,6 +4625,7 @@ async function fetchCustomerData() {
     soft(() => dataApi.getDeliveryPromo(), null).then((v) => { state.deliveryPromo = v; }),
     soft(() => dataApi.getDeliveryAreas(), []).then((v) => { state.deliveryAreas = v; }),
     soft(() => dataApi.getPublicDoctors(), []).then((v) => { state.doctors = Array.isArray(v) && v.length ? v : null; }),
+    soft(() => dataApi.getPublicTeachers(), []).then((v) => { state.teachers = Array.isArray(v) && v.length ? v : null; }),
     soft(async () => { const rows = await dataApi.getClinicDoctorHours(); const byProvider = {}; for (const row of rows || []) { (byProvider[row.provider_id] ||= []).push(row); } return byProvider; }, {}).then((v) => { state.doctorHours = v; }),
     soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
     soft(() => dataApi.getNursingItems(), null).then((v) => { state.nursingItems = v; }),
@@ -7322,23 +7388,29 @@ root.addEventListener("submit", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("تسجيل مقدمي الخدمة متوقف في نسخة المعاينة.");
       if (!state.user || !isCustomerLike()) throw new Error("سجل الدخول بحساب عميل أولًا.");
       const values = Object.fromEntries(new FormData(form).entries());
-      const isClinic = String(values.trade || "") === "clinic";
+      const trade = String(values.trade || "") === "clinic" ? "clinic" : String(values.trade || "") === "teacher" ? "teacher" : "technician";
+      const isClinic = trade === "clinic";
+      const isTeacher = trade === "teacher";
       const displayName = String(values.display_name || "").trim();
-      const specialty = String((isClinic ? values.clinic_specialty : values.specialty) || "").trim();
-      const area = String((isClinic ? values.clinic_area : values.area) || "").trim();
+      const specialty = String((isClinic ? values.clinic_specialty : isTeacher ? values.teacher_teaches : values.specialty) || "").trim();
+      const area = String((isClinic ? values.clinic_area : isTeacher ? values.teacher_area : values.area) || "").trim();
       if (displayName.length < 2 || specialty.length < 2 || area.length < 2) {
-        throw new Error(isClinic ? "أكمل الاسم وتخصص العيادة ومنطقة العيادة." : "أكمل الاسم والتخصص ومنطقة التغطية.");
+        throw new Error(isClinic
+          ? "أكمل الاسم وتخصص العيادة ومنطقة العيادة."
+          : isTeacher ? "أكمل الاسم والمادة اللي بتدرّسها ومنطقة التدريس." : "أكمل الاسم والتخصص ومنطقة التغطية.");
       }
       // Read the week before the first render: the form element is replaced by render() below.
-      const hours = isClinic ? clinicHoursPayload(form) : null;
-      if (isClinic && !hours.some((day) => !day.closed && day.start && day.end)) {
-        throw new Error("اختار يوم واحد على الأقل العيادة فاتحة فيه.");
+      const hours = isClinic || isTeacher ? clinicHoursPayload(form) : null;
+      if ((isClinic || isTeacher) && !hours.some((day) => !day.closed && day.start && day.end)) {
+        throw new Error(isClinic ? "اختار يوم واحد على الأقل العيادة فاتحة فيه." : "اختار يوم واحد على الأقل بتدرّس فيه.");
       }
       state.providerInviteSaving = true;
       render();
       try {
         if (isClinic) {
           await dataApi.applyProviderClinic({ display_name: displayName, specialty, area, hours });
+        } else if (isTeacher) {
+          await dataApi.applyProviderTeacher({ display_name: displayName, teaches: specialty, area, hours });
         } else {
           await dataApi.applyProvider({
             display_name: displayName,
@@ -7350,7 +7422,9 @@ root.addEventListener("submit", async (event) => {
         state.modal = null;
         await loadAccount();
         await refreshProvider();
-        showToast(isClinic ? "تم استلام طلب عيادتك. الحساب بانتظار اعتماد الإدارة." : "تم استلام طلبك. الحساب بانتظار اعتماد الإدارة.", "success");
+        showToast(isClinic
+          ? "تم استلام طلب عيادتك. الحساب بانتظار اعتماد الإدارة."
+          : isTeacher ? "تم استلام طلبك كمدرس. الحساب بانتظار اعتماد الإدارة." : "تم استلام طلبك. الحساب بانتظار اعتماد الإدارة.", "success");
       } finally {
         state.providerInviteSaving = false;
         render();
@@ -7866,9 +7940,9 @@ root.addEventListener("change", async (event) => {
   // applicant already typed is lost.
   if (event.target.matches?.("[data-apply-trade]")) {
     const scope = event.target.closest("form") || event.target.closest(".join-gate") || root;
-    const clinic = event.target.value === "clinic";
+    const trade = event.target.value === "clinic" ? "clinic" : event.target.value === "teacher" ? "teacher" : "technician";
     scope.querySelectorAll?.("[data-apply-group]").forEach((group) => {
-      const active = (group.dataset.applyGroup === "clinic") === clinic;
+      const active = group.dataset.applyGroup === trade;
       group.hidden = !active;
       // A hidden field still counts as required, and that silently stopped the submit button from doing
       // anything at all. Turning the other path's controls off keeps the form to the one being filled.
