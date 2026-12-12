@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 146;
+export const BUILD_ID = 147;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1498,6 +1498,13 @@ function teacherPageView() {
   }
   const t = state.teacherPage;
   if (!t) {
+    // A deep link can lose its first read (a cold REST cache, a dropped connection). One quiet retry,
+    // then the honest empty state, so a visitor never lands on «مش موجود» because of a first-request hiccup.
+    if (state.teacherSlug && !state.teacherRetried) {
+      state.teacherRetried = true;
+      setTimeout(() => { if (state.view === "teacher" && !state.teacherPage) applyRoute({ view: "teacher", teacher: state.teacherSlug }); }, 700);
+      return '<section class="pg teacher-page"><p class="tracking-empty">بنحمّل صفحة المدرس…</p></section>';
+    }
     return `<section class="pg teacher-page">
       <div class="empty-state"><strong>المدرس مش موجود</strong>
       <p>الرابط ممكن يكون قديم، أو الحساب لسه مستني اعتماد وصلة.</p>
@@ -4224,6 +4231,7 @@ function applyRoute(route) {
     state.view = "teacher";
     state.teacherSlug = String(route.teacher || "");
     state.teacherPage = null;
+    if (state.teacherRetriedFor !== state.teacherSlug) { state.teacherRetried = false; state.teacherRetriedFor = state.teacherSlug; }
     state.teacherLoading = true;
     dataApi.getTeacherPage(state.teacherSlug).then((row) => {
       if (state.teacherSlug !== String(route.teacher || "")) return;
