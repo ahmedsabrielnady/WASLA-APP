@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 151;
+export const BUILD_ID = 152;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3979,6 +3979,26 @@ function supportState() {
   return s;
 }
 
+// The owner's number used to be fetched only by the nav action that opens this view, so a direct
+// load of /support (or a refresh on it) showed «قريبًا» while the number was already saved. The view
+// asks for it too, and the promise guard stops a second request while one is in flight.
+let supportContactPromise = null;
+function loadSupportContact() {
+  if (state.supportPhone !== null) return Promise.resolve(state.supportPhone);
+  if (supportContactPromise) return supportContactPromise;
+  supportContactPromise = dataApi.getSupportContact()
+    .then((value) => {
+      if (!value) return;
+      state.supportPhone = value;
+      const el = document.activeElement;
+      const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+      if (state.view === "support" && !typing) render();
+    })
+    .catch(() => {})
+    .finally(() => { supportContactPromise = null; });
+  return supportContactPromise;
+}
+
 let supportLoadPromise = null;
 function loadSupportData() {
   const s = supportState();
@@ -4093,9 +4113,10 @@ function supportTicketSection() {
 
 function supportView() {
   const s = supportState();
-  // A direct /support load or a refresh never passes through the nav action, so the real fees and the
-  // user's own tickets are asked for here too. The guard inside loadSupportData stops a second fetch.
+  // A direct /support load or a refresh never passes through the nav action, so the real fees, the
+  // user's own tickets and the owner's number are asked for here too. The guards stop a second fetch.
   if (s.fees === null || (state.user?.id && s.tickets === null)) loadSupportData();
+  loadSupportContact();
   const ctx = { signedIn: Boolean(state.user?.id), orders: state.myOrders || [], storeFees: s.fees || [], now: Date.now() };
   const cards = SUPPORT_CASES.map((item) => {
     const open = s.case === item.key;

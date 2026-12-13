@@ -166,3 +166,14 @@ test("the support page is wired: cases, the ticket form and the follow-up number
   assert.match(main, /items\.push\(\['nav-support', "خدمة العملاء"\]\)/);
   assert.match(main, /data-action="nav-support">خدمة العملاء/);
 });
+
+test("a direct load of /support asks for the owner's number, so the card never stays «قريبًا»", () => {
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  // The number used to arrive only through the nav action; the view itself must ask for it too.
+  assert.match(main, /function loadSupportContact\(\)/);
+  assert.match(main, /if \(state\.supportPhone !== null\) return Promise\.resolve\(state\.supportPhone\)/);
+  const view = main.slice(main.indexOf("function supportView()"), main.indexOf("function supportView()") + 900);
+  assert.match(view, /loadSupportContact\(\);/, "supportView fetches the number on a direct load");
+  assert.match(view, /loadSupportData\(\);/, "supportView still fetches the fees");
+  assert.match(main, /const SUPPORT_PHONE_CONFIRMED = true;/);
+});
