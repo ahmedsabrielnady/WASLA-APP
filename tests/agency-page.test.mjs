@@ -44,7 +44,8 @@ test("the agency page offers nothing to order, apply for, upload or pay", () => 
 
 test("the route exists and the page reads from the public view with no token", () => {
   assert.match(router, /view: "agency", agency: agency\[1\]/);
-  assert.match(router, /state\.view === "agency" && state\.agencySlug/);
+  assert.match(router, /\?agency=/);
+  assert.match(router, /agencyQuery/);
   const supabase = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
   assert.match(supabase, /public_agencies\?/);
   assert.match(supabase, /async reportAgency/);

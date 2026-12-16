@@ -11,7 +11,7 @@ export function routeForState(state) {
   if (state.view === "store" && state.store && state.store.slug) return "/?store=" + encodeURIComponent(state.store.slug);
   // A teacher's page keeps the address it was opened with, so the bar still shows the link a visitor can share.
   if (state.view === "teacher" && state.teacherSlug) return "/t/" + encodeURIComponent(state.teacherSlug);
-  if (state.view === "agency" && state.agencySlug) return "/agency/" + encodeURIComponent(state.agencySlug);
+  if (state.view === "agency" && state.agencySlug) return "/?agency=" + encodeURIComponent(state.agencySlug);
   if (state.view === "sector" && state.activeSector) {
     const base = "/sector/" + encodeURIComponent(state.activeSector);
     const term = String(state.search || "").trim();
@@ -29,6 +29,10 @@ export function parseRoute(pathname, search) {
   const params = new URLSearchParams(search || "");
   const admin = params.get("view");
   if (admin && ADMIN_VIEWS.has(admin)) return { view: admin };
+  // An agency link travels as a query on the home address, so it opens on any host without a new
+  // server-side route. The path form below stays for hosts that do rewrite /agency/*.
+  const agencyQuery = String(params.get("agency") || "").trim().toLowerCase();
+  if (/^[a-z0-9-]{4,24}$/.test(agencyQuery)) return { view: "agency", agency: agencyQuery };
   const store = String(params.get("store") || "").trim().toLowerCase();
   if (/^[a-z0-9-]{2,60}$/.test(store)) return { view: "store", store };
   const sector = path.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
