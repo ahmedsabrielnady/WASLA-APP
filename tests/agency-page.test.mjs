@@ -71,3 +71,7 @@ test("the placeholder is unmistakably fake", () => {
   assert.match(sql, /TEST-0000-0000/);
   assert.match(sql, /عنوان تجريبي/);
 });
+
+test("a pasted agency link loads its data at boot, like a teacher link", () => {
+  assert.match(main, /initialRoute\.view === "agency" && initialRoute\.agency\) applyRoute\(\{ view: "agency", agency: initialRoute\.agency \}\)/);
+});

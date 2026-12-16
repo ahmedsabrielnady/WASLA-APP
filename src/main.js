@@ -190,7 +190,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 153;
+export const BUILD_ID = 154;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -8481,6 +8481,8 @@ async function init() {
   // A teacher's link is opened from a WhatsApp status, not from inside the app: the boot has to load it,
   // the same way a store link is loaded, or the page would sit on «المدرس مش موجود» with the slug unread.
   if (initialRoute.view === "teacher" && initialRoute.teacher) applyRoute({ view: "teacher", teacher: initialRoute.teacher });
+  // An agency link is pasted from outside the app too, so the boot loads its licence data the same way.
+  else if (initialRoute.view === "agency" && initialRoute.agency) applyRoute({ view: "agency", agency: initialRoute.agency });
   else await replaySharedQuery();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
