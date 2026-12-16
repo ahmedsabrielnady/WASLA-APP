@@ -1997,6 +1997,26 @@ export const dataApi = {
     } catch { return []; }
   },
 
+  // One agency's licence page, read by anyone with the link. It carries no price, no slots and no order hook.
+  async getAgencyPage(slug) {
+    const clean = String(slug || "").trim().toLowerCase();
+    if (!clean) return null;
+    try {
+      const rows = await request(`/rest/v1/public_agencies?${new URLSearchParams({ select: "slug,display_name,license_no,license_issued_on,license_expires_on,office_address,license_checked_at", slug: `eq.${clean}`, limit: "1" })}`, { token: null });
+      return Array.isArray(rows) && rows.length ? rows[0] : null;
+    } catch { return null; }
+  },
+
+  // A report about an agency is a reason only: no order, no file, no phone number, nothing to charge.
+  async reportAgency({ slug, reason }) {
+    assertLiveWritesAllowed("إرسال بلاغ عن وكالة");
+    return request("/rest/v1/rpc/agency_report", {
+      method: "POST",
+      token: null,
+      body: { p_slug: String(slug || ""), p_reason: String(reason || "") }
+    });
+  },
+
   // A teacher's card is public: name, what he teaches, the area and his week, all readable before signing in.
   async getPublicTeachers() {
     try {

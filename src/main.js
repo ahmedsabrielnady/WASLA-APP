@@ -114,6 +114,10 @@ const state = {
   trackingLoadingId: "",
   orderTracking: null,
   support: null,
+  agencySlug: "",
+  agencyPage: null,
+  agencyLoading: false,
+  agencyReport: { open: false, sent: "" },
   operationsOrders: [],
   operationsServices: [],
   operationsCoverage: [],
@@ -186,7 +190,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 152;
+export const BUILD_ID = 153;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1539,6 +1543,66 @@ function teacherPageView() {
     </form>
     ${sent ? `<p class="notice" role="status">${escapeHTML(sent)}</p>` : ""}
     <button class="btn btn-outline btn-block" type="button" data-action="sector" data-sector="education">شوف كل المدرسين</button>
+  </section>`;
+}
+
+// A licensed labour-recruitment agency (شركة إلحاق عمالة بالخارج) shown the safe way: the licence data,
+// the worker's legal rights, where to complain, and one report button. Deliberately absent: jobs,
+// vacancies, salaries, «قدّم الآن», an application form, any upload, any payment, «سفر مضمون»,
+// visa counts, worker stories, and anything that reads as government endorsement.
+function agencyDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(date);
+}
+
+function agencyPageView() {
+  if (state.agencyLoading) return '<section class="pg agency-page"><p class="tracking-empty">بنحمّل بيانات الترخيص…</p></section>';
+  const a = state.agencyPage;
+  if (!a) {
+    return `<section class="pg agency-page">
+      <div class="empty-state"><strong>الوكالة مش موجودة</strong>
+      <p>الرابط ممكن يكون قديم، أو الترخيص لسه مش متحقق منه.</p></div>
+    </section>`;
+  }
+  const report = state.agencyReport || {};
+  const reasons = [["money", "الشركة طلبت مني فلوس"], ["visa", "وُعدت بتأشيرة"]];
+  return `<section class="pg agency-page">
+    <span class="agency-badge">تجريبي في بيئة الاختبار · بيانات وهمية</span>
+    <h1>${escapeHTML(a.display_name)}</h1>
+    <p class="agency-kind">وكالة مرخصة لإلحاق العمالة بالخارج</p>
+    <div class="teacher-facts agency-facts">
+      <div><span>رقم الترخيص</span><strong dir="ltr">${escapeHTML(a.license_no || "—")}</strong></div>
+      <div><span>تاريخ إصدار الترخيص</span><strong>${escapeHTML(agencyDate(a.license_issued_on))}</strong></div>
+      <div><span>تاريخ انتهاء الترخيص</span><strong>${escapeHTML(agencyDate(a.license_expires_on))}</strong></div>
+      <div><span>عنوان المكتب المرخص</span><strong>${escapeHTML(a.office_address || "—")}</strong></div>
+      <div><span>آخر تحقق من الترخيص</span><strong>${escapeHTML(a.license_checked_at ? agencyDate(a.license_checked_at) : "لسه")}</strong></div>
+    </div>
+    <p class="geo-hint">وصلة بتعرض بيانات الترخيص بس. مفيش وظائف ولا تقديم ولا حجز ولا دفع على وصلة.</p>
+    <section class="agency-block agency-rights">
+      <h2>حقوقك قبل ما تسافر</h2>
+      <ul>
+        <li>الوكالة مسموح لها تأخد <strong>١٪ من أجر أول سنة بس</strong>، وبعد ما يتحقق التشغيل الفعلي. أي مبلغ غير كده خارج القانون.</li>
+        <li>لازم تستلم <strong>نسخة من عقد العمل قبل السفر</strong>.</li>
+        <li>لازم تستلم <strong>إيصال</strong> بكل مستند أصلي بتسلمه للوكالة.</li>
+        <li><strong>حجز جواز السفر ممنوع.</strong></li>
+      </ul>
+    </section>
+    <section class="agency-block agency-complaints">
+      <h2>لو حصلت مشكلة</h2>
+      <p>تقدر تشتكي عند <strong>الإدارة العامة لشركات إلحاق العمالة بوزارة العمل</strong>، أو عند <strong>جهاز حماية المستهلك</strong>.</p>
+    </section>
+    ${report.sent ? `<p class="notice" role="status">${escapeHTML(report.sent)}</p>` : ""}
+    <button class="btn btn-block agency-report-btn" type="button" data-action="agency-report" aria-expanded="${report.open ? "true" : "false"}">بلّغ عن الوكالة دي</button>
+    ${report.open ? `<div class="agency-report-box" role="group" aria-label="بلّغ عن الوكالة">
+      <strong>إيه اللي حصل؟</strong>
+      <div class="agency-report-options">
+        ${reasons.map(([key, label]) => `<button class="btn btn-outline btn-block" type="button" data-action="agency-report-send" data-reason="${key}" ${state.busy ? "disabled" : ""}>${escapeHTML(label)}</button>`).join("")}
+      </div>
+      <button class="btn btn-ghost btn-block" type="button" data-action="agency-report-close">إلغاء</button>
+      <p class="agency-report-note">البلاغ بيوصل لفريق وصلة بس. مش بنطلب منك مستندات ولا صور، ومفيش أي دفع.</p>
+    </div>` : ""}
   </section>`;
 }
 
@@ -4262,6 +4326,19 @@ function applyRoute(route) {
       // «بنحمّل صفحة المدرس…» forever. This screen owns its own repaint.
       if (state.view === "teacher") { render(); syncUrl(); } else renderIfIdle();
     }).catch(() => { state.teacherLoading = false; if (state.view === "teacher") render(); else renderIfIdle(); });
+  } else if (route.view === "agency") {
+    state.view = "agency";
+    state.agencySlug = String(route.agency || "");
+    state.agencyPage = null;
+    state.agencyReport = { open: false, sent: "" };
+    state.agencyLoading = true;
+    dataApi.getAgencyPage(state.agencySlug).then((row) => {
+      if (state.agencySlug !== String(route.agency || "")) return;
+      state.agencyPage = row;
+      state.agencyLoading = false;
+      // This screen owns its repaint for the same reason the teacher page does.
+      if (state.view === "agency") { render(); syncUrl(); } else renderIfIdle();
+    }).catch(() => { state.agencyLoading = false; if (state.view === "agency") render(); else renderIfIdle(); });
   } else if (route.view === "orders") {
     state.view = "orders";
     // A guest's cart lives in storage, not in an account. Load the catalogue it points at so the
@@ -4400,6 +4477,7 @@ function render() {
     : state.view === "support" ? supportView()
     : state.view === "join" ? joinView()
     : state.view === "teacher" ? teacherPageView()
+    : state.view === "agency" ? agencyPageView()
     : state.view === "notfound" ? notFoundView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : homeView();
@@ -6790,6 +6868,26 @@ root.addEventListener("click", async (event) => {
       const key = String(button.dataset.case || "");
       s.case = s.case === key ? "" : key;
       render();
+    } else if (action === "agency-report") {
+      // The report is the one thing this page does. It opens two choices and sends a reason only:
+      // no order, no file, no phone number.
+      state.agencyReport = { ...(state.agencyReport || {}), open: !(state.agencyReport && state.agencyReport.open) };
+      render();
+      document.querySelector(".agency-report-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (action === "agency-report-close") {
+      state.agencyReport = { ...(state.agencyReport || {}), open: false };
+      render();
+    } else if (action === "agency-report-send") {
+      const reason = String(button.dataset.reason || "");
+      try {
+        await runWithBusyState(state, async () => {
+          await dataApi.reportAgency({ slug: state.agencySlug, reason });
+          state.agencyReport = { open: false, sent: "وصلنا بلاغك. شكرًا إنك قلت لنا." };
+        });
+        render();
+      } catch (error) {
+        showToast(error.message || "مش قادرين نبعت البلاغ دلوقتي.", "error");
+      }
     } else if (action === "support-compose") {
       const s = supportState();
       s.form.category = String(button.dataset.case || "other");
