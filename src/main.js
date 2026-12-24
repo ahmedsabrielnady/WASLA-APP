@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 151;
+export const BUILD_ID = 152;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3801,8 +3801,8 @@ function joinView() {
     <span class="eyebrow">الانضمام إلى وصلة</span>
     <h1>سجل شغلك في وصلة</h1>
     ${launchOfferBanner()}
-    <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، وفريق وصلة يعتمد حسابك، وبعدها الطلبات توصلك على تيليجرام.</p>
-    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>فريق وصلة يعتمد الحساب ويحدد سعر الخدمة.</li><li>اربط تيليجرام عشان كل طلب جديد يوصلك في وقته، وسجل رقمك عشان نكلمك لو الطلب محتاج متابعة.</li></ol>
+    <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، وفريق وصلة بيراجع حسابك قبل ما يظهر.</p>
+    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>فريق وصلة يعتمد الحساب ويحدد سعر الخدمة.</li><li>بعد الاعتماد، طلبات منطقتك تظهر لك في لوحة مقدم الخدمة، وسجل رقمك عشان نكلمك لو الطلب محتاج متابعة.</li></ol>
     ${body}
     <button class="btn btn-outline btn-block" type="button" data-action="home">رجوع للرئيسية</button>
   </section>`;
