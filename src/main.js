@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 152;
+export const BUILD_ID = 153;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3644,8 +3644,8 @@ function providerInviteModal() {
         <p class="modal-subtitle">أدخل كود الدعوة والبيانات المهنية. سيظل الحساب قيد المراجعة حتى اعتماد الإدارة.</p>
         <ol class="join-steps">
           <li>ابعت طلب الانضمام بالبيانات تحت.</li>
-          <li>فريق وصلة يعتمد الحساب ويفتح لك لوحة المتجر.</li>
-          <li>اربط تيليجرام من لوحة المتجر — كل طلب جديد بيوصلك تنبيه عليه هناك.</li>
+          <li>فريق وصلة يعتمد الحساب ويفتح لك لوحة مقدم الخدمة.</li>
+          <li>بعد الاعتماد، طلباتك تظهر لك هناك، وربط تيليجرام بيتم من نفس اللوحة.</li>
         </ol>
         <form data-form="provider-invite" novalidate>
           <label>كود الدعوة<input name="code" required minlength="6" maxlength="32" autocomplete="off" placeholder="كود الدعوة"></label>
