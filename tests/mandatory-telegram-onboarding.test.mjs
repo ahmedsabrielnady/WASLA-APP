@@ -55,15 +55,17 @@ test("every stalled-order alert carries the merchant's whatsapp as a ready link"
   assert.equal((sweep.match(/order_stall_message\(/g) || []).length, 3);
 });
 
-test("a pending provider sees the recommended link step instead of a dead end", () => {
+test("a pending provider sees the one step that decides whether orders reach him", () => {
   const base = {
     profile: { role: "merchant", display_name: "كولكشن" },
     provider: { id: "p1", kind: "merchant", display_name: "كولكشن", approved: false, active: true, is_test: false }
   };
   const unlinked = renderProviderView({ ...base, telegram: { linked: false } });
-  // Approval no longer waits on Telegram, so the step is offered, not demanded.
-  assert.match(unlinked, /يُفضّل/);
-  assert.doesNotMatch(unlinked, /إلزامية/);
+  // Approval still does not wait on Telegram, but the copy tells the truth: no link, no assigned orders.
+  assert.doesNotMatch(unlinked, /يُفضّل/);
+  assert.doesNotMatch(unlinked, /تقدر تكمل من غيرها/);
+  assert.match(unlinked, /مفيش طلب بيتسند لك/);
+  assert.match(unlinked, /مش قناة تنبيه/);
   assert.match(unlinked, /data-action="link-telegram"/);
   assert.match(unlinked, /name="provider-phone"/);
   assert.match(unlinked, /بانتظار مراجعة الإدارة/);
@@ -83,6 +85,7 @@ test("an approved provider keeps the dashboard and only the banner nags", () => 
     telegram: { linked: false }
   });
   assert.doesNotMatch(html, /خطوة إلزامية/);
+  assert.match(html, /الطلبات مش هتتسند لك/);
   assert.match(html, /اربط تليجرام/);
   assert.match(html, /data-action="link-telegram-open"/);
 });

@@ -136,7 +136,7 @@ function telegramSection(tg, disabled) {
       '<button class="btn btn-outline btn-small" data-action="link-telegram"' + (disabled ? " disabled" : "") + '>رابط جديد</button></section>';
   }
   return '<section class="ops-section telegram-section">' + head +
-    '<p class="ops-muted">اربط تليجرام عشان يوصلك تنبيه بكل طلب جديد، من غير ما تحتاج حد يظبطه لك.</p>' +
+    '<p class="ops-muted">مفيش تيليجرام مربوط، والطلبات مش هتتسند لك لحد ما تربط: الطلب بيوصلك على تيليجرام، ومن غيره مش هتعرف بيه.</p>' +
     '<button class="btn btn-primary btn-block" type="button" data-action="link-telegram-open"' + (disabled ? " disabled" : "") + '>اربط تليجرام</button>' +
     '<p class="ops-muted">دوسة واحدة تفتح تليجرام على حسابك، والكود صالح ربع ساعة.</p></section>';
 }
@@ -146,7 +146,7 @@ function telegramSection(tg, disabled) {
 export function telegramBanner(tg) {
   if (tg.linked === true) return "";
   return '<div class="tg-banner" role="status">' +
-    '<p>اربط تيليجرام عشان تستقبل طلباتك</p>' +
+    '<p>مفيش تيليجرام مربوط: الطلبات مش هتتسند لك لحد ما تربط.</p>' +
     '<button class="btn btn-primary btn-small" type="button" data-action="tg-open">اربط تيليجرام</button></div>';
 }
 
@@ -165,11 +165,11 @@ function pendingOnboarding(provider, tg, disabled) {
   return '<section class="page-panel provider-page">' +
     '<span class="eyebrow">تفعيل الحساب</span><h1>أهلًا ' + e(provider.display_name) + '</h1>' +
     '<section class="ops-section telegram-section">' +
-    '<div class="section-heading"><div><span class="eyebrow">يُفضّل</span><h2>اربط تيليجرام</h2></div></div>' +
-    '<p class="ops-muted">كل تنبيه طلب بيوصل على تيليجرام، والخطوة دقيقتين. تقدر تكمل من غيرها، بس هتفتح الصفحة بنفسك عشان تشوف الطلبات الجديدة.</p>' +
+    '<div class="section-heading"><div><span class="eyebrow">خطوة واحدة</span><h2>اربط تيليجرام</h2></div></div>' +
+    '<p class="ops-muted">الطلبات بتوصلك على تيليجرام. من غير الربط الحساب بيتعمد عادي، بس مفيش طلب بيتسند لك لأنك مش هتعرف بيه. الخطوة دقيقتين.</p>' +
     linkBlock +
     '</section>' +
-    '<div class="geo-card geo-phone"><label>رقم موبايل للتواصل (بنكلمك عليه لو الطلب اتأخر)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (disabled ? " disabled" : "") + '>حفظ الرقم</button></div>' +
+    '<div class="geo-card geo-phone"><label>رقم موبايل للتواصل (بنكلمك عليه لو الطلب اتأخر، ومش قناة تنبيه)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (disabled ? " disabled" : "") + '>حفظ الرقم</button></div>' +
     '<div class="empty-state"><strong>' + (provider.approved ? "حسابك غير نشط حاليًا" : "حسابك بانتظار مراجعة الإدارة") + '</strong><p>لن تظهر لك طلبات العملاء قبل اعتماد ملفك وتفعيل حسابك من إدارة وصلة.</p></div>' +
     '</section>';
 }
@@ -277,7 +277,7 @@ export function renderProviderView(options = {}) {
   const chips = [KIND_LABELS[provider.kind] || "مقدم خدمة", [provider.specialty, provider.area].find((x) => x && /[\u0600-\u06FF]/.test(x)) || "شبين القناطر", "الطلبات المسندة لك فقط"];
   return '<section class="page-panel provider-page" data-theme="' + theme + '">' +
     '<div class="sh"><span class="secb-art">' + (options.art || "") + '</span><button class="sh-back" data-action="reload-provider">تحديث الطلبات</button><h1>أهلًا ' + e(provider.display_name) + '</h1><p>مساحة مقدم الخدمة: طلباتك وتنبيهاتك في مكان واحد.</p><div class="sh-chips">' + chips.map((c) => '<span>' + e(c) + '</span>').join("") + '</div></div>' +
-    '<div class="geo-card geo-phone"><label>رقم موبايل التواصل والواتساب (بيظهر للعميل أثناء تنفيذ طلبه، وبنكلمك عليه لو طلب اتأخر)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (preview || saving ? " disabled" : "") + '>حفظ الرقم</button></div>' +
+    '<div class="geo-card geo-phone"><label>رقم موبايل التواصل والواتساب (بيظهر للعميل أثناء تنفيذ طلبه، وبنكلمك عليه لو طلب اتأخر، ومش قناة تنبيه)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (preview || saving ? " disabled" : "") + '>حفظ الرقم</button></div>' +
     clinicLocationCard(provider, options.clinicDraft, preview || saving) +
     '<p class="notice">تظهر هنا الطلبات المسندة إلى حسابك فقط. تحديث الحالة يُسجل في سجل الطلب.</p>' +
     (preview ? '<p class="roadmap-lock-note">هذه نسخة معاينة للقراءة فقط؛ تحديث حالات الطلبات متوقف.</p>' : "") +
