@@ -37,14 +37,6 @@ export function photoStateLabel() {
 }
 
 
-export function customRequestCard() {
-  return '<section class="ops-section custom-cta">' +
-    '<div class="section-heading"><div><span class="eyebrow">مش لاقي اللي بتدور عليه؟</span><h2>اطلب أي حاجة في شبين</h2></div></div>' +
-    '<p class="ops-muted">اكتب أو ابعت صورة أو فويس نوت لأي حاجة محتاجها، حتى من محل مش على وصلة. فريقنا بيرجعلك بالسعر والتوصيل قبل ما ننفذ.</p>' +
-    '<button class="btn btn-primary btn-block" data-action="open-custom-request">اطلب أي حاجة</button>' +
-    '</section>';
-}
-
 export function customRequestModal(state) {
   const recording = customDraft.recording;
   const pending = customDraft.pending || {};

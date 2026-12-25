@@ -2,7 +2,7 @@ import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
 import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, sectionPhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, homeSectorTiles, tickerSeconds, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { setAnonymousView, authApi, dataApi } from "./supabase.js";
-import { customRequestCard, customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
+import { customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { SUPPORT_CASES, buildSupportCase, TICKET_STATUS_LABEL, categoryLabel, ageText } from "./support.js";
@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 155;
+export const BUILD_ID = 156;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -819,13 +819,19 @@ function homeTopShelf(kind) {
 
 function homeViewB() {
   const canSeeOrders = seesCustomerUi();
+  // «اطلب أي حاجة» is the one door on this page that works today: with no catalogue and no approved
+  // provider yet, every shelf below is waiting to fill. So the ask is the hero itself — title, promise
+  // and primary button — and the card that used to say the same thing further down the page is gone
+  // rather than repeated.
   return `
     ${homeActiveBar()}
     <section class="hm-hero">
-      <h1 class="hm-title">محتاج إيه النهاردة؟</h1>
-      <p class="hm-sub">كل خدمات يومك، من مكان واحد. اختار اللي تحتاجه، ووصلة معاك.</p>
-      <div class="hm-ctas${canSeeOrders ? "" : " is-single"}">
-        <button type="button" class="hm-cta hm-cta-primary" data-action="home-sectors" href="#sectors">شوف الخدمات</button>
+      <span class="hm-eyebrow">محتاج إيه النهاردة؟</span>
+      <h1 class="hm-title">اطلب أي حاجة في شبين</h1>
+      <p class="hm-sub">اكتب أو ابعت صورة أو فويس نوت لأي حاجة محتاجها، حتى من محل مش على وصلة. فريقنا بيرجعلك بالسعر والتوصيل قبل ما ننفذ.</p>
+      <div class="hm-ctas hm-ctas-ask${canSeeOrders ? "" : " is-single"}">
+        <button type="button" class="hm-cta hm-cta-primary" data-action="open-custom-request">اطلب أي حاجة</button>
+        <button type="button" class="hm-cta hm-cta-secondary" data-action="home-sectors" href="#sectors">شوف الخدمات</button>
         ${canSeeOrders ? '<button type="button" class="hm-cta hm-cta-secondary" data-action="orders">طلباتي</button>' : ""}
       </div>
       <form class="hm-search hm-search-sm" data-form="home-search" role="search" aria-autocomplete="list">
@@ -840,8 +846,6 @@ function homeViewB() {
     ${homeArrivals()}
     ${homeTopShelf("best")}
     ${homeTopShelf("most")}
-    <div class="hm-tail" aria-hidden="true"></div>
-    ${customRequestCard()}
     <section class="hm-sec" id="sectors">
       <h2 class="hm-h">الأقسام</h2>
       ${homeSectorGrid()}

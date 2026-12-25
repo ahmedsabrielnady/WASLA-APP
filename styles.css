@@ -2784,12 +2784,17 @@ h1, h2, h3, h4, h5, h6, .sec-title, .hm-h, .page-panel h1, .sec-txt strong, .hm-
 .bnav-tab { font-size: 10.5px; padding-inline: 1px; }
 .hm-tile strong { font-size: 12px; }
 
-/* Home hero: one question, one line, two doors, then the search */
+/* Home hero: the ask, then the quieter doors, then the search */
 .hm-hero { margin: 8px 0 18px; display: grid; gap: 10px; max-width: 660px; }
+.hm-eyebrow { font-size: 12.5px; font-weight: 800; color: var(--green); }
 .hm-title { margin: 0; font-size: clamp(26px, 3vw, 32px); line-height: 1.22; font-weight: 700; color: var(--navy); }
 .hm-sub { margin: 0; font-size: clamp(12.5px, 1.1vw, 15px); line-height: 1.65; color: var(--ds-muted); }
 .hm-ctas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; max-width: 470px; }
 .hm-ctas.is-single { grid-template-columns: 1fr; }
+/* The ask leads: the primary button owns a full row, the two quieter doors share the one under it. */
+.hm-ctas-ask { grid-template-columns: 1fr 1fr; }
+.hm-ctas-ask .hm-cta-primary { grid-column: 1 / -1; min-height: 56px; font-size: 20px; }
+.hm-ctas-ask.is-single { grid-template-columns: 1fr; }
 .hm-cta { min-height: 50px; border-radius: 15px; border: 1px solid transparent; padding: 0 16px; font-size: 19px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .hm-cta-primary { background: var(--wl-btn); color: #fff; }
 .hm-cta-primary:active { filter: brightness(1.12); }
@@ -3076,7 +3081,6 @@ html[data-theme=dark] .resume-order-txt small { color: #9fb6ac; }
 .field-hint { display: block; margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--muted, #5b6470); }
 
 /* «اطلب أي حاجة» */
-.custom-cta .ops-muted { margin: 0 0 12px; }
 .custom-voice { display: grid; gap: 8px; }
 .custom-voice-label { color: #3c515b; font-size: 12px; font-weight: 800; }
 .custom-voice-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -3335,9 +3339,6 @@ html { scroll-padding-bottom: 200px; }
 @media (min-width: 900px) {
   .hm-shelf:not(:has(.picked-strip > .product-card:nth-child(6))):not(:has(.hm-shelf-soon)) { width: fit-content; max-width: 100%; margin-inline: auto; }
 }
-/* The floating cart bar is fixed over the page, so the home page keeps room under its last row instead
-   of letting the bar sit on a price. */
-.hm-tail { height: 96px; }
 
 /* A teacher's page: the in-person badge leads, because that is what an online course cannot offer. */
 .teacher-inperson { display: inline-block; background: #1d6b4a; color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
