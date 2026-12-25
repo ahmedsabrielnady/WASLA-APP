@@ -3310,6 +3310,24 @@ export const dataApi = {
     });
   },
 
+  // A shop applies from /join with its category: same approval, same admin screen. The row is created
+  // with approved = false, so the shop is invisible to customers and cannot sell until the founder
+  // approves it from the admin panel.
+  async applyProviderMerchant({ display_name, specialty, area }) {
+    assertLiveWritesAllowed("تسجيل التجار");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/apply_provider_merchant", {
+      method: "POST",
+      token: session.access_token,
+      body: {
+        p_display_name: String(display_name || "").trim(),
+        p_specialty: String(specialty || "").trim(),
+        p_area: String(area || "").trim()
+      }
+    });
+  },
+
   async approveProvider(providerId) {
     assertLiveWritesAllowed("اعتماد مقدمي الخدمة");
     if (!providerId) throw new Error("مقدم الخدمة غير محدد.");
