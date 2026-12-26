@@ -917,7 +917,7 @@ export const dataApi = {
       return rows.map((row) => ({ ...row, commission_bp: byProvider.has(row.id) ? byProvider.get(row.id) : 0 }));
     };
     // commission_bp is not in the table grant any more: it is commercial data, read through a staff-only function.
-    const base = "id,kind,display_name,specialty,area,approved,active,is_test,created_at";
+    const base = "id,kind,display_name,specialty,area,approved,active,is_test,created_at,self_published,hidden_at";
     try {
       return await withCommission(await request(`/rest/v1/providers?${build(base + ",nursing_credential_verified")}`, { token: session.access_token }));
     } catch (error) {
@@ -1042,7 +1042,7 @@ export const dataApi = {
     if (!user?.id) throw new Error("تعذر التحقق من حساب مقدم الخدمة.");
 
     const providerQuery = new URLSearchParams({
-      select: "id,kind,display_name,specialty,area,approved,active,is_test,delivery_fee_egp,delivery_mode,store_slug",
+      select: "id,kind,display_name,specialty,area,approved,active,is_test,delivery_fee_egp,delivery_mode,store_slug,self_published,self_published_at,hidden_at",
       user_id: `eq.${user.id}`,
       limit: "1"
     });
@@ -1988,6 +1988,38 @@ export const dataApi = {
   async getPublicDoctors() {
     try {
       return await request(`/rest/v1/public_doctors?${new URLSearchParams({ select: "id,display_name,specialty,area,clinic_fee_egp", order: "display_name.asc", limit: "20" })}`, { token: null });
+    } catch { return []; }
+  },
+
+  // The tradesmen who published their own listing, for their section page. Public: the name, the trade,
+  // the area, and how new the card is. Nothing here is a provider row the browser can write.
+  async getPublicProviderCards() {
+    try {
+      return await request(`/rest/v1/public_provider_cards?${new URLSearchParams({ select: "id,display_name,kind,specialty,area,sector,self_published_at,is_new", order: "self_published_at.desc.nullslast", limit: "30" })}`, { token: null });
+    } catch { return []; }
+  },
+
+  // One switch for the founder and the staff: take a self-published listing down, or put it back.
+  // The same column the Telegram button writes, so the two routes cannot disagree.
+  async setProviderHidden(providerId, hidden) {
+    assertLiveWritesAllowed(hidden ? "إخفاء الإعلان" : "إرجاع الإعلان");
+    if (!providerId) throw new Error("مقدم الخدمة غير محدد.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/staff_set_provider_hidden", {
+      method: "POST",
+      token: session.access_token,
+      body: { p_provider: providerId, p_hidden: Boolean(hidden) }
+    });
+  },
+
+  // Who signed up and stopped before linking Telegram: the daily review prints them as a list, and
+  // nobody decides anything until they are reachable. Staff only, the number included.
+  async getStalledSignups() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    try {
+      return await request("/rest/v1/rpc/staff_self_publish_stalled", { method: "POST", token: session.access_token, body: {} });
     } catch { return []; }
   },
 

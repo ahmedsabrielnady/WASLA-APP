@@ -26,6 +26,20 @@ Deno.serve(async (req) => {
       const bound = await rpc("customer_bind_token", { p_chat: String(chat), p_token: start[1] });
       return Response.json({ ok: true, res: bound });
     }
+    // The founder's two buttons under a self-published listing. The RPC re-checks that the tap came
+    // from his own chat, so this branch does not have to trust the payload it was handed.
+    const cb = update?.callback_query;
+    const cbData = String(cb?.data ?? "");
+    if (cb && /^pv:(ok|hide):[0-9a-f-]{36}$/.test(cbData)) {
+      const parts = cbData.split(":");
+      const decided = await rpc("owner_provider_decision", {
+        p_provider: parts[2],
+        p_action: parts[1],
+        p_chat: String(cb?.message?.chat?.id ?? ""),
+        p_callback: String(cb?.id ?? ""),
+      });
+      return Response.json({ ok: true, res: decided });
+    }
     // A merchant links their own Telegram from the app: an 8-character uppercase code from
     // provider_telegram_link_code(). Kept separate from the 24-hex customer bind token above, so
     // neither path can swallow the other's message. Everything else still goes to

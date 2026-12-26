@@ -150,11 +150,25 @@ export function telegramBanner(tg) {
     '<button class="btn btn-primary btn-small" type="button" data-action="tg-open">اربط تيليجرام</button></div>';
 }
 
+const SELF_PUBLISH_KINDS = new Set(["technician", "merchant", "teacher"]);
+
 // Telegram is not an extra here: a merchant nobody can alert is a merchant whose orders go quiet,
 // which is exactly how OR-C279780F sat unanswered for three days. So the link is the first thing a
 // new account sees, and approval waits for it.
 function pendingOnboarding(provider, tg, disabled) {
+  // The founder took this listing down from the alert or the console. Nothing on this screen can put
+  // it back: only he can, and the page says so instead of showing a link that will not change it.
+  if (provider.hidden_at) {
+    return '<section class="page-panel provider-page">' +
+      '<span class="eyebrow">إعلانك متوقف</span><h1>أهلًا ' + e(provider.display_name) + '</h1>' +
+      '<div class="empty-state"><strong>الإدارة وقفت إعلانك</strong><p>إعلانك مش ظاهر للعملاء دلوقتي. كلم إدارة وصلة، ولما الموضوع يتظبط بيرجعوه.</p></div>' +
+      '</section>';
+  }
   const link = String(tg.link || "");
+  const selfPublish = SELF_PUBLISH_KINDS.has(String(provider.kind || ""));
+  const intro = selfPublish
+    ? '<p class="ops-muted">إعلانك بيظهر في قسمك أول ما تربط تليجرام، وبيوصلك عليه كل طلب في منطقتك. الربط مجاني والخطوة دقيقتين.</p>'
+    : '<p class="ops-muted">الطلبات بتوصلك على تليجرام. من غير الربط الحساب بيتعمد عادي، بس مفيش طلب بيتسند لك لأنك مش هتعرف بيه. الخطوة دقيقتين.</p>';
   const linkBlock = tg.linked === true
     ? '<p class="tg-done">تم ربط تيليجرام ✓</p><p class="ops-muted">اضغط «تحديث» بعد ما تربط، وطلبك هيتعرض على الإدارة للاعتماد.</p>'
     : link
@@ -166,11 +180,13 @@ function pendingOnboarding(provider, tg, disabled) {
     '<span class="eyebrow">تفعيل الحساب</span><h1>أهلًا ' + e(provider.display_name) + '</h1>' +
     '<section class="ops-section telegram-section">' +
     '<div class="section-heading"><div><span class="eyebrow">خطوة واحدة</span><h2>اربط تيليجرام</h2></div></div>' +
-    '<p class="ops-muted">الطلبات بتوصلك على تيليجرام. من غير الربط الحساب بيتعمد عادي، بس مفيش طلب بيتسند لك لأنك مش هتعرف بيه. الخطوة دقيقتين.</p>' +
+    intro +
     linkBlock +
     '</section>' +
     '<div class="geo-card geo-phone"><label>رقم موبايل للتواصل (بنكلمك عليه لو الطلب اتأخر، ومش قناة تنبيه)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (disabled ? " disabled" : "") + '>حفظ الرقم</button></div>' +
-    '<div class="empty-state"><strong>' + (provider.approved ? "حسابك غير نشط حاليًا" : "حسابك بانتظار مراجعة الإدارة") + '</strong><p>لن تظهر لك طلبات العملاء قبل اعتماد ملفك وتفعيل حسابك من إدارة وصلة.</p></div>' +
+    (selfPublish
+      ? '<div class="empty-state"><strong>إعلانك مش ظاهر للعملاء لسه</strong><p>اربط تليجرام، وبعدها إعلانك يظهر في قسمك على طول بشارة «جديد».</p></div>'
+      : '<div class="empty-state"><strong>' + (provider.approved ? "حسابك غير نشط حاليًا" : "حسابك بانتظار مراجعة الإدارة") + '</strong><p>لن تظهر لك طلبات العملاء قبل اعتماد ملفك وتفعيل حسابك من إدارة وصلة.</p></div>') +
     '</section>';
 }
 

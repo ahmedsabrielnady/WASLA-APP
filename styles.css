@@ -3362,3 +3362,20 @@ html { scroll-padding-bottom: 200px; }
 .teacher-page form input:focus,
 .teacher-page form textarea:focus { outline: 2px solid #0f9b70; outline-offset: 1px; }
 .teacher-page form button { width: 100%; margin-top: 4px; }
+
+/* The tradesmen who published their own listing, at the top of their section. The «جديد» badge is the
+   only thing that marks a card as new, so it stays small and quiet: two weeks, then it is just a card. */
+.provider-strip { margin: 18px 0 8px; }
+.provider-strip-count { color: var(--muted); font-weight: 700; }
+.provider-strip-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.provider-strip-card {
+  background: var(--white); border: 1px solid var(--line); border-radius: 18px;
+  padding: 12px 14px; box-shadow: var(--shadow); display: grid; gap: 4px;
+}
+.provider-strip-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.provider-strip-top strong { font-size: 15px; color: var(--ink); }
+.provider-strip-card small { color: var(--muted); font-size: 12.5px; }
+.new-badge {
+  background: #ff6a1f; color: #fff; border-radius: 999px; padding: 2px 9px;
+  font-size: 11.5px; font-weight: 800; white-space: nowrap;
+}

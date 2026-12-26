@@ -293,6 +293,36 @@ function renderGuidedApproval(provider, canWrite, draft = {}) {
     </form>`;
 }
 
+function providerPublishLine(provider) {
+  if (provider.hidden_at) return '<small class="ops-muted">إعلان متوقف: الإدارة شالته من الموقع.</small>';
+  if (provider.self_published) return '<small class="ops-muted">نشر إعلانه بنفسه وظهر للعملاء على طول.</small>';
+  return '';
+}
+
+// The founder's second button, in the same place the approval lives. Hiding is the same column the
+// Telegram alert writes, so a listing taken down from the phone shows up here as taken down.
+function hideProviderButton(provider, canWrite) {
+  const hidden = Boolean(provider.hidden_at);
+  return `<button class="btn btn-outline btn-small" data-action="hide-provider" data-provider-id="${escapeHTML(provider.id)}" data-hidden="${hidden ? '0' : '1'}" ${canWrite ? '' : 'disabled'}>${hidden ? 'إرجاع الإعلان' : 'شيل الإعلان'}</button>`;
+}
+
+// The 9am review line: who signed up and stopped before linking Telegram. A plain list, no buttons —
+// there is nothing to approve until the provider is reachable, and the founder decides whether to call.
+function renderStalledSignups(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return "";
+  return `<section class="ops-section" id="stalled-signups">
+    <div class="section-heading"><div><span class="eyebrow">المراجعة اليومية</span><h2>سجلوا ومكملوش الربط</h2></div></div>
+    <p class="ops-muted">دول سجلوا ومش مربوطين بتليجرام، فإعلانهم مش ظاهر للعملاء. مجرد قايمة تعرفهم بيها.</p>
+    <div class="ops-provider-list">${list.map((row) => `<article class="ops-provider-card">
+      <div><strong>${escapeHTML(row.display_name || "")}</strong>
+        <span>${escapeHTML(kindLabel(row.kind))}</span>
+        <small>${escapeHTML(row.area || "منطقة مش مكتوبة")} · ${escapeHTML(row.phone || "مفيش رقم مسجل")} · ${escapeHTML(String(row.signed_up_at || "").slice(0, 10))}</small>
+      </div>
+    </article>`).join("")}</div>
+  </section>`;
+}
+
 function renderPendingProvider(provider, canWrite, role = "staff", draft = {}) {
   if (role === "admin") {
     return `
@@ -300,7 +330,9 @@ function renderPendingProvider(provider, canWrite, role = "staff", draft = {}) {
       <div><strong>${escapeHTML(provider.display_name)}</strong>
         <span>${escapeHTML(kindLabel(provider.kind))}</span>
         <small>${escapeHTML(provider.specialty || provider.area || "بيانات مهنية لم تكتمل")}</small>
+        ${providerPublishLine(provider)}
       </div>
+      ${hideProviderButton(provider, canWrite)}
       ${renderGuidedApproval(provider, canWrite, draft)}
     </article>`;
   }
@@ -309,11 +341,15 @@ function renderPendingProvider(provider, canWrite, role = "staff", draft = {}) {
       <div><strong>${escapeHTML(provider.display_name)}</strong>
         <span>${escapeHTML(kindLabel(provider.kind))}</span>
         <small>${escapeHTML(provider.specialty || provider.area || "بيانات مهنية لم تكتمل")}</small>
+        ${providerPublishLine(provider)}
       </div>
-      <button class="btn btn-primary btn-small"
-        data-action="approve-provider"
-        data-provider-id="${escapeHTML(provider.id)}"
-        ${canWrite ? "" : "disabled"}>اعتماد مقدم الخدمة</button>
+      <div class="order-card-actions">
+        <button class="btn btn-primary btn-small"
+          data-action="approve-provider"
+          data-provider-id="${escapeHTML(provider.id)}"
+          ${canWrite ? "" : "disabled"}>اعتماد مقدم الخدمة</button>
+        ${hideProviderButton(provider, canWrite)}
+      </div>
     </article>`;
 }
 
@@ -798,6 +834,7 @@ export function renderOperationsView(options = {}) {
       </div>
       ${preview ? '<p class="roadmap-lock-note">هذه نسخة معاينة للقراءة فقط. أدوات تغيير الحالات والأسعار والتعيين والاعتماد متوقفة لحماية قاعدة الإنتاج.</p>' : ""}
       ${renderStalledOrders(orders, providers, canWrite)}
+      ${renderStalledSignups(options.stalledSignups)}
       <section class="ops-section" id="join-requests">
         <div class="section-heading"><div><span class="eyebrow">مراجعة مقدمي الخدمة</span><h2>طلبات الانضمام</h2></div></div>
         ${pendingProviders.length

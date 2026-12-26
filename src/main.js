@@ -88,6 +88,7 @@ const state = {
   opsChangeRequests: [],
   deliveries: null,
   doctors: null,
+  providerCards: [],
   sessions: null,
   enrollments: null,
   teacherSessions: null,
@@ -901,6 +902,23 @@ function notFoundView() {
   return `<section class="page-panel store-panel" id="not-found-page"><div class="empty-state"><strong>الرابط ده مش موجود</strong><p>اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
 }
 
+// The tradesmen who put their own listing up. A card carries «جديد» for two weeks, which is how the
+// section says "this one just arrived" without anyone having to announce him. The list is public and
+// read-only: name, trade, area. Nothing here can be edited from the browser.
+function providerCardsStrip(sectorCode) {
+  if (sectorCode !== "maintenance") return "";
+  const cards = (Array.isArray(state.providerCards) ? state.providerCards : [])
+    .filter((card) => card && String(card.display_name || "").trim() && card.sector === sectorCode);
+  if (!cards.length) return "";
+  return `<section class="provider-strip" aria-label="صنايعية نشروا إعلانهم">
+    <div class="section-heading"><div><span class="eyebrow">صنايعية القسم</span><h2>نشروا إعلانهم بنفسهم</h2></div><span class="provider-strip-count">${cards.length}</span></div>
+    <div class="provider-strip-list">${cards.map((card) => `<article class="provider-strip-card">
+      <div class="provider-strip-top"><strong>${escapeHTML(card.display_name)}</strong>${card.is_new ? '<span class="new-badge">جديد</span>' : ""}</div>
+      <small>${escapeHTML([card.specialty, card.area].filter(Boolean).join(" · ") || "شبين القناطر")}</small>
+    </article>`).join("")}</div>
+  </section>`;
+}
+
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
@@ -952,6 +970,7 @@ function sectorView() {
       </div>
       ${offerBanner}
     </section>
+    ${providerCardsStrip(sector.code)}
     ${body}
   `;
 }
@@ -3360,6 +3379,7 @@ function operationsView() {
     profile: state.profile,
     orders: state.operationsOrders,
     providers: state.operationsProviders,
+    stalledSignups: state.operationsStalled,
     services: state.operationsServices,
     latestInviteCode: state.latestInviteCode,
     coverage: state.operationsCoverage,
@@ -3817,8 +3837,9 @@ function joinView() {
     <span class="eyebrow">الانضمام إلى وصلة</span>
     <h1>سجل شغلك في وصلة</h1>
     ${launchOfferBanner()}
-    <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، وفريق وصلة بيراجع حسابك قبل ما يظهر.</p>
-    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>اربط تيليجرام من صفحتك بعد ما تبعت الطلب.</li><li>فريق وصلة يعتمد الحساب، وبعدها طلبات منطقتك بتتسند لك وتوصلك على تيليجرام.</li></ol>
+    <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، واربط تليجرام، وإعلانك يظهر في قسمك.</p>
+    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>اربط تليجرام من صفحتك بعد ما تبعت الطلب.</li><li>إعلانك يظهر في قسمك على طول بشارة «جديد»، وطلبات منطقتك توصلك على تليجرام.</li></ol>
+    <p class="form-hint">الصنايعي والمحل والمدرس بيظهروا أول ما يربطوا تليجرام. العيادة والطبيب بيستنوا اعتماد الإدارة قبل الظهور.</p>
     ${body}
     <button class="btn btn-outline btn-block" type="button" data-action="home">رجوع للرئيسية</button>
   </section>`;
@@ -4740,6 +4761,7 @@ async function fetchCustomerData() {
     soft(() => dataApi.getDeliveryPromo(), null).then((v) => { state.deliveryPromo = v; }),
     soft(() => dataApi.getDeliveryAreas(), []).then((v) => { state.deliveryAreas = v; }),
     soft(() => dataApi.getPublicDoctors(), []).then((v) => { state.doctors = Array.isArray(v) && v.length ? v : null; }),
+    soft(() => dataApi.getPublicProviderCards(), []).then((v) => { state.providerCards = Array.isArray(v) ? v : []; }),
     soft(() => dataApi.getPublicTeachers(), []).then((v) => { state.teachers = Array.isArray(v) && v.length ? v : null; }),
     soft(async () => { const rows = await dataApi.getClinicDoctorHours(); const byProvider = {}; for (const row of rows || []) { (byProvider[row.provider_id] ||= []).push(row); } return byProvider; }, {}).then((v) => { state.doctorHours = v; }),
     soft(async () => Object.fromEntries((await dataApi.getClinicLocations()).map((row) => [row.provider_id, row])), {}).then((v) => { state.clinicLocations = v; }),
@@ -4861,6 +4883,7 @@ async function refreshOperations() {
     } catch { /* the console still works without the number */ }
     state.operationsServices = Array.isArray(services) ? services : [];
     state.operationsCoverage = Array.isArray(coverage) ? coverage : [];
+    try { state.operationsStalled = await dataApi.getStalledSignups(); } catch { state.operationsStalled = []; }
     try { state.commissionErrors = await dataApi.staffCommissionErrors(); } catch { state.commissionErrors = null; }
     try { state.channelHealth = await dataApi.staffChannelHealth(); } catch { state.channelHealth = null; }
     try { state.accountRecovery = await dataApi.staffAccountRecoveryOpen(); } catch { state.accountRecovery = []; }
@@ -6718,6 +6741,25 @@ root.addEventListener("click", async (event) => {
       try {
         await dataApi.approveProvider(button.dataset.providerId);
         showToast("تم اعتماد مقدم الخدمة.", "success");
+        await refreshOperations();
+      } finally {
+        state.operationsSaving = false;
+        render();
+      }
+    } else if (action === "hide-provider") {
+      // The same switch the founder's Telegram button writes: one column, so the console and the alert
+      // can never disagree about whether a listing is up.
+      if (CONFIG.isPublicPreview) throw new Error("الإخفاء متوقف في نسخة المعاينة.");
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بإخفاء الإعلان.");
+      const hidden = button.dataset.hidden === "1";
+      if (!(await askConfirm(hidden
+        ? "تشيل إعلان مقدم الخدمة ده من الموقع فورًا؟"
+        : "ترجع إعلان مقدم الخدمة ده يظهر تاني للعملاء؟"))) return;
+      state.operationsSaving = true;
+      render();
+      try {
+        await dataApi.setProviderHidden(button.dataset.providerId, hidden);
+        showToast(hidden ? "الإعلان اتشال من الموقع." : "الإعلان رجع يظهر تاني.", "success");
         await refreshOperations();
       } finally {
         state.operationsSaving = false;

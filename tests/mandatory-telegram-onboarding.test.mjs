@@ -64,11 +64,21 @@ test("a pending provider sees the one step that decides whether orders reach him
   // Approval still does not wait on Telegram, but the copy tells the truth: no link, no assigned orders.
   assert.doesNotMatch(unlinked, /يُفضّل/);
   assert.doesNotMatch(unlinked, /تقدر تكمل من غيرها/);
-  assert.match(unlinked, /مفيش طلب بيتسند لك/);
+  // A shop publishes itself: the link is what makes its listing public, and the copy says so.
+  assert.match(unlinked, /إعلانك بيظهر في قسمك/);
   assert.match(unlinked, /مش قناة تنبيه/);
   assert.match(unlinked, /data-action="link-telegram"/);
   assert.match(unlinked, /name="provider-phone"/);
-  assert.match(unlinked, /بانتظار مراجعة الإدارة/);
+  assert.match(unlinked, /إعلانك مش ظاهر للعملاء لسه/);
+
+  // A courier is not self-published, so his page still says approval is what he is waiting for.
+  const courier = renderProviderView({
+    profile: { role: "courier", display_name: "مندوب" },
+    provider: { id: "c1", kind: "courier", display_name: "مندوب", approved: false, active: true, is_test: false },
+    telegram: { linked: false }
+  });
+  assert.match(courier, /مفيش طلب بيتسند لك/);
+  assert.match(courier, /بانتظار مراجعة الإدارة/);
 
   const linked = renderProviderView({ ...base, telegram: { linked: true } });
   assert.match(linked, /تم ربط تيليجرام/);

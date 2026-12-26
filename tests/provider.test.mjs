@@ -20,12 +20,34 @@ test("provider workspace denies customer roles", () => {
 
 test("provider workspace shows pending approval without exposing orders", () => {
   const html = renderProviderView({
-    profile: { role: "technician" },
-    provider: { ...provider, approved: false },
+    profile: { role: "courier" },
+    provider: { ...provider, kind: "courier", approved: false },
     orders: [{ id: "secret-order", ref: "WSL-1", status: "confirmed" }]
   });
   assert.match(html, /بانتظار مراجعة الإدارة/);
   assert.doesNotMatch(html, /WSL-1/);
+});
+
+test("a self-publishing trade sees the link as the step that puts his card up", () => {
+  const html = renderProviderView({
+    profile: { role: "technician" },
+    provider: { ...provider, approved: false },
+    orders: [{ id: "secret-order", ref: "WSL-1", status: "confirmed" }]
+  });
+  assert.match(html, /إعلانك بيظهر في قسمك/);
+  assert.match(html, /إعلانك مش ظاهر للعملاء لسه/);
+  assert.doesNotMatch(html, /بانتظار مراجعة الإدارة/);
+  assert.doesNotMatch(html, /WSL-1/);
+});
+
+test("a listing the founder took down says so, and offers nothing that would undo it", () => {
+  const html = renderProviderView({
+    profile: { role: "technician" },
+    provider: { ...provider, approved: false, hidden_at: "2026-12-26T00:00:00Z" },
+    orders: []
+  });
+  assert.match(html, /الإدارة وقفت إعلانك/);
+  assert.doesNotMatch(html, /data-action="link-telegram"/);
 });
 
 test("provider workspace renders only assigned work and escapes database text", () => {
