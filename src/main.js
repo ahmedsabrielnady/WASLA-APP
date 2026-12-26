@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 159;
+export const BUILD_ID = 160;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -445,6 +445,16 @@ function soonState(kind = "section", label = "") {
 
 // A section with no supply still opens properly: a shelf keeps its header, its search and its groups,
 // and only the products are missing. A service section shows its own header and the one line.
+// An open section with nothing in it yet says what is missing and invites the provider, instead of telling
+// the visitor the section itself is not ready. The door is open; the shelf is empty.
+function emptySectorPanel(sector) {
+  const what = {
+    food: "مطاعم معتمدة", market: "محلات معتمدة", shop: "محلات معتمدة",
+    nursing: "ممرضين معتمدين", delivery: "مندوبين معتمدين", maintenance: "فنيين معتمدين", car: "مراكز معتمدة"
+  }[sector.code] || "مقدمين معتمدين";
+  return `<div class="empty-state"><strong>مفيش ${escapeHTML(what)} لسه</strong><p>القسم مفتوح، وأول ما نعتمد أول واحد هتلاقيه هنا. تقدر تسجل نفسك وتكون أول واحد.</p><button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button></div>`;
+}
+
 function soonSectorBody(sector) {
   const shelf = sector.code === "market" || sector.code === "shop" || sector.code === "food";
   const panel = shelf ? sectorPanels(sector.code).trim() : "";
@@ -907,7 +917,7 @@ function sectorView() {
   const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? soonSectorBody(sector) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : soonState("section"));
+    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : emptySectorPanel(sector));
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
