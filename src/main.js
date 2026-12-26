@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 158;
+export const BUILD_ID = 159;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1593,7 +1593,13 @@ function educationSection() {
 async function loadMedicalNotes() {
   state.medicalNotes = null;
   state.doctorFile = null;
+  state.clinicFile = null;
   try { state.medicalNotes = await dataApi.getMedicalNotes(); } catch { state.medicalNotes = null; }
+  if (state.profile?.role === "doctor") {
+    try { state.clinic = await dataApi.getClinicStats(); } catch { state.clinic = null; }
+  } else {
+    state.clinic = null;
+  }
   state.doctorProcedures = null;
   if (state.profile?.role === "doctor") {
     try { state.doctorProcedures = await dataApi.getDoctorProcedures(); } catch { state.doctorProcedures = null; }
@@ -1882,25 +1888,35 @@ function notificationsSection() {
     </div>`;
 }
 
+// A doctor's patients are his clinic's patients: the file spans every doctor there, so a patient who came
+// back to the same clinic and saw a colleague is the same file, not a new one. A doctor with no clinic keeps
+// the doctor-only file he had before.
 function doctorPatientFilesHTML(targets, disabled) {
   const seen = new Map();
   for (const o of targets) if (o.customer_id && !seen.has(o.customer_id)) seen.set(o.customer_id, o);
-  const buttons = [...seen.entries()].map(([id, o]) => `<button class="btn btn-outline btn-small" data-action="open-patient-file" data-patient-id="${escapeHTML(id)}" ${disabled}>فتح ملف المريض #${escapeHTML(String(id).slice(0, 4).toUpperCase())} (آخر حالة ${escapeHTML(o.ref || "")})</button>`).join("");
-  const f = state.doctorFile;
-  const ordersPage = pageSlice(f?.data?.orders, f?.limit);
-  const notesPage = pageSlice(f?.data?.notes, f?.limit);
+  const hasClinic = Boolean(state.clinic?.clinic);
+  const stats = state.clinic?.stats || null;
+  const statsHTML = hasClinic && stats
+    ? `<div class="stats-grid clinic-stats">${[["إجمالي الحالات", stats.visits], ["مرضى مختلفين", stats.patients], ["حالات الشهر ده", stats.month_visits], ["مواعيد جاية", stats.upcoming]].map(([label, value]) => `<div class="stat-card"><span>${escapeHTML(label)}</span><strong>${Number(value) || 0}</strong></div>`).join("")}</div>`
+    : "";
+  const buttons = [...seen.entries()].map(([id, o]) => `<button class="btn btn-outline btn-small" data-action="open-patient-file" data-patient-id="${escapeHTML(id)}" ${disabled}>${hasClinic ? "ملف المريض في العيادة" : "فتح ملف المريض"} #${escapeHTML(String(id).slice(0, 4).toUpperCase())} (آخر حالة ${escapeHTML(o.ref || "")})</button>`).join("");
+  const f = hasClinic ? state.clinicFile : state.doctorFile;
+  const visits = hasClinic ? (f?.data?.visits || []) : (f?.data?.orders || []);
+  const notes = f?.data?.notes || [];
+  const visitsPage = pageSlice(visits, f?.limit);
+  const notesPage = pageSlice(notes, f?.limit);
   const file = f ? `
     <div class="order-card" id="patient-file">
-      <div class="order-card-top"><strong>ملف المريض #${escapeHTML(String(f.patientId).slice(0, 4).toUpperCase())}</strong><button class="btn btn-outline btn-small" data-action="close-patient-file">إغلاق</button></div>
-      <p class="deposit-note">فتح الملف بيتسجل في سجل الوصول. تظهر لك حالاتك وملاحظاتك أنت فقط.</p>
-      <h3>الحالات</h3>
-      ${ordersPage.items.map((o) => `<div class="order-meta"><span>${escapeHTML(o.ref || "")} · ${escapeHTML(formatDate(o.created_at))}</span></div>`).join("") || '<p class="tracking-empty">مفيش حالات.</p>'}
-      ${ordersPage.remaining ? `<button class="btn btn-outline btn-small" data-action="more-patient-file">عرض ${ordersPage.remaining} حالة أخرى</button>` : ""}
+      <div class="order-card-top"><strong>${hasClinic ? "ملف المريض في العيادة" : "ملف المريض"} #${escapeHTML(String(f.patientId).slice(0, 4).toUpperCase())}</strong><button class="btn btn-outline btn-small" data-action="close-patient-file">إغلاق</button></div>
+      <p class="deposit-note">${hasClinic ? "الملف بيجمع كل زيارات المريض في العيادة وملاحظات دكاترتها. كل فتح بيتسجل في سجل الوصول." : "فتح الملف بيتسجل في سجل الوصول. تظهر لك حالاتك وملاحظاتك أنت فقط."}</p>
+      <h3>الزيارات</h3>
+      ${visitsPage.items.map((o) => `<div class="order-meta"><span>${escapeHTML(o.ref || "")} · ${escapeHTML(formatDate(o.created_at))}${o.doctor ? " · " + escapeHTML(o.doctor) : ""}</span></div>`).join("") || '<p class="tracking-empty">مفيش زيارات.</p>'}
+      ${visitsPage.remaining ? `<button class="btn btn-outline btn-small" data-action="more-patient-file">عرض ${visitsPage.remaining} زيارة أخرى</button>` : ""}
       <h3>الملاحظات</h3>
-      ${notesPage.items.map((n) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(n.note)}</strong></div><div class="order-meta"><span>${escapeHTML(formatDate(n.created_at))}</span></div></article>`).join("") || '<p class="tracking-empty">مفيش ملاحظات.</p>'}
+      ${notesPage.items.map((n) => `<article class="order-card"><div class="order-card-top"><strong>${escapeHTML(n.note)}</strong></div><div class="order-meta"><span>${escapeHTML(formatDate(n.created_at))}${n.doctor ? " · " + escapeHTML(n.doctor) : ""}</span></div></article>`).join("") || '<p class="tracking-empty">مفيش ملاحظات.</p>'}
       ${notesPage.remaining ? `<button class="btn btn-outline btn-small" data-action="more-patient-file">عرض ${notesPage.remaining} ملاحظة أخرى</button>` : ""}
     </div>` : "";
-  return `${buttons ? `<div class="order-card-actions">${buttons}</div>` : ""}${file}`;
+  return `${statsHTML}${buttons ? `<div class="order-card-actions">${buttons}</div>` : ""}${file}`;
 }
 
 function medicalNotesSection() {
@@ -6316,8 +6332,11 @@ root.addEventListener("click", async (event) => {
     } else if (action === "open-patient-file") {
       await runWithBusyState(state, async () => {
         render();
-        const data = await dataApi.doctorOpenPatientFile(button.dataset.patientId);
-        state.doctorFile = { patientId: button.dataset.patientId, data, limit: FILE_PAGE_SIZE };
+        const data = state.clinic?.clinic
+          ? await dataApi.getClinicPatientFile(button.dataset.patientId, state.clinic.clinic)
+          : await dataApi.doctorOpenPatientFile(button.dataset.patientId);
+        const slot = state.clinic?.clinic ? "clinicFile" : "doctorFile";
+        state[slot] = { patientId: button.dataset.patientId, data, limit: FILE_PAGE_SIZE };
       });
       render();
       const card = document.getElementById("patient-file");
@@ -6331,9 +6350,11 @@ root.addEventListener("click", async (event) => {
       render();
     } else if (action === "more-patient-file") {
       if (state.doctorFile) state.doctorFile.limit = (state.doctorFile.limit || FILE_PAGE_SIZE) + FILE_PAGE_SIZE;
+      if (state.clinicFile) state.clinicFile.limit = (state.clinicFile.limit || FILE_PAGE_SIZE) + FILE_PAGE_SIZE;
       render();
     } else if (action === "close-patient-file") {
       state.doctorFile = null;
+      state.clinicFile = null;
       render();
     } else if (action === "toggle-lab-test") {
       await runWithBusyState(state, async () => {

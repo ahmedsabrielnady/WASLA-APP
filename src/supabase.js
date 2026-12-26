@@ -1852,6 +1852,35 @@ export const dataApi = {
     }
   },
 
+  // The clinic a doctor belongs to, and the numbers that belong to it. Both come from the database so the
+  // screen never counts anything itself. Null when the doctor has no clinic, and the screen keeps the
+  // doctor-only file it had before.
+  async getClinicStats() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try {
+      const clinic = await request("/rest/v1/rpc/my_clinic", { method: "POST", token: session.access_token, body: {} });
+      if (!clinic || typeof clinic !== "string") return null;
+      const stats = await request("/rest/v1/rpc/clinic_case_stats", { method: "POST", token: session.access_token, body: { p_clinic: clinic } });
+      return { clinic, stats: stats && typeof stats === "object" ? stats : null };
+    } catch {
+      return null;
+    }
+  },
+
+  async getClinicPatientFile(patientId, clinicId) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(patientId || ""))) throw new Error("اختر المريض.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const clinic = String(clinicId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clinic)) throw new Error("حسابك مش مربوط بعيادة.");
+    try {
+      return await request("/rest/v1/rpc/clinic_patient_file", { method: "POST", token: session.access_token, body: { p_clinic: clinic, p_patient: patientId } });
+    } catch (error) {
+      throw new Error(patientFileDeniedMessage(error?.message));
+    }
+  },
+
   async doctorOpenPatientFile(patientId) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(patientId || ""))) throw new Error("اختر المريض.");
     const session = await getValidSession();

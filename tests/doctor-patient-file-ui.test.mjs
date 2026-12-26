@@ -16,7 +16,11 @@ test("doctor reads notes through the audited rpc, not the table list, and the fi
 });
 
 test("patient labels are opaque ids, not names", () => {
-  assert.match(main, /ملف المريض #\$\{escapeHTML\(String\(f\.patientId\)\.slice\(0, 4\)\.toUpperCase\(\)\)\}/);
+  // The clinic file and the doctor-only file share one label shape: a four-character id prefix, never a name.
+  assert.match(main, /#\$\{escapeHTML\(String\(f\.patientId\)\.slice\(0, 4\)\.toUpperCase\(\)\)\}/);
+  assert.match(main, /"ملف المريض في العيادة" : "ملف المريض"/);
+  // No patient name reaches the file card: the only patient identifier it prints is that id prefix.
+  assert.doesNotMatch(main, /patientId\)\.slice\(0, 4\)[^`]{0,40}(full_name|display_name|phone)/);
 });
 
 test("a refused patient file shows an Arabic message and other errors pass through", () => {
