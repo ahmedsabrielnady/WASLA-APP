@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 162;
+export const BUILD_ID = 163;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -455,6 +455,13 @@ function emptySectorPanel(sector) {
   return `<div class="empty-state"><strong>مفيش ${escapeHTML(what)} لسه</strong><p>القسم مفتوح، وأول ما نعتمد أول واحد هتلاقيه هنا. تقدر تسجل نفسك وتكون أول واحد.</p><button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button></div>`;
 }
 
+// A service list with nothing orderable yet is open, not closed: the services are announced and the first
+// approved provider fills them. «قريبًا» on a service tag would tell a customer the section is shut.
+function openServicesPanel(names) {
+  const list = (Array.isArray(names) ? names : [names]).map((n) => String(n || "").trim()).filter(Boolean);
+  return `<div class="empty-state"><strong>الخدمات دي مفتوحة، وأول ما نعتمد أول صنايعي هتلاقيه هنا</strong><p>${list.length ? `الخدمات المعلنة: ${list.slice(0, 6).map((n) => escapeHTML(n)).join(" · ")}` : "القسم مفتوح ومستني أول مقدم خدمة."}</p><button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button></div>`;
+}
+
 function soonSectorBody(sector) {
   const shelf = sector.code === "market" || sector.code === "shop" || sector.code === "food";
   const panel = shelf ? sectorPanels(sector.code).trim() : "";
@@ -597,7 +604,7 @@ function serviceCards(onlySector = null) {
     .filter((item) => item && item.active !== false && canRequestService(item) && (!onlySector || item.sector === onlySector) && waiting(item))
     .map((item) => item.name)
     .filter(Boolean);
-  const pendingNote = pendingNames.length ? soonState("service", pendingNames) : "";
+  const pendingNote = pendingNames.length ? openServicesPanel(pendingNames) : "";
 
   if (!filtered.length) {
     const sectionName = onlySector ? sectorLabel(onlySector) : "";
@@ -610,12 +617,12 @@ function serviceCards(onlySector = null) {
       const lead = announced.length
         ? `<p class="nearest-note" role="status">${sectionName ? `الخدمة دي معلنة في ${escapeHTML(sectionName)}` : "الخدمة دي معلنة عندنا"} ولسه بتتجهّز:</p>`
         : `<div class="empty-state"><strong>مفيش حاجة بالاسم ده</strong><p>${sectionName ? `مفيش خدمة مطابقة في ${escapeHTML(sectionName)}.` : ""} جرّب كلمة تانية، أو اختار قسم من الأقسام:</p></div>`;
-      const soonCard = announced.length ? soonState("service", announced) : pendingNote;
+      const soonCard = announced.length ? openServicesPanel(announced) : pendingNote;
       const chips = suggestionChips();
       return `${lead}${soonCard}${chips ? `<div class="grp-bar grp-bar-flat">${chips}</div>` : ""}<button class="btn btn-outline" data-action="clear-search">امسح البحث</button>`;
     }
     // Nothing here yet: one deliberate line where the list would have been, never an error state.
-    return pendingNote || soonState("section");
+    return pendingNote || emptySectorPanel({ code: onlySector || "" });
   }
   const nearestNote = nearest ? '<p class="nearest-note" role="status">مفيش حاجة مطابقة بالظبط. دي أقرب حاجة عندنا:</p>' : "";
 

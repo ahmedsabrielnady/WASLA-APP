@@ -34,10 +34,11 @@ test("section pages have a way back and a deliberate coming-soon state", () => {
   assert.doesNotMatch(view, /مفتوح، ومستنيين أول مقدم خدمة/);
 });
 
-test("an order section with no services stays open and says it is coming soon", () => {
+test("an order section with no services stays open and invites the provider", () => {
   const cards = main.slice(main.indexOf("function serviceCards"), main.indexOf("function sectorView"));
-  assert.match(cards, /soonState\("section"\)/);
-  assert.doesNotMatch(cards, /مفتوح، ومستنيين أول مقدم خدمة/);
+  // 27 Dec: an open section with nothing orderable says it is open and asks for the provider, not «قريبًا».
+  assert.match(cards, /openServicesPanel\(pendingNames\)/);
+  assert.match(cards, /emptySectorPanel\(\{ code: onlySector \|\| "" \}\)/);
   assert.doesNotMatch(cards, /404/);
 });
 
@@ -55,7 +56,8 @@ test("a service section with several unavailable services names each one on its 
   const fn = main.slice(main.indexOf("function soonState"), main.indexOf("function soonSectorBody"));
   assert.match(fn, /Array\.isArray\(label\)/);
   assert.match(fn, /class="soon-list"/);
-  assert.match(main, /soonState\("service", pendingNames\)/);
+  assert.match(main, /openServicesPanel\(pendingNames\)/);
+  assert.match(main, /function openServicesPanel\(names\)/);
   // A service the customer can order must never be named as coming soon.
   assert.match(main, /item\.public_orderable !== true/);
 });
