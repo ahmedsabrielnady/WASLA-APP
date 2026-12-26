@@ -25,10 +25,12 @@ test("order sections list only their own services", () => {
 test("section pages have a way back and a deliberate coming-soon state", () => {
   const view = main.slice(main.indexOf("function sectorView"), main.indexOf("function orderTrackingPanel"));
   assert.match(view, /data-action="home"/);
-  // Every section stays visible: one with no supply keeps its header and groups and shows «قريبًا»,
-  // never an error, an empty list or a spinner.
+  // Every section stays visible: one with no supply keeps its header and groups. A closed section says
+  // «قريبًا»; an open one with nothing in it says what is missing and invites the provider (27 Dec).
   assert.match(view, /comingSoon \? soonSectorBody\(sector\)/);
-  assert.match(view, /: soonState\("section"\)/);
+  assert.match(view, /: emptySectorPanel\(sector\)/);
+  const empty = main.slice(main.indexOf("function emptySectorPanel"), main.indexOf("function soonSectorBody"));
+  assert.match(empty, /data-action="provider-apply"/);
   assert.doesNotMatch(view, /مفتوح، ومستنيين أول مقدم خدمة/);
 });
 
