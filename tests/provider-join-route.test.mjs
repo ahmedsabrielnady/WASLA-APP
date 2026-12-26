@@ -21,9 +21,14 @@ test("/join is a real file, not a rewrite that the edge can drop", () => {
   assert.doesNotMatch(redirects, /^\/join\s/m);
 });
 
-test("the page renders the form and the founder's offer for a stranger", () => {
+test("the page renders the form and no launch offer for a stranger", () => {
+  // The founder asked for the launch offer to come off /join on 26 Dec 2026 (it is still on the
+  // provider-facing pitch and the invite modal; those are not this page). The page must carry the
+  // form and the next steps, and no offer block at all — not an empty one either.
   const join = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyModal()"));
-  assert.match(join, /launchOfferBanner\(\)/);
+  assert.doesNotMatch(join, /launchOfferBanner\(\)/);
+  assert.doesNotMatch(join, /PROVIDER_LAUNCH_OFFER/);
+  assert.doesNotMatch(join, /عرض الإطلاق/);
   assert.match(join, /data-action="join-auth"/);
   assert.match(join, /name="display_name"/);
   assert.match(join, /name="specialty"/);
