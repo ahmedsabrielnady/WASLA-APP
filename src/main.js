@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 156;
+export const BUILD_ID = 157;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3760,7 +3760,7 @@ function providerApplyFields() {
           <div data-apply-group="merchant" hidden>
             <label>قسم المحل<select name="merchant_category" disabled>${APPLY_MERCHANT_CATEGORIES.map(([value, label]) => `<option value="${escapeHTML(value)}">${escapeHTML(label)}</option>`).join("")}</select></label>
             <label>منطقة المحل<input name="merchant_area" minlength="2" maxlength="120" placeholder="شبين القناطر" disabled></label>
-            <p class="form-hint">بعد ما الإدارة تعتمد المحل، بترفع منتجاتك من مساحتك، وتربط تيليجرام عشان الطلبات توصلك.</p>
+            <p class="form-hint">بعد ما الإدارة تعتمد المحل، بترفع منتجاتك من مساحتك.</p>
           </div>
           <div data-apply-group="teacher" hidden>
             <label>بيدرّس إيه<select name="teacher_kind" data-teacher-kind disabled>
@@ -3818,7 +3818,7 @@ function joinView() {
     <h1>سجل شغلك في وصلة</h1>
     ${launchOfferBanner()}
     <p>وصلة بتوصل طلبات شبين القناطر لأهلها. سجل بياناتك، وفريق وصلة بيراجع حسابك قبل ما يظهر.</p>
-    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>اربط تيليجرام من صفحتك بعد ما تبعت الطلب.</li><li>فريق وصلة يعتمد الحساب، وبعدها طلبات منطقتك بتتسند لك وتوصلك على تيليجرام.</li></ol>
+    <ol class="join-steps"><li>ابعت بياناتك من الفورم.</li><li>فريق وصلة بيراجع الحساب ويعتمده.</li><li>بعد الاعتماد، طلبات منطقتك تظهر في لوحة مقدم الخدمة.</li></ol>
     ${body}
     <button class="btn btn-outline btn-block" type="button" data-action="home">رجوع للرئيسية</button>
   </section>`;
