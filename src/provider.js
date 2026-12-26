@@ -152,16 +152,37 @@ export function telegramBanner(tg) {
 
 const SELF_PUBLISH_KINDS = new Set(["technician", "merchant", "teacher"]);
 
+// The same support line the customer screens publish (state.supportPhone, read from the platform
+// settings), so a provider whose listing was taken down has somewhere real to go instead of a
+// sentence telling him to "contact us" with nothing behind it. No number is written here.
+function supportRoute(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (/^01\d{9}$/.test(digits)) return { tel: "+20" + digits.slice(1), wa: "20" + digits.slice(1), shown: digits };
+  if (/^\d{9,15}$/.test(digits)) return { tel: "+" + digits, wa: digits, shown: "+" + digits };
+  return null;
+}
+
+
 // Telegram is not an extra here: a merchant nobody can alert is a merchant whose orders go quiet,
 // which is exactly how OR-C279780F sat unanswered for three days. So the link is the first thing a
 // new account sees, and approval waits for it.
-function pendingOnboarding(provider, tg, disabled) {
+function pendingOnboarding(provider, tg, disabled, options) {
   // The founder took this listing down from the alert or the console. Nothing on this screen can put
   // it back: only he can, and the page says so instead of showing a link that will not change it.
   if (provider.hidden_at) {
+    const route = supportRoute(options && options.supportPhone);
+    const contact = route
+      ? '<div class="support-call"><strong>كلمنا مباشرة</strong>' +
+        '<p>رقم خدمة العملاء <bdi dir="ltr">' + e(route.shown) + '</bdi></p>' +
+        '<div class="support-call-btns">' +
+        '<a class="btn btn-primary" href="tel:' + e(route.tel) + '">اتصل</a>' +
+        '<a class="btn btn-secondary" href="https://wa.me/' + e(route.wa) + '" target="_blank" rel="noopener">واتساب</a>' +
+        '</div></div>'
+      : '<p class="ops-muted">رقم خدمة العملاء بيظهر في صفحة «خدمة العملاء» على وصلة.</p>';
     return '<section class="page-panel provider-page">' +
       '<span class="eyebrow">إعلانك متوقف</span><h1>أهلًا ' + e(provider.display_name) + '</h1>' +
-      '<div class="empty-state"><strong>الإدارة وقفت إعلانك</strong><p>إعلانك مش ظاهر للعملاء دلوقتي. كلم إدارة وصلة، ولما الموضوع يتظبط بيرجعوه.</p></div>' +
+      '<div class="empty-state"><strong>الإدارة وقفت إعلانك</strong><p>إعلانك مش ظاهر للعملاء دلوقتي. كلمنا على الرقم اللي تحت، ولما الموضوع يتظبط بيرجعوه.</p></div>' +
+      contact +
       '</section>';
   }
   const link = String(tg.link || "");
@@ -231,7 +252,7 @@ export function renderProviderView(options = {}) {
   }
 
   if (!provider.approved || !provider.active) {
-    return pendingOnboarding(provider, options.telegram || {}, preview || saving);
+    return pendingOnboarding(provider, options.telegram || {}, preview || saving, options);
   }
 
   const assigned = orders.filter((order) => !["done", "cancelled"].includes(order.status)).length;

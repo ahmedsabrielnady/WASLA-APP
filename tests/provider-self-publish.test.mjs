@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { renderProviderView } from "../src/provider.js";
 
 const sql = readFileSync(
   new URL("../supabase/migrations/20261226090000_provider_self_publish.sql", import.meta.url),
@@ -88,4 +89,29 @@ test("the section lists the published tradesmen and marks the new ones", () => {
 test("a hidden listing tells the provider why he is not visible", () => {
   assert.match(sql, /hidden_by text/);
   assert.match(sql, /providers_hidden_by_check/);
+});
+
+test("a stopped listing gives the provider a real way to reach the platform", () => {
+  const stopped = renderProviderView({
+    profile: { role: "technician" },
+    provider: { id: "p2", kind: "technician", display_name: "أسطى سيد", approved: false, active: true, is_test: false, hidden_at: "2026-12-26T04:53:00Z" },
+    telegram: { linked: true },
+    supportPhone: "01006481522",
+    orders: []
+  });
+  assert.match(stopped, /الإدارة وقفت إعلانك/);
+  assert.match(stopped, /href="tel:\+201006481522"/);
+  assert.match(stopped, /https:\/\/wa\.me\/201006481522/);
+  // nothing on this screen can put the listing back
+  assert.doesNotMatch(stopped, /data-action="link-telegram"/);
+
+  // with no number on file the page says where to find it instead of inventing one
+  const noNumber = renderProviderView({
+    profile: { role: "technician" },
+    provider: { id: "p3", kind: "technician", display_name: "أسطى سيد", approved: false, active: true, is_test: false, hidden_at: "2026-12-26T04:53:00Z" },
+    telegram: { linked: true },
+    orders: []
+  });
+  assert.doesNotMatch(noNumber, /href="tel:/);
+  assert.match(noNumber, /خدمة العملاء/);
 });

@@ -3526,6 +3526,7 @@ function providerView() {
     products: state.merchantProducts,
     statement: state.commissionStatement,
     telegram: { linked: state.telegramLinked, link: state.telegramLink },
+    supportPhone: state.supportPhone,
     limit: (state.listLimits && state.listLimits.providerOrders) || ORDERS_PAGE_SIZE,
     preview: CONFIG.isPublicPreview,
     saving: state.providerSaving,
@@ -4799,6 +4800,9 @@ async function fetchCustomerData() {
   } catch { /* names are cosmetic */ }
   await loadRatings();
   if (!state.clinicDay) state.clinicDay = cairoDay(1);
+  if (state.supportPhone === null || state.supportPhone === undefined) {
+    dataApi.getSupportContact().then((v) => { state.supportPhone = v; if (state.view === "provider") render(); }).catch(() => { state.supportPhone = ""; });
+  }
   state.customerDataAt = Date.now();
 }
 
