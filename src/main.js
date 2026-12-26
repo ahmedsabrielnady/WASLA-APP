@@ -911,7 +911,7 @@ function providerCardsStrip(sectorCode) {
     .filter((card) => card && String(card.display_name || "").trim() && card.sector === sectorCode);
   if (!cards.length) return "";
   return `<section class="provider-strip" aria-label="صنايعية نشروا إعلانهم">
-    <div class="section-heading"><div><span class="eyebrow">صنايعية القسم</span><h2>نشروا إعلانهم بنفسهم</h2></div><span class="provider-strip-count">${cards.length}</span></div>
+    <div class="section-heading"><div><span class="eyebrow">صنايعية القسم</span><h2>صنايعية شبين القناطر</h2></div><span class="provider-strip-count">${cards.length}</span></div>
     <div class="provider-strip-list">${cards.map((card) => `<article class="provider-strip-card">
       <div class="provider-strip-top"><strong>${escapeHTML(card.display_name)}</strong>${card.is_new ? '<span class="new-badge">جديد</span>' : ""}</div>
       <small>${escapeHTML([card.specialty, card.area].filter(Boolean).join(" · ") || "شبين القناطر")}</small>
@@ -922,6 +922,17 @@ function providerCardsStrip(sectorCode) {
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
+  // Whatever path opened the section — a tile, a shared link, a refresh — the tradesmen who published
+  // themselves are read once, and the page redraws with them.
+  if (sector.code === "maintenance" && !state.providerCards.length && !state.providerCardsLoading) {
+    state.providerCardsLoading = true;
+    setTimeout(() => {
+      dataApi.getPublicProviderCards()
+        .then((cards) => { state.providerCards = Array.isArray(cards) ? cards : []; })
+        .catch(() => { state.providerCards = []; })
+        .finally(() => { state.providerCardsLoading = false; if (state.view === "sector" && state.activeSector === "maintenance") render(); });
+    }, 0);
+  }
   const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? soonSectorBody(sector) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
@@ -4683,6 +4694,14 @@ function openSectorPage(code) {
   trackEvent("sector", code);
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
+  // The tradesmen who published themselves are read when their section opens, so a card that went up
+  // a minute ago is on the page without a reload.
+  if (code === "maintenance") {
+    dataApi.getPublicProviderCards().then((cards) => {
+      state.providerCards = Array.isArray(cards) ? cards : [];
+      if (state.view === "sector" && state.activeSector === "maintenance") render();
+    }).catch(() => { /* the section still works without the strip */ });
+  }
 }
 
 // One search box over every shelf. The market is asked first, then تسوق when the
