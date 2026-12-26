@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 161;
+export const BUILD_ID = 162;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2863,7 +2863,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   if (!all.length && !ss && !def) {
     // The shop shelf has its own catalogue: when it is empty it says «قريبًا» here rather than
     // showing the market's products, which is what it used to do.
-    if (sectorKey === "shop") return `<section class="page-panel store-panel" id="store-shop-empty"><div class="store-intro"><h2>تسوق</h2><p>أدوات منزلية وملابس ومنوعات.</p></div>${soonState("section")}</section>`;
+    if (sectorKey === "shop") return `<section class="page-panel store-panel" id="store-shop-empty"><div class="store-intro"><h2>تسوق</h2><p>أدوات منزلية وملابس ومنوعات.</p></div>${emptySectorPanel({ code: "shop" })}</section>`;
     return "";
   }
   const group = def ? storeGroup(sectorKey, state.storeGroup?.[sectorKey]) : null;
@@ -2914,7 +2914,7 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
       ${aisleChips}
       ${sellerBar}
       ${tiles}
-      ${showTiles && !all.length ? soonState("section") : ""}
+      ${showTiles && !all.length ? emptySectorPanel({ code: sectorKey }) : ""}
       ${starter}
       ${showList ? `<div class="results-bar" ${items.length ? "" : "hidden"}><strong>${items.length} ${category === "food" ? "وجبة" : "منتج"}</strong>${def && searching && !group ? `<button type="button" class="link-btn" data-action="store-group" data-category="${sectorKey}" data-group="">كل الأقسام</button>` : ""}</div>
       <div class="product-grid">${items.map((p) => productCard(p, category, sectorKey)).join("")}</div>

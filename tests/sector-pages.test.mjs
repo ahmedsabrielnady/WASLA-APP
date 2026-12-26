@@ -45,7 +45,8 @@ test("a shelf group with no products shows «قريبًا» in place of the list
   const start = main.indexOf("function storePanel");
   const panel = main.slice(start, main.indexOf("\nfunction ", start + 10));
   assert.match(panel, /soonState\("group"/);
-  assert.match(panel, /soonState\("section"\)/);
+  // An empty shelf is an open section with nothing on it: it invites the merchant instead of «قريبًا».
+  assert.match(panel, /emptySectorPanel\(\{ code: sectorKey \}\)/);
   // The shelf keeps its tiles and its header even when it has nothing on it yet.
   assert.doesNotMatch(panel, /if \(!all\.length && !ss\) return ""/);
 });
