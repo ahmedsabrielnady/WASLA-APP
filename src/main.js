@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 163;
+export const BUILD_ID = 164;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2883,7 +2883,9 @@ function storePanel(category, eyebrow, title, intro, showCart = true, sectorKey 
   const aisleNow = ss?.aisle || "";
   const groupAisles = group ? group.aisles.join(",") : def ? sectorAisles(sectorKey).join(",") : "";
   const placeholder = category === "food" ? "دوّر على وجبة أو مطعم..." : category === "supplies" ? "دوّر على مستلزم طبي..." : group ? `دوّر في ${group.label}...` : sectorKey === "shop" ? "دوّر على منتج... مقلاة، تيشيرت" : "دوّر على منتج... زيت، رز، جبنة";
-  const groupChips = def && (group || searching || sellerActive) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
+  // A shelf row on an empty store is a promise with nothing behind it: with no products at all the
+  // section shows its honest empty state and nothing above it (27 Dec).
+  const groupChips = def && all.length > 0 && (group || searching || sellerActive) ? `<div class="grp-bar" role="tablist" aria-label="أقسام ${escapeHTML(def.title)}">${def.groups.map((g) => `<button type="button" class="grp-chip ${group?.code === g.code ? "is-active" : ""}" data-action="store-group" data-category="${sectorKey}" data-group="${g.code}">${escapeHTML(g.label)}</button>`).join("")}</div>` : "";
   // The shelf row is only useful when its labels say something the group name does not.
   const extraAisles = group ? group.aisles.filter((a) => a !== "none" && aisleLabel(a) !== group.label) : [];
   const aisleChips = group && extraAisles.length > 1 ? `<div class="aisle-row"><span class="aisle-row-label">الرف</span><div class="aisle-grid">${[`<button type="button" class="aisle-tile ${!aisleNow || aisleNow === groupAisles ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${groupAisles}"><span>الكل</span></button>`].concat(extraAisles.map((a) => `<button type="button" class="aisle-tile ${aisleNow === a ? "is-active" : ""}" data-action="store-aisle" data-category="${sectorKey}" data-aisle="${a}"><span>${escapeHTML(aisleLabel(a))}</span></button>`)).join("")}</div></div>` : "";
