@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 164;
+export const BUILD_ID = 165;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -929,7 +929,7 @@ function sectorView() {
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
   const trust = {
-    maintenance: ["فنيين لبيتك", "السعر بالاتفاق", "الدفع عند الاستلام"],
+    maintenance: ["فنيين لبيتك", "السعر بعد الكشف", "الدفع عند الاستلام"],
     car: ["خدمات لعربيتك", "السعر قبل التنفيذ", "الدفع عند الاستلام"],
     nursing: ["ممرض معتمد", "رعاية في البيت", "بياناتك الصحية محمية"],
     delivery: ["مندوب وصلة", "تتبع الطلب", "الدفع عند الاستلام"],
