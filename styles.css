@@ -3362,3 +3362,17 @@ html { scroll-padding-bottom: 200px; }
 .teacher-page form input:focus,
 .teacher-page form textarea:focus { outline: 2px solid #0f9b70; outline-offset: 1px; }
 .teacher-page form button { width: 100%; margin-top: 4px; }
+
+/* The native file control prints "No file chosen" in the browser's language, inside an Arabic form.
+   The input stays in the DOM for the form and for keyboard users; the label is the visible button. */
+.intake-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.intake-files { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.intake-file-names { font-size: 0.85rem; color: var(--muted, #6b7280); }
+.intake-file-input:focus-visible + label { outline: 2px solid currentColor; outline-offset: 2px; }

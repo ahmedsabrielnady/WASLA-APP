@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 166;
+export const BUILD_ID = 167;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1323,6 +1323,18 @@ function formatAppointment(value) {
   } catch { return String(value); }
 }
 
+// The day picker speaks Arabic: a native date field prints 12/28/2026 in Latin digits in the middle of an
+// Arabic form, and the browser's own labels cannot be translated. Thirty days ahead, the earliest first.
+function cairoDayOptions(selected) {
+  const out = [];
+  for (let i = 0; i <= 30; i += 1) {
+    const iso = cairoDay(i);
+    const label = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T12:00:00`));
+    out.push(`<option value="${escapeHTML(iso)}" ${iso === selected ? "selected" : ""}>${escapeHTML(label)}</option>`);
+  }
+  return out.join("");
+}
+
 function cairoDay(offsetDays) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + offsetDays * 86400000));
   return parts;
@@ -1480,7 +1492,7 @@ function clinicSection() {
         </select></label>
         ${(() => { const d = state.doctors.find((x) => x.id === state.clinicDoctorId); if (!d) return ""; return d.clinic_fee_egp ? `<p class="geo-hint" data-clinic-fee>سعر الكشف عند هذا الطبيب ${escapeHTML(formatEGP(d.clinic_fee_egp))} (الدفع في العيادة).</p>` : '<p class="geo-hint" data-clinic-fee>الحجز متاح، والدفع في العيادة.</p>'; })()}
         ${state.clinicDoctorId ? clinicLocationInfo(state.clinicDoctorId) : ""}
-        <label>اليوم<input type="date" name="day" data-clinic-pick="day" value="${escapeHTML(state.clinicDay)}" min="${cairoDay(0)}" max="${cairoDay(30)}" required></label>
+        <label>اليوم<select name="day" data-clinic-pick="day" required>${cairoDayOptions(state.clinicDay)}</select></label>
         <label>الموعد<select name="slot" required>
           <option value="">${state.clinicDoctorId ? (state.clinicSlots.length ? "اختر الموعد" : "لا توجد مواعيد في هذا اليوم") : "اختر الطبيب أولًا"}</option>
           ${slotOptions}
@@ -1488,7 +1500,11 @@ function clinicSection() {
         <fieldset class="intake-box">
           <legend>قبل الكشف (اختياري)</legend>
           <label>اكتب شكواك<textarea name="complaint" rows="3" maxlength="1000" placeholder="مثلًا: ألم في الضهر من أسبوع، وبياخد دوا كذا"></textarea></label>
-          <label>صور أو فحوصات (لحد 3 صور)<input type="file" name="intake_images" accept="image/*" multiple data-intake-files></label>
+          <div class="intake-files">
+            <input type="file" id="intake-images" name="intake_images" accept="image/*" multiple data-intake-files class="intake-file-input">
+            <label for="intake-images" class="btn btn-outline btn-small">اختار صور (لحد ٣)</label>
+            <span class="intake-file-names" data-intake-names></span>
+          </div>
           <p class="geo-hint" data-intake-count>الصور بتتصغر تلقائيًا قبل الرفع.</p>
           <label class="check-row"><input type="checkbox" name="intake_consent"><span>أوافق إن الدكتور اللي حجزت عنده يشوف الشكوى والصور دي، وتتحذف بعد 30 يوم من انتهاء الحجز.</span></label>
         </fieldset>
@@ -7037,6 +7053,8 @@ root.addEventListener("submit", async (event) => {
       await runWithBusyState(state, async () => {
         render();
         const files = Array.from(form.querySelector('input[name="intake_images"]')?.files || []);
+        const names = form.querySelector("[data-intake-names]");
+        if (names) names.textContent = files.length ? `${files.length} صورة` : "";
         const complaint = String(values.complaint || "").trim();
         if (files.length > 3) throw new Error("الحد الأقصى 3 صور.");
         if ((complaint || files.length) && values.intake_consent !== "on") throw new Error("وافق على مشاركة الشكوى والصور مع الدكتور الأول.");
