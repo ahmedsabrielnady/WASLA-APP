@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 167;
+export const BUILD_ID = 168;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3297,16 +3297,51 @@ function staffDeliveryTools() {
   return promoPanel + loyaltyPanel + supportPanel + `<section class="page-panel delivery-panel" id="dispatch-orders"><div class="section-heading"><div><span class="eyebrow">توصيل</span><h2>طلبات المتجر الجاهزة للتوصيل</h2></div></div>${dispatchCards || '<p class="tracking-empty">مفيش طلبات متجر مؤكدة مستنية مندوب.</p>'}</section>` + feePanel;
 }
 
+function hasIntakeContent(v) {
+  return !!v && ((String(v.complaint || "").trim().length > 0) || (Array.isArray(v.urls) && v.urls.length > 0));
+}
+
+function clinicIntakeOrders() {
+  const cache = state.intakeView || {};
+  return (state.providerOrders || [])
+    .filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status))
+    .map((o) => ({ order: o, view: cache[o.id] }))
+    .filter((row) => hasIntakeContent(row.view))
+    .sort((x, y) => String(y.order.scheduled_at || "").localeCompare(String(x.order.scheduled_at || "")));
+}
+
+async function prefetchClinicIntake() {
+  if (state.profile?.role !== "doctor") return;
+  const cache = state.intakeView || {};
+  const pending = (state.providerOrders || [])
+    .filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status) && !(o.id in cache))
+    .slice(0, 20);
+  if (!pending.length) return;
+  const next = { ...cache };
+  let changed = false;
+  await Promise.all(pending.map(async (o) => {
+    try {
+      const v = await dataApi.getVisitIntake(o.id);
+      const urls = v ? (await Promise.all((v.image_paths || []).map((x) => dataApi.getIntakeImageUrl(x).catch(() => null)))).filter(Boolean) : [];
+      next[o.id] = v ? { complaint: v.complaint || "", urls } : null;
+      changed = true;
+    } catch { /* keep it uncached and try again on the next load */ }
+  }));
+  if (!changed) return;
+  state.intakeView = next;
+  render();
+}
+
 function clinicIntakeSection() {
   if (state.profile?.role !== "doctor") return "";
-  const rows = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status)).sort((x, y) => String(x.scheduled_at || "").localeCompare(String(y.scheduled_at || ""))).slice(0, 6);
+  const rows = clinicIntakeOrders().slice(0, 6);
   if (!rows.length) return "";
-  const cache = state.intakeView || {};
   return `<section class="page-panel intake-panel"><div class="section-heading"><div><span class="eyebrow">قبل الكشف</span><h2>شكاوى المرضى وصورهم</h2></div></div>
-    <p class="geo-hint">بتظهر لك بس لأقرب 6 حجوزات جاية، وبتتحذف بعد 30 يوم من انتهاء الحجز.</p>
-    ${rows.map((o) => { const v = cache[o.id]; return `<article class="intake-card"><strong>${escapeHTML(o.ref || "")}</strong> <span>${o.scheduled_at ? escapeHTML(formatAppointment(o.scheduled_at)) : ""}</span>
-      ${v === undefined ? `<button class="btn btn-outline btn-small" data-action="open-intake" data-order-id="${escapeHTML(o.id)}">عرض الشكوى</button>` : v === null ? '<p class="geo-hint">المريض ما كتبش شكوى.</p>' : `<p>${escapeHTML(v.complaint)}</p><div class="intake-imgs">${(v.urls || []).map((u) => `<a href="${escapeHTML(u)}" target="_blank" rel="noopener"><img src="${escapeHTML(u)}" alt="صورة من المريض"></a>`).join("")}</div>`}
-    </article>`; }).join("")}</section>`;
+    <p class="geo-hint">بتظهر لك الحجوزات اللي فيها شكوى أو صور بس، الأحدث الأول، وبتتحذف بعد 30 يوم من انتهاء الحجز.</p>
+    ${rows.map(({ order: o, view: v }) => `<article class="intake-card"><strong>${escapeHTML(o.ref || "")}</strong> <span>${o.scheduled_at ? escapeHTML(formatAppointment(o.scheduled_at)) : ""}</span>
+      ${String(v.complaint || "").trim() ? `<p>${escapeHTML(v.complaint)}</p>` : ""}
+      ${(v.urls || []).length ? `<div class="intake-imgs">${(v.urls || []).map((u) => `<a href="${escapeHTML(u)}" target="_blank" rel="noopener"><img src="${escapeHTML(u)}" alt="صورة من المريض"></a>`).join("")}</div>` : ""}
+    </article>`).join("")}</section>`;
 }
 
 function doctorScheduleSection() {
@@ -3451,9 +3486,9 @@ function crmView() {
 
 function intakeJumpCard() {
   if (state.profile?.role !== "doctor") return "";
-  const n = (state.providerOrders || []).filter((o) => o.sector === "clinic" && ["new", "confirmed"].includes(o.status)).length;
+  const n = clinicIntakeOrders().length;
   if (!n) return "";
-  return `<button type="button" class="intake-jump" data-action="goto-intake"><strong>شكاوى المرضى وصورهم</strong><span>${n} حجز جاي. اضغط تشوف الشكوى والصور قبل الكشف.</span></button>`;
+  return `<button type="button" class="intake-jump" data-action="goto-intake"><strong>شكاوى المرضى وصورهم</strong><span>${n} شكوى من المرضى. اضغط تشوف الشكوى والصور قبل الكشف.</span></button>`;
 }
 
 function providerGuestView() {
@@ -4994,6 +5029,7 @@ async function refreshProvider() {
       try { state.teacherSessions = await dataApi.getSessions(state.providerRecord.id); await loadSessionLinks(); } catch { state.teacherSessions = null; }
     }
     state.view = "provider";
+    if (state.profile?.role === "doctor") prefetchClinicIntake();
   } catch (error) {
     state.providerRecord = null;
     state.providerOrders = [];
