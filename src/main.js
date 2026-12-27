@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 175;
+export const BUILD_ID = 176;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -737,6 +737,20 @@ function homeSectorGrid() {
   // Fixed list: a sector with nothing available today still belongs in the grid, in its own place.
   return `<div class="hm-grid">${homeSectorTiles().map((sector) => `<button type="button" class="hm-tile" data-theme="${escapeHTML(sector.code)}" data-action="sector" data-sector="${escapeHTML(sector.code)}"><span class="hm-ico">${sectorArt(sector.code, "hm-photo")}</span><strong>${escapeHTML(sector.title)}</strong>${sectorComingSoon(sector.code) ? '<small class="hm-soon">قريبًا</small>' : ""}</button>`).join("")}</div>`;
 }
+// A patient's own follow-ups: the day the clinic set, so he does not have to remember it himself.
+function homeFollowUps() {
+  const rows = state.myFollowups || [];
+  if (!state.user?.id || !rows.length) return "";
+  const next = rows[0];
+  const day = formatDayMonth(next.due_on);
+  return `<section class="hm-sec" id="my-followups">
+      <h2 class="hm-h">مواعيد المتابعة</h2>
+      <div class="hm-reorder">
+        <div class="hm-re-body"><strong>${escapeHTML(day || "")}${next.clinic ? " · " + escapeHTML(next.clinic) : ""}</strong><small>${escapeHTML(next.note || (next.doctor ? next.doctor : ""))}</small><small>${rows.length > 1 ? `وعندك ${rows.length - 1} متابعة كمان` : "المتابعة مش بتحجز ميعاد — بتقدر تحجز كشف عادي في أي وقت"}</small></div>
+      </div>
+    </section>`;
+}
+
 function homeLastOrder() {
   if (!state.user?.id || !isCustomerLike()) return "";
   const orders = (state.myOrders || [])
@@ -867,6 +881,7 @@ function homeViewB() {
       <h2 class="hm-h">الأقسام</h2>
       ${homeSectorGrid()}
     </section>
+    ${homeFollowUps()}
     ${homeLastOrder()}
   `;
 }
@@ -1628,6 +1643,7 @@ async function loadMedicalNotes() {
   state.doctorFile = null;
   state.clinicFile = null;
   state.clinicFollowups = null;
+  state.myFollowups = null;
   try { state.medicalNotes = await dataApi.getMedicalNotes(); } catch { state.medicalNotes = null; }
   if (state.profile?.role === "doctor") {
     try { state.clinic = await dataApi.getClinicStats(); } catch { state.clinic = null; }
@@ -1695,7 +1711,22 @@ const NOTIFICATION_STATUS_TEXT = Object.freeze({
 
 const NOTIFICATION_CODE_KINDS = new Set(["order_status", "delivery_status"]);
 
+// A follow-up notification carries "clinic|YYYY-MM-DD"; it prints as one Arabic sentence instead.
+function formatDayMonth(value) {
+  const date = new Date(String(value || ""));
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long" }).format(date);
+}
+
+function followUpNotificationTitle(notification) {
+  const [who, due] = String((notification && notification.info) || "").split("|");
+  const day = formatDayMonth(due);
+  const clinic = (who || "").trim() || "العيادة";
+  return day ? `${clinic} حددتلك متابعة يوم ${day}.` : `${clinic} حددتلك متابعة.`;
+}
+
 function notificationInfoLine(notification) {
+  if (notification && notification.kind === "clinic_followup") return "";
   const code = String((notification && notification.info) || "").trim();
   if (!code) return "";
   if (NOTIFICATION_CODE_KINDS.has(notification.kind)) return NOTIFICATION_STATUS_TEXT[code] || "";
@@ -1735,7 +1766,7 @@ const NOTIFICATION_TEXT = {
   session_cancelled: "تم إلغاء إحدى حصصك.",
   session_link: "المدرس أضاف أو غيّر رابط إحدى حصصك.",
   doctor_note: "الدكتور أضاف ملاحظة على أحد حجوزاتك.",
-  clinic_followup: "العيادة حددتلك متابعة.",
+  clinic_followup: "العيادة حددتلك متابعة. افتح الحجز تشوف اليوم.",
   course_changed: "حصل تغيير في إحدى الدورات المسجل فيها.",
   lab_status: "حالة أحد طلباتك اتغيرت.",
   lab_result_ready: "في نتيجة جاهزة لأحد طلباتك.",
@@ -1873,7 +1904,7 @@ function notificationItem(n) {
   const label = NOTIFICATION_TEXT[n.kind] || "عندك تنبيه جديد";
   const infoLine = notificationInfoLine(n);
   const statusLine = (n.kind === "order_status" && orderStatusNotificationText(order)) || (NOTIFICATION_CODE_KINDS.has(n.kind) ? infoLine : "");
-  const title = statusLine || (infoLine ? `${label} ${infoLine}`.trim() : label);
+  const title = n.kind === "clinic_followup" ? followUpNotificationTitle(n) : (statusLine || (infoLine ? `${label} ${infoLine}`.trim() : label));
   // A return notification names the return, so the order to open comes from the return itself; the
   // open-order handler fetches that order by id when the list has not loaded it.
   const ret = n.kind === "return_update" ? (state.returns || []).find((r) => r.id === n.ref_id) : null;
@@ -1932,7 +1963,7 @@ function followUpSection(patientId) {
   const rows = state.clinicFollowups || [];
   const twoWeeks = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
   const list = rows.length
-    ? rows.map((r) => `<div class="order-meta"><span>${escapeHTML(formatDate(r.due_on))}${r.note ? " · " + escapeHTML(r.note) : ""}${r.doctor ? " · " + escapeHTML(r.doctor) : ""}</span></div>`).join("")
+    ? rows.map((r) => `<div class="order-meta"><span>${escapeHTML(formatDayMonth(r.due_on))}${r.note ? " · " + escapeHTML(r.note) : ""}${r.doctor ? " · " + escapeHTML(r.doctor) : ""}</span></div>`).join("")
     : '<p class="tracking-empty">مفيش متابعة محددة.</p>';
   return `<div class="followup-box" id="clinic-followup">
       <h3>المتابعة</h3>
@@ -4808,6 +4839,7 @@ const CUSTOMER_DATA_TTL_MS = 45000;
 async function fetchCustomerData() {
   const soft = (fn, fallback) => fn().catch(() => fallback);
   const customP = dataApi.customRequestMine().then((rows) => { state.customRequests = rows || []; }).catch(() => {});
+  dataApi.getMyFollowups().then((rows) => { state.myFollowups = rows || []; }).catch(() => {});
   const hard = Promise.all([
     dataApi.getMyOrders(state.user.id),
     dataApi.getLocatedOrderIds(),

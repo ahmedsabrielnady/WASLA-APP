@@ -70,8 +70,12 @@ begin
   values (v_doc.clinic_id, p_patient, v_doc.id, v_order, p_due, v_note, v_uid)
   returning id into v_id;
 
+  -- The bell line is built by the client from these two parts: who set it, and the day as a date the
+  -- client can print in Arabic. info is capped at 40 characters by notifications_info_check.
   insert into public.notifications (user_id, kind, ref_id, info)
-  values (p_patient, 'clinic_followup', v_order, 'يوم ' || pg_catalog.to_char(p_due, 'YYYY-MM-DD'));
+  values (p_patient, 'clinic_followup', v_order,
+          left(coalesce((select c.name from public.clinics c where c.id = v_doc.clinic_id), 'العيادة'), 24)
+          || '|' || pg_catalog.to_char(p_due, 'YYYY-MM-DD'));
 
   return jsonb_build_object('id', v_id, 'due_on', p_due, 'note', v_note);
 end $$;
