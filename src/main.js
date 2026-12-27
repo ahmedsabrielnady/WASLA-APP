@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 173;
+export const BUILD_ID = 174;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1506,7 +1506,7 @@ function clinicSection() {
             <span class="intake-file-names" data-intake-names></span>
           </div>
           <p class="geo-hint" data-intake-count>الصور بتتصغر تلقائيًا قبل الرفع.</p>
-          <label class="check-row"><input type="checkbox" name="intake_consent"><span>أوافق إن الدكتور اللي حجزت عنده يشوف الشكوى والصور دي، وتتحذف بعد 30 يوم من انتهاء الحجز.</span></label>
+          <label class="check-row"><input type="checkbox" name="intake_consent"><span>ملفك الطبي في العيادة بيشوفه دكاترة العيادة اللي حجزت فيها.<br>الشكوى والصور بيشوفها الدكتور اللي حجزت عنده بس، وبتتحذف بعد ٣٠ يوم من انتهاء الحجز.</span></label>
         </fieldset>
         <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
         <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
