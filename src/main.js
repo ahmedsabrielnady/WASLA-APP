@@ -1970,7 +1970,7 @@ function followUpSection(patientId) {
       ${list}
       <div class="followup-form">
         <label>يوم المتابعة<input type="date" data-followup-date value="${twoWeeks}"></label>
-        <label>ملاحظة<input type="text" data-followup-note maxlength="200" placeholder="مثلًا: متابعة نتيجة التحليل"></label>
+        <label>ملاحظة<input type="text" data-followup-note maxlength="200" placeholder="مثلًا: مراجعة بعد أسبوعين"></label>
         <button class="btn btn-primary btn-small" data-action="save-followup" data-patient-id="${escapeHTML(patientId)}" ${state.busy ? "disabled" : ""}>حدد المتابعة</button>
       </div>
       <p class="geo-hint">المريض بيوصله تنبيه جوه التطبيق أول ما تفتحه. المتابعة مش بتحجز ميعاد ومش بتاخد مكان حد.</p>
