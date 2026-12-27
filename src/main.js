@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 172;
+export const BUILD_ID = 173;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1940,7 +1940,7 @@ function doctorPatientFilesHTML(targets, disabled) {
   const notesPage = pageSlice(notes, f?.limit);
   const file = f ? `
     <div class="order-card" id="patient-file">
-      <div class="order-card-top"><strong>${hasClinic ? "ملف المريض في العيادة" : "ملف المريض"} #${escapeHTML(String(f.patientId).slice(0, 4).toUpperCase())}</strong><button class="btn btn-outline btn-small" data-action="close-patient-file">إغلاق</button></div>
+      <div class="order-card-top"><strong>${hasClinic ? "ملف المريض في العيادة" : "ملف المريض"}${f.name ? ` · ${escapeHTML(f.name)}` : ""} <span class="geo-hint">#${escapeHTML(String(f.patientId).slice(0, 4).toUpperCase())}</span></strong><button class="btn btn-outline btn-small" data-action="close-patient-file">إغلاق</button></div>
       <p class="deposit-note">${hasClinic ? "الملف بيجمع كل زيارات المريض في العيادة وملاحظات دكاترتها. كل فتح بيتسجل في سجل الوصول." : "فتح الملف بيتسجل في سجل الوصول. تظهر لك حالاتك وملاحظاتك أنت فقط."}</p>
       <h3>الزيارات</h3>
       ${visitsPage.items.map((o) => `<div class="order-meta"><span>${escapeHTML(o.ref || "")} · ${escapeHTML(formatDate(o.created_at))}${o.doctor ? " · " + escapeHTML(o.doctor) : ""}</span></div>`).join("") || '<p class="tracking-empty">مفيش زيارات.</p>'}
@@ -6405,7 +6405,9 @@ root.addEventListener("click", async (event) => {
           ? await dataApi.getClinicPatientFile(button.dataset.patientId, state.clinic.clinic)
           : await dataApi.doctorOpenPatientFile(button.dataset.patientId);
         const slot = state.clinic?.clinic ? "clinicFile" : "doctorFile";
-        state[slot] = { patientId: button.dataset.patientId, data, limit: FILE_PAGE_SIZE };
+        let patientName = "";
+        try { patientName = await dataApi.getPatientFileName(button.dataset.patientId); } catch { patientName = ""; }
+        state[slot] = { patientId: button.dataset.patientId, name: patientName, data, limit: FILE_PAGE_SIZE };
       });
       render();
       const card = document.getElementById("patient-file");
