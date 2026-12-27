@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 176;
+export const BUILD_ID = 177;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1970,6 +1970,7 @@ function followUpSection(patientId) {
       ${list}
       <div class="followup-form">
         <label>يوم المتابعة<input type="date" data-followup-date value="${twoWeeks}"></label>
+        <output class="geo-hint" data-followup-date-label>${escapeHTML(formatDayMonth(twoWeeks))}</output>
         <label>ملاحظة<input type="text" data-followup-note maxlength="200" placeholder="مثلًا: مراجعة بعد أسبوعين"></label>
         <button class="btn btn-primary btn-small" data-action="save-followup" data-patient-id="${escapeHTML(patientId)}" ${state.busy ? "disabled" : ""}>حدد المتابعة</button>
       </div>
@@ -8253,6 +8254,11 @@ new MutationObserver(() => { if (!cartBarTick) cartBarTick = requestAnimationFra
 root.addEventListener("input", (event) => {
   const form = event.target?.closest?.("form[data-form]");
   if (form) captureDraft(form);
+  // A native date input prints its own locale (01/10/2027); the Arabic day beside it is what the doctor reads.
+  if (event.target?.matches?.("[data-followup-date]")) {
+    const label = root.querySelector("[data-followup-date-label]");
+    if (label) label.textContent = formatDayMonth(event.target.value) || "";
+  }
 });
 root.addEventListener("change", async (event) => {
   const typedForm = event.target?.closest?.("form[data-form]");

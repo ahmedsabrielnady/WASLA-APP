@@ -66,6 +66,12 @@ begin
   limit 1;
   if v_order is null then raise exception 'المريض ده مش من مرضى العيادة' using errcode = '42501'; end if;
 
+  -- One live follow-up per patient per clinic: a new day replaces the one before it, so the patient never
+  -- reads two different days from the same clinic.
+  update public.clinic_followups
+     set cancelled_at = pg_catalog.now()
+   where clinic_id = v_doc.clinic_id and patient_id = p_patient and cancelled_at is null and due_on >= current_date;
+
   insert into public.clinic_followups (clinic_id, patient_id, doctor_id, order_id, due_on, note, created_by)
   values (v_doc.clinic_id, p_patient, v_doc.id, v_order, p_due, v_note, v_uid)
   returning id into v_id;

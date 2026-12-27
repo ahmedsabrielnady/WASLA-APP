@@ -200,9 +200,12 @@ export function renderProviderView(options = {}) {
     return '<section class="page-panel provider-page"><h1>مساحة مقدم الخدمة</h1><div class="empty-state"><strong>ملف مقدم الخدمة غير موجود</strong><p>تواصل مع إدارة وصلة لاستكمال تسجيل ملفك المهني وربطه بحسابك.</p></div></section>';
   }
 
-  if (provider.is_test) {
-    return '<section class="page-panel provider-page"><h1>مساحة مقدم الخدمة</h1><div class="empty-state"><strong>هذا حساب تجريبي</strong><p>لا يمكن استخدام الحسابات التجريبية لاستلام طلبات العملاء.</p></div></section>';
-  }
+  // A test provider keeps his own workspace. He stays is_test, so the public lists never show him and no
+  // customer can book him; the note at the top says so. Blocking the whole workspace pushed the team to
+  // flip is_test off just to look at a screen, and that is how a test account ends up live by accident.
+  const testAccountNote = provider.is_test
+    ? '<div class="notifications-box test-account-note" id="test-account-note"><strong>حساب تجريبي</strong><p>الحساب ده للاختبار: مش بيظهر للزوار، ومش بيوصله حجز من عميل حقيقي. كل اللي هنا على بيانات تجريبية.</p></div>'
+    : "";
 
   if (!provider.approved || !provider.active) {
     return pendingOnboarding(provider, options.telegram || {}, preview || saving);
@@ -266,6 +269,7 @@ export function renderProviderView(options = {}) {
   const theme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[provider.kind] || "maintenance";
   const chips = [KIND_LABELS[provider.kind] || "مقدم خدمة", [provider.specialty, provider.area].find((x) => x && /[\u0600-\u06FF]/.test(x)) || "شبين القناطر", "الطلبات المسندة لك فقط"];
   return '<section class="page-panel provider-page" data-theme="' + theme + '">' +
+    testAccountNote +
     '<div class="sh"><span class="secb-art">' + (options.art || "") + '</span><button class="sh-back" data-action="reload-provider">تحديث الطلبات</button><h1>أهلًا ' + e(provider.display_name) + '</h1><p>مساحة مقدم الخدمة: طلباتك وتنبيهاتك في مكان واحد.</p><div class="sh-chips">' + chips.map((c) => '<span>' + e(c) + '</span>').join("") + '</div></div>' +
     '<div class="geo-card geo-phone"><label>رقم موبايل التواصل والواتساب (بيظهر للعميل أثناء تنفيذ طلبه، وبنكلمك عليه لو طلب اتأخر، ومش قناة تنبيه)<input name="provider-phone" inputmode="tel" maxlength="11" placeholder="01XXXXXXXXX"></label><button class="btn btn-outline btn-small" data-action="save-provider-phone"' + (preview || saving ? " disabled" : "") + '>حفظ الرقم</button></div>' +
     clinicLocationCard(provider, options.clinicDraft, preview || saving) +
