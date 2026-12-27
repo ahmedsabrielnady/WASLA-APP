@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 168;
+export const BUILD_ID = 169;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3323,7 +3323,7 @@ async function prefetchClinicIntake() {
     try {
       const v = await dataApi.getVisitIntake(o.id);
       const urls = v ? (await Promise.all((v.image_paths || []).map((x) => dataApi.getIntakeImageUrl(x).catch(() => null)))).filter(Boolean) : [];
-      next[o.id] = v ? { complaint: v.complaint || "", urls } : null;
+      next[o.id] = v ? { complaint: v.complaint || "", urls, patient_name: v.patient_name || "" } : null;
       changed = true;
     } catch { /* keep it uncached and try again on the next load */ }
   }));
@@ -3338,7 +3338,7 @@ function clinicIntakeSection() {
   if (!rows.length) return "";
   return `<section class="page-panel intake-panel"><div class="section-heading"><div><span class="eyebrow">قبل الكشف</span><h2>شكاوى المرضى وصورهم</h2></div></div>
     <p class="geo-hint">بتظهر لك الحجوزات اللي فيها شكوى أو صور بس، الأحدث الأول، وبتتحذف بعد 30 يوم من انتهاء الحجز.</p>
-    ${rows.map(({ order: o, view: v }) => `<article class="intake-card"><strong>${escapeHTML(o.ref || "")}</strong> <span>${o.scheduled_at ? escapeHTML(formatAppointment(o.scheduled_at)) : ""}</span>
+    ${rows.map(({ order: o, view: v }) => `<article class="intake-card"><strong>${escapeHTML(v.patient_name || o.ref || "")}</strong> <span>${o.scheduled_at ? escapeHTML(formatAppointment(o.scheduled_at)) : ""}</span>${v.patient_name ? `<span class="geo-hint">${escapeHTML(o.ref || "")}</span>` : ""}
       ${String(v.complaint || "").trim() ? `<p>${escapeHTML(v.complaint)}</p>` : ""}
       ${(v.urls || []).length ? `<div class="intake-imgs">${(v.urls || []).map((u) => `<a href="${escapeHTML(u)}" target="_blank" rel="noopener"><img src="${escapeHTML(u)}" alt="صورة من المريض"></a>`).join("")}</div>` : ""}
     </article>`).join("")}</section>`;
@@ -5765,7 +5765,7 @@ root.addEventListener("click", async (event) => {
       const id = button.dataset.orderId;
       try {
         const v = await dataApi.getVisitIntake(id);
-        state.intakeView = { ...(state.intakeView || {}), [id]: v ? { complaint: v.complaint, urls: await Promise.all((v.image_paths || []).map((x) => dataApi.getIntakeImageUrl(x).catch(() => null))).then((a) => a.filter(Boolean)) } : null };
+        state.intakeView = { ...(state.intakeView || {}), [id]: v ? { complaint: v.complaint, patient_name: v.patient_name || "", urls: await Promise.all((v.image_paths || []).map((x) => dataApi.getIntakeImageUrl(x).catch(() => null))).then((a) => a.filter(Boolean)) } : null };
       } catch (error) { showToast(error.message || "تعذر فتح الشكوى.", "error"); }
       render();
     }
