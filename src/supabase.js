@@ -2221,10 +2221,10 @@ export const dataApi = {
 
   async getClinicSlots(providerId, day) {
     if (!providerId || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) return [];
-    const session = await getValidSession();
-    if (!session?.access_token) return [];
+    // Opening hours, not personal data: the slot function is granted to anon, so a signed-out visitor
+    // must still see the free times or nobody can book a clinic appointment.
     const rows = await request("/rest/v1/rpc/clinic_available_slots", {
-      method: "POST", token: session.access_token, body: { p_provider: providerId, p_day: day }
+      method: "POST", token: null, body: { p_provider: providerId, p_day: day }
     });
     return Array.isArray(rows) ? rows.map((r) => r.slot) : [];
   },
