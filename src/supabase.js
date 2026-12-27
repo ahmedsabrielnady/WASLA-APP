@@ -1868,6 +1868,31 @@ export const dataApi = {
     }
   },
 
+  // The clinic's follow-up: a day the doctor picks in the patient file. It holds no slot and creates no
+  // order; the patient gets one in-app notification when it is set.
+  async createClinicFollowup(patientId, dueOn, note) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return await request("/rest/v1/rpc/clinic_followup_create", {
+      method: "POST", token: session.access_token,
+      body: { p_patient: patientId, p_due: dueOn, p_note: note || null }
+    });
+  },
+
+  async getClinicFollowups(patientId) {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    return (await request("/rest/v1/rpc/clinic_followups_list", {
+      method: "POST", token: session.access_token, body: { p_patient: patientId }
+    })) || [];
+  },
+
+  async getMyFollowups() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    return (await request("/rest/v1/rpc/my_followups", { method: "POST", token: session.access_token })) || [];
+  },
+
   async getClinicPatientFile(patientId, clinicId) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(patientId || ""))) throw new Error("اختر المريض.");
     const session = await getValidSession();

@@ -186,7 +186,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 174;
+export const BUILD_ID = 175;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1627,6 +1627,7 @@ async function loadMedicalNotes() {
   state.medicalNotes = null;
   state.doctorFile = null;
   state.clinicFile = null;
+  state.clinicFollowups = null;
   try { state.medicalNotes = await dataApi.getMedicalNotes(); } catch { state.medicalNotes = null; }
   if (state.profile?.role === "doctor") {
     try { state.clinic = await dataApi.getClinicStats(); } catch { state.clinic = null; }
@@ -1734,6 +1735,7 @@ const NOTIFICATION_TEXT = {
   session_cancelled: "تم إلغاء إحدى حصصك.",
   session_link: "المدرس أضاف أو غيّر رابط إحدى حصصك.",
   doctor_note: "الدكتور أضاف ملاحظة على أحد حجوزاتك.",
+  clinic_followup: "العيادة حددتلك متابعة.",
   course_changed: "حصل تغيير في إحدى الدورات المسجل فيها.",
   lab_status: "حالة أحد طلباتك اتغيرت.",
   lab_result_ready: "في نتيجة جاهزة لأحد طلباتك.",
@@ -1782,7 +1784,7 @@ function orderStatusNotificationText(order) {
 }
 
 // Where each notification kind opens, by the role that receives it.
-const NOTIF_ORDER_KINDS = ["order_status", "order_scheduled", "change_request_applied", "change_request_declined", "doctor_note", "return_update"];
+const NOTIF_ORDER_KINDS = ["order_status", "order_scheduled", "change_request_applied", "change_request_declined", "doctor_note", "clinic_followup", "return_update"];
 const NOTIF_PROVIDER_KINDS = ["provider_signup", "provider_approved", "provider_rejected"];
 
 function flashCard(card) {
@@ -1924,6 +1926,26 @@ function notificationsSection() {
 // A doctor's patients are his clinic's patients: the file spans every doctor there, so a patient who came
 // back to the same clinic and saw a colleague is the same file, not a new one. A doctor with no clinic keeps
 // the doctor-only file he had before.
+// The clinic's follow-up for one patient: what is already set, plus a day and a note to set another.
+// Only a clinic doctor sees it, so a doctor without a clinic keeps the file he had.
+function followUpSection(patientId) {
+  const rows = state.clinicFollowups || [];
+  const twoWeeks = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  const list = rows.length
+    ? rows.map((r) => `<div class="order-meta"><span>${escapeHTML(formatDate(r.due_on))}${r.note ? " · " + escapeHTML(r.note) : ""}${r.doctor ? " · " + escapeHTML(r.doctor) : ""}</span></div>`).join("")
+    : '<p class="tracking-empty">مفيش متابعة محددة.</p>';
+  return `<div class="followup-box" id="clinic-followup">
+      <h3>المتابعة</h3>
+      ${list}
+      <div class="followup-form">
+        <label>يوم المتابعة<input type="date" data-followup-date value="${twoWeeks}"></label>
+        <label>ملاحظة<input type="text" data-followup-note maxlength="200" placeholder="مثلًا: متابعة نتيجة التحليل"></label>
+        <button class="btn btn-primary btn-small" data-action="save-followup" data-patient-id="${escapeHTML(patientId)}" ${state.busy ? "disabled" : ""}>حدد المتابعة</button>
+      </div>
+      <p class="geo-hint">المريض بيوصله تنبيه جوه التطبيق أول ما تفتحه. المتابعة مش بتحجز ميعاد ومش بتاخد مكان حد.</p>
+    </div>`;
+}
+
 function doctorPatientFilesHTML(targets, disabled) {
   const seen = new Map();
   for (const o of targets) if (o.customer_id && !seen.has(o.customer_id)) seen.set(o.customer_id, o);
@@ -1942,6 +1964,7 @@ function doctorPatientFilesHTML(targets, disabled) {
     <div class="order-card" id="patient-file">
       <div class="order-card-top"><strong>${hasClinic ? "ملف المريض في العيادة" : "ملف المريض"}${f.name ? ` · ${escapeHTML(f.name)}` : ""} <span class="geo-hint">#${escapeHTML(String(f.patientId).slice(0, 4).toUpperCase())}</span></strong><button class="btn btn-outline btn-small" data-action="close-patient-file">إغلاق</button></div>
       <p class="deposit-note">${hasClinic ? "الملف بيجمع كل زيارات المريض في العيادة وملاحظات دكاترتها. كل فتح بيتسجل في سجل الوصول." : "فتح الملف بيتسجل في سجل الوصول. تظهر لك حالاتك وملاحظاتك أنت فقط."}</p>
+      ${hasClinic ? followUpSection(f.patientId) : ""}
       <h3>الزيارات</h3>
       ${visitsPage.items.map((o) => `<div class="order-meta"><span>${escapeHTML(o.ref || "")} · ${escapeHTML(formatDate(o.created_at))}${o.doctor ? " · " + escapeHTML(o.doctor) : ""}</span></div>`).join("") || '<p class="tracking-empty">مفيش زيارات.</p>'}
       ${visitsPage.remaining ? `<button class="btn btn-outline btn-small" data-action="more-patient-file">عرض ${visitsPage.remaining} زيارة أخرى</button>` : ""}
@@ -6407,11 +6430,23 @@ root.addEventListener("click", async (event) => {
         const slot = state.clinic?.clinic ? "clinicFile" : "doctorFile";
         let patientName = "";
         try { patientName = await dataApi.getPatientFileName(button.dataset.patientId); } catch { patientName = ""; }
+        if (state.clinic?.clinic) { try { state.clinicFollowups = await dataApi.getClinicFollowups(button.dataset.patientId); } catch { state.clinicFollowups = []; } }
         state[slot] = { patientId: button.dataset.patientId, name: patientName, data, limit: FILE_PAGE_SIZE };
       });
       render();
       const card = document.getElementById("patient-file");
       if (card) { card.style.scrollMarginTop = "110px"; card.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    } else if (action === "save-followup") {
+      const followPatient = button.dataset.patientId;
+      const due = (root.querySelector("[data-followup-date]")?.value || "").trim();
+      const note = (root.querySelector("[data-followup-note]")?.value || "").trim();
+      if (!due) { showToast("اختار يوم المتابعة.", "error"); return; }
+      await runWithBusyState(state, async () => {
+        await dataApi.createClinicFollowup(followPatient, due, note);
+        state.clinicFollowups = await dataApi.getClinicFollowups(followPatient);
+        showToast("المتابعة اتحددت، والمريض وصله تنبيه.", "success");
+      });
+      render();
     } else if (action === "more-list") {
       const key = button.dataset.listKey;
       state.listLimits = { ...(state.listLimits || {}), [key]: ((state.listLimits || {})[key] || ORDERS_PAGE_SIZE) + ORDERS_PAGE_SIZE };
