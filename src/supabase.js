@@ -1881,6 +1881,14 @@ export const dataApi = {
     }
   },
 
+  async getPatientFileName(patientId) {
+    if (!patientId) return "";
+    const session = await getValidSession();
+    if (!session?.access_token) return "";
+    const name = await request("/rest/v1/rpc/patient_file_name", { method: "POST", token: session.access_token, body: { p_patient: patientId } });
+    return typeof name === "string" ? name : "";
+  },
+
   async doctorOpenPatientFile(patientId) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(patientId || ""))) throw new Error("اختر المريض.");
     const session = await getValidSession();
