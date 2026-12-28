@@ -3376,3 +3376,54 @@ html { scroll-padding-bottom: 200px; }
 .intake-files { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .intake-file-names { font-size: 0.85rem; color: var(--muted, #6b7280); }
 .intake-file-input:focus-visible + label { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* ---- روشتة العيادة: قايمة الدكتور، وورقة A4 من الموبايل ---- */
+.rx-card { max-height: 92vh; overflow-y: auto; }
+.rx-block { margin: 14px 0; }
+.rx-block h3 { font-size: 15px; margin: 0 0 8px; color: #374151; }
+.rx-lines { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.rx-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; background: #fff; }
+.rx-line-main { display: flex; flex-direction: column; gap: 2px; font-size: 15px; line-height: 1.5; min-width: 0; }
+.rx-line-main span { color: #6b7280; font-size: 13px; }
+.rx-line-x { width: 44px; height: 44px; min-width: 44px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; color: #b91c1c; font-size: 22px; line-height: 1; }
+.rx-drugs, .rx-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.rx-chip, .rx-preset { min-height: 44px; border: 1px solid #d1d5db; border-radius: 12px; background: #fff; padding: 8px 12px; text-align: right; display: flex; flex-direction: column; gap: 2px; font: inherit; }
+.rx-chip strong, .rx-preset strong { font-size: 14px; font-weight: 700; }
+.rx-chip small, .rx-preset small { font-size: 12px; color: #6b7280; }
+.rx-new { display: grid; gap: 8px; margin-bottom: 10px; }
+.rx-new label { display: grid; gap: 4px; font-size: 14px; }
+.rx-new input { min-height: 44px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; }
+.rx-actions { position: sticky; bottom: 0; background: #fff; padding: 10px 0 4px; display: grid; gap: 8px; }
+.rx-cancel { border: 0; background: none; color: #6b7280; font: inherit; padding: 10px; }
+
+#rx-print { display: none; }
+body.rx-print-open #rx-print { display: block; position: fixed; inset: 0; z-index: 9999; background: #fff; overflow: auto; -webkit-overflow-scrolling: touch; }
+.rx-print-bar { display: flex; gap: 8px; justify-content: center; padding: 12px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; }
+.rx-sheet { width: 100%; max-width: 210mm; margin: 0 auto; padding: 16px; background: #fff; color: #000; font-family: "Tahoma", "Segoe UI", Arial, sans-serif; }
+.rx-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 2px solid #000; padding-bottom: 10px; }
+.rx-sheet-clinic h1 { font-size: 22px; margin: 0; }
+.rx-sheet-clinic p { margin: 4px 0 0; font-size: 13px; }
+.rx-sheet-doc { text-align: left; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.rx-sheet-doc span { font-size: 12px; }
+.rx-sheet-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin: 12px 0 4px; }
+.rx-mark { font-size: 26px; font-weight: 700; margin: 6px 0; }
+.rx-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.rx-table th, .rx-table td { border-bottom: 1px solid #000; padding: 9px 6px; text-align: right; vertical-align: top; font-size: 15px; }
+.rx-table th { font-size: 13px; border-bottom: 2px solid #000; }
+.rx-table .rx-n { width: 34px; }
+.rx-table .rx-t { width: 22%; white-space: nowrap; }
+.rx-sub { font-size: 13px; margin-top: 2px; }
+.rx-sheet-foot { margin-top: 26px; font-size: 12px; }
+.rx-sign { margin-top: 30px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.rx-sign i { display: block; width: 60mm; border-top: 1px solid #000; }
+.rx-mine { display: grid; gap: 10px; }
+
+@media print {
+  body.rx-print-open > *:not(#rx-print) { display: none !important; }
+  body.rx-print-open #rx-print { position: static !important; overflow: visible !important; }
+  .rx-print-bar { display: none !important; }
+  .rx-sheet { width: auto; max-width: none; margin: 0; padding: 0; }
+  .rx-table { page-break-inside: auto; }
+  .rx-table tr { page-break-inside: avoid; }
+  @page { size: A4; margin: 12mm; }
+}

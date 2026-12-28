@@ -3,6 +3,7 @@ import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shou
 import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, sectionPhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, homeSectorTiles, tickerSeconds, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
 import { setAnonymousView, authApi, dataApi } from "./supabase.js";
 import { customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
+import { rxModal, rxDraft, resetRxDraft, addRxLine, removeRxLine, addPresetLines, openRxSheet, closeRxSheet } from "./prescription.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
 import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { SUPPORT_CASES, buildSupportCase, TICKET_STATUS_LABEL, categoryLabel, ageText } from "./support.js";
@@ -186,7 +187,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 177;
+export const BUILD_ID = 178;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -918,7 +919,7 @@ function homeView() {
 // A section page shows only that section's content (Telegram 20474355: tapping a section opens its own page, no scrolling down the home page).
 function sectorPanels(code) {
   switch (code) {
-    case "clinic": return clinicSection() + labPriceSection() + labRequestsSection() + healthTimelineSection() + prescriptionSection() + medicalNotesSection() + storePanel("supplies", "الصحة", "مستلزمات طبية", "كمامات وشاش وأجهزة قياس منزلية.");
+    case "clinic": return clinicSection() + labPriceSection() + labRequestsSection() + healthTimelineSection() + prescriptionSection() + myRxSection() + medicalNotesSection() + storePanel("supplies", "الصحة", "مستلزمات طبية", "كمامات وشاش وأجهزة قياس منزلية.");
     case "nursing": return nursingSection();
     case "food": return storePanel("food", "المطاعم", "اطلب وجبة", "وجبات من مطاعم شبين القناطر.");
     case "market": return storePanel("market", "الماركت", "سوبر ماركت", "بقالة وفاكهة وخضار.", true, "market");
@@ -2446,6 +2447,24 @@ function labPriceSection() {
       <p class="deposit-note">الأسعار يحددها كل معمل أو مركز. مفيش أي دفع جوه وصلة.</p>
       <div class="orders-list">${rows}</div>
     </section>`;
+}
+
+function myRxSection() {
+  const list = Array.isArray(state.myRx) ? state.myRx : [];
+  if (!list.length) return "";
+  const cards = list.map((r) => {
+    const count = Array.isArray(r.items) ? r.items.length : 0;
+    return `<article class="order-card rx-mine-card">
+      <div class="order-card-top"><strong>${escapeHTML(r.doctor_name || "دكتور")}</strong><span class="status-pill">${escapeHTML(formatDate(r.issued_at))}</span></div>
+      <div class="order-meta"><span>${escapeHTML(String(count))} دوا${r.clinic_name ? ` · ${escapeHTML(r.clinic_name)}` : ""}</span>${r.order_ref ? `<span>زيارة ${escapeHTML(r.order_ref)}</span>` : ""}</div>
+      <div class="order-card-actions"><button class="btn btn-primary btn-small" data-action="rx-open-patient" data-rx="${escapeHTML(r.id)}">اعرض الروشتة · حفظ PDF</button></div>
+    </article>`;
+  }).join("");
+  return `<section class="page-panel health-panel" id="my-prescriptions">
+    <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>روشتتاتي</h2></div></div>
+    <p>الروشتة اللي كتبها الدكتور في زيارتك. اعرضها من موبايلك واحفظها PDF.</p>
+    <div class="rx-mine">${cards}</div>
+  </section>`;
 }
 
 function prescriptionStatusLabel(status) {
@@ -4069,6 +4088,7 @@ function modalView() {
   if (state.modal === "password-reset") return passwordResetModal();
   if (state.modal === "account-recovery") return accountRecoveryModal();
   if (state.modal === "custom-request") return customRequestModal(state);
+  if (state.modal === "rx") return rxModal(state);
   if (state.modal === "password-recovery") return passwordRecoveryModal();
   if (state.modal === "order") return orderModal();
   if (state.modal === "provider-invite") return providerInviteModal();
@@ -4856,8 +4876,8 @@ async function fetchCustomerData() {
   })();
   const labP = (async () => {
     try {
-      const [tests, requests, prescriptions] = await Promise.all([dataApi.getLabTests(), dataApi.getMyLabRequests(), dataApi.getMyPrescriptions()]);
-      state.labTests = tests; state.labRequests = requests; state.prescriptions = prescriptions;
+      const [tests, requests, prescriptions, myRx] = await Promise.all([dataApi.getLabTests(), dataApi.getMyLabRequests(), dataApi.getMyPrescriptions(), dataApi.myPrescriptions()]);
+      state.labTests = tests; state.labRequests = requests; state.prescriptions = prescriptions; state.myRx = myRx;
       state.pharmacies = prescriptions ? await dataApi.getPharmacies() : null;
       const leftover = await dataApi.retryPendingFileCleanups();
       if (leftover) showToast("ملف مرفوع من طلب فاشل لم يُحذف بعد. سنعيد المحاولة عند فتح التطبيق.", "error");
@@ -5870,6 +5890,75 @@ root.addEventListener("click", async (event) => {
     else if (action === "open-custom-request") {
       state.modal = "custom-request";
       render();
+    }
+    else if (action === "rx-open") {
+      const orderId = root.querySelector('[data-action="rx-open"]')?.dataset.orderId || "";
+      if (!orderId) throw new Error("الزيارة مش محددة.");
+      resetRxDraft();
+      rxDraft.orderId = orderId;
+      rxDraft.loading = true;
+      state.modal = "rx";
+      render();
+      try {
+        const [drugs, presets, existing] = await Promise.all([
+          dataApi.doctorDrugsList(), dataApi.doctorPresetsList(), dataApi.doctorPrescriptionOf(orderId)
+        ]);
+        rxDraft.drugs = Array.isArray(drugs) ? drugs : [];
+        rxDraft.presets = Array.isArray(presets) ? presets : [];
+        rxDraft.existing = existing || null;
+        if (existing && Array.isArray(existing.items)) {
+          rxDraft.lines = existing.items.map((l) => ({ name: String(l.name || ""), dose: String(l.dose || ""), duration: String(l.duration || "") }));
+        }
+      } catch (err) {
+        rxDraft.error = err?.message || "مش قادر أجيب قايمة الأدوية.";
+      }
+      rxDraft.loading = false;
+      render();
+    }
+    else if (action === "rx-close") {
+      resetRxDraft();
+      state.modal = null;
+      render();
+    }
+    else if (action === "rx-pick-drug") {
+      const el = root.querySelector('[data-action="rx-pick-drug"]');
+      const added = addRxLine({ name: el?.dataset.name, dose: el?.dataset.dose, duration: el?.dataset.duration });
+      if (!added) showToast("الدوا ده في الروشتة خلاص.", "info");
+      render();
+    }
+    else if (action === "rx-remove-line") {
+      const index = Number(root.querySelector('[data-action="rx-remove-line"]')?.dataset.index);
+      if (Number.isInteger(index)) removeRxLine(index);
+      render();
+    }
+    else if (action === "rx-use-preset") {
+      const id = root.querySelector('[data-action="rx-use-preset"]')?.dataset.preset || "";
+      const preset = (rxDraft.presets || []).find((p) => String(p.id) === id);
+      const added = preset ? addPresetLines(preset.items) : 0;
+      showToast(added ? "اتضافت " + added + " سطور." : "كل سطور التركيبة موجودة خلاص.", added ? "success" : "info");
+      render();
+    }
+    else if (action === "rx-save") {
+      const orderId = rxDraft.orderId;
+      if (!orderId || !rxDraft.lines.length) throw new Error("الروشتة فاضية.");
+      await runWithBusyState(state, async () => {
+        const id = await dataApi.doctorPrescriptionSave(orderId, rxDraft.lines);
+        const data = await dataApi.prescriptionGet(id);
+        resetRxDraft();
+        state.modal = null;
+        render();
+        openRxSheet(data);
+        showToast("الروشتة اتحفظت.", "success");
+      });
+    }
+    else if (action === "rx-open-patient") {
+      const id = root.querySelector('[data-action="rx-open-patient"]')?.dataset.rx || "";
+      if (!id) throw new Error("الروشتة مش محددة.");
+      const data = await dataApi.prescriptionGet(id);
+      openRxSheet(data);
+    }
+    else if (action === "rx-print-close") {
+      closeRxSheet();
     }
     else if (action === "record-custom-voice") {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -7846,6 +7935,26 @@ root.addEventListener("submit", async (event) => {
       await dataApi.adminSetProviderServiceCoverage(values.provider_id, values.service_item_id, true);
       await Promise.all([refreshOperations(), loadCatalog()]);
       showToast("تم ربط مقدم الخدمة بالخدمة بعد التحقق من التخصص.", "success");
+    }
+    if (form.dataset.form === "rx-new-drug") {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const name = String(values.name || "").trim();
+      if (name.length < 2) throw new Error("اكتب اسم الدوا.");
+      const added = addRxLine({ name, dose: values.dose, duration: values.duration });
+      if (!added) throw new Error("الدوا ده في الروشتة خلاص.");
+      render();
+      return;
+    }
+    if (form.dataset.form === "rx-new-preset") {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const label = String(values.label || "").trim();
+      if (label.length < 2) throw new Error("اكتب اسم التركيبة.");
+      if (!rxDraft.lines.length) throw new Error("مفيش سطور تحفظها في تركيبة.");
+      await dataApi.doctorPresetSave(label, rxDraft.lines);
+      rxDraft.presets = await dataApi.doctorPresetsList();
+      render();
+      showToast("التركيبة اتحفظت.", "success");
+      return;
     }
     if (form.dataset.form === "custom-request") {
       if (CONFIG.isPublicPreview) throw new Error("اطلب أي حاجة متوقف في نسخة المعاينة.");

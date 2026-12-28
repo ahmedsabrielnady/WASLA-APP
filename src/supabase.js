@@ -3066,6 +3066,75 @@ export const dataApi = {
     });
   },
 
+  // روشتة العيادة: the doctor's own drug list, his reusable combos, and the prescription of a visit.
+  async doctorDrugsList() {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_drugs_list", { method: "POST", token: session.access_token, body: {} });
+  },
+
+  async doctorDrugSave(name, dose, duration) {
+    assertLiveWritesAllowed("حفظ دوا في قايمتك");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_drug_save", {
+      method: "POST", token: session.access_token,
+      body: { p_name: String(name || "").trim(), p_dose: String(dose || "").trim() || null, p_duration: String(duration || "").trim() || null }
+    });
+  },
+
+  async doctorDrugDelete(id) {
+    assertLiveWritesAllowed("مسح دوا من قايمتك");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_drug_delete", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async doctorPresetsList() {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_presets_list", { method: "POST", token: session.access_token, body: {} });
+  },
+
+  async doctorPresetSave(label, items) {
+    assertLiveWritesAllowed("حفظ تركيبة");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_preset_save", { method: "POST", token: session.access_token, body: { p_label: label, p_items: items } });
+  },
+
+  async doctorPresetDelete(id) {
+    assertLiveWritesAllowed("مسح تركيبة");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_preset_delete", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async doctorPrescriptionSave(orderId, items) {
+    assertLiveWritesAllowed("حفظ الروشتة");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_prescription_save", { method: "POST", token: session.access_token, body: { p_order: orderId, p_items: items } });
+  },
+
+  async doctorPrescriptionOf(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/doctor_prescription_of", { method: "POST", token: session.access_token, body: { p_order: orderId } });
+  },
+
+  async prescriptionGet(id) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/prescription_get", { method: "POST", token: session.access_token, body: { p_id: id } });
+  },
+
+  async myPrescriptions() {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/my_prescriptions", { method: "POST", token: session.access_token, body: {} });
+  },
+
   // «اطلب أي حاجة»: the customer's own requests, and the team's queue.
   async customRequestCreate(payload) {
     assertLiveWritesAllowed("طلب أي حاجة");
