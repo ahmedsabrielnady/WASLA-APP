@@ -194,7 +194,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 199;
+export const BUILD_ID = 200;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1726,7 +1726,7 @@ function doctorPageView() {
         <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}${d.area ? ` · ${escapeHTML(d.area)}` : ""}</p>
         ${d.address ? `<p class="doctor-address">${escapeHTML(d.address)}</p>` : ""}
         <p class="doctor-hours">${hours ? escapeHTML(hours) : "مواعيد العيادة لسه مش منشورة"}</p>
-        <p class="doctor-fee">${fee ? `الكشف ${escapeHTML(fee)} — الدفع في العيادة` : "الدفع في العيادة"}</p>
+        <p class="doctor-fee">${fee ? `سعر الكشف: ${escapeHTML(fee)} · الدفع في العيادة` : "الدفع في العيادة"}</p>
         ${d.phone ? `<a class="btn btn-primary doctor-call" href="tel:${escapeHTML(d.phone)}">اتصل بالعيادة · ${escapeHTML(d.phone)}</a>` : ""}
         ${previewNote}
       </div>
@@ -1736,6 +1736,7 @@ function doctorPageView() {
         <input type="hidden" name="doctor" value="${escapeHTML(d.id)}">
         <input type="hidden" name="slot" value="${escapeHTML(state.pickedSlot || "")}">
         <div class="cal-wrap">${clinicCalendarHtml()}</div>
+        <label class="check-row newborn-row"><input type="checkbox" name="newborn"><span><strong>حديث ولادة — أقل من ٤٠ يوم</strong><br>الطفل الصغير بيدخل قبل اللي حاجز، عشان ميستناش وسط أطفال مرضى.</span></label>
         <div class="slots-wrap">${clinicSlotsHtml()}</div>
         <fieldset class="intake-box">
           <legend>قبل الكشف (اختياري)</legend>
@@ -6014,6 +6015,17 @@ root.addEventListener("click", async (event) => {
       render();
       return;
     }
+    if (action === "clear-newborn") {
+      const orderId = button.dataset.orderId || "";
+      if (!orderId) throw new Error("الزيارة مش محددة.");
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicSetNewborn(orderId, false);
+        await refreshProvider();
+        showToast("اتشالت الأولوية.", "success");
+      });
+      render();
+      return;
+    }
     if (action === "pick-slot") {
       // No full repaint here: a repaint would wipe the consent boxes the patient just ticked.
       state.pickedSlot = button.dataset.slot || "";
@@ -7536,6 +7548,10 @@ root.addEventListener("submit", async (event) => {
         if (files.length && complaint.length < 3) throw new Error("اكتب الشكوى مع الصور.");
         await dataApi.acceptRequiredConsents();
         const booked = await dataApi.bookClinicSlot(values.doctor, values.slot, "");
+        const bookedId = (Array.isArray(booked) ? booked[0] : booked)?.out_order_id;
+        if (bookedId && values.newborn === "on") {
+          try { await dataApi.clinicSetNewborn(bookedId, true); } catch { /* the visit is booked either way */ }
+        }
         const orderId = (Array.isArray(booked) ? booked[0] : booked)?.out_order_id;
         let intakeFailed = false;
         if (orderId && complaint) { try { await dataApi.saveVisitIntake(orderId, complaint, files, true); } catch { intakeFailed = true; } }

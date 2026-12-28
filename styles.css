@@ -1454,6 +1454,8 @@ section[hidden] { display: none !important; }
 .doctor-page-head h1 { font-size: 24px; font-weight: 800; margin: 0; }
 .doctor-page-head .doctor-spec { margin: 0; font-size: 14px; color: var(--ds-muted); }
 .doctor-page-head .doctor-fee { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-ink); }
+.newborn-row { border: 1px solid #f0d9a8; background: #fffaf0; border-radius: 12px; padding: 10px 12px; }
+.pill-newborn { display: inline-flex; align-items: center; gap: 4px; background: #fff3d6; color: #8a5a00; border: 1px solid #f0d9a8; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; }
 .doctor-call { margin-top: 8px; width: 100%; font-size: 16px; font-weight: 800; }
 .doctor-page-photo { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; object-position: 50% 15%; border: 1px solid var(--ds-line); background: #fff; margin-bottom: 2px; }
 .doctor-page-head .doctor-address { margin: 0; font-size: 13.5px; color: var(--ds-muted); }

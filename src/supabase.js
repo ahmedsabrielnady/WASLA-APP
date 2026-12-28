@@ -1054,7 +1054,7 @@ export const dataApi = {
       return { provider, orders: [] };
     }
 
-    const providerSelect = "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable";
+    const providerSelect = "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,priority_newborn,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable";
     const fetchProviderOrders = (select) => request(`/rest/v1/orders?${new URLSearchParams({
       select,
       provider_id: `eq.${provider.id}`,
@@ -2082,6 +2082,13 @@ export const dataApi = {
   },
 
   // Where the patient stands in today's queue at this doctor: a number, and how many are ahead.
+  // A newborn visit moves to the front of the day. The clinic can take the flag off again.
+  async clinicSetNewborn(orderId, on) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_set_newborn", { method: "POST", token: session.access_token, body: { p_order: orderId, p_on: Boolean(on) } });
+  },
+
   async clinicQueue(orderId) {
     const session = await getValidSession();
     if (!session?.access_token || !orderId) return null;
