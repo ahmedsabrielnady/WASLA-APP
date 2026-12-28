@@ -191,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 183;
+export const BUILD_ID = 184;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1552,7 +1552,6 @@ function clinicHour12(value) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(text);
   if (!m) return text;
   let h = Number(m[1]);
-  if (text === "00:00") return "12:00 م";
   const suffix = h >= 12 ? "م" : "ص";
   h %= 12; if (h === 0) h = 12;
   return `${h}:${m[2]} ${suffix}`;
