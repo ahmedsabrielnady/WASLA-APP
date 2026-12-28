@@ -122,7 +122,7 @@ export function rxModal(state) {
         '<button type="submit" class="btn btn-outline btn-small"' + (disabled ? ' disabled' : '') + '>أضف للروشتة</button>' +
       '</form>' +
       '<form data-form="rx-new-preset" novalidate class="rx-new rx-new-preset">' +
-        '<label>اسم تركيبة من السطور اللي فوق<input name="label" minlength="2" maxlength="60" autocomplete="off" placeholder="مثال: برد أطفال"></label>' +
+        '<label>اسم التركيبة (مثال: برد أطفال)<input name="label" minlength="2" maxlength="60" autocomplete="off" placeholder="مثال: برد أطفال"></label>' +
         '<button type="submit" class="btn btn-outline btn-small"' + (disabled || !lines.length ? ' disabled' : '') + '>احفظها تركيبة</button>' +
       '</form>' +
     '</section>' +

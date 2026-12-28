@@ -191,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 181;
+export const BUILD_ID = 183;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1552,6 +1552,7 @@ function clinicHour12(value) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(text);
   if (!m) return text;
   let h = Number(m[1]);
+  if (text === "00:00") return "12:00 م";
   const suffix = h >= 12 ? "م" : "ص";
   h %= 12; if (h === 0) h = 12;
   return `${h}:${m[2]} ${suffix}`;
@@ -1603,18 +1604,18 @@ function doctorPageView() {
     ? state.clinicSlots.map((slot) => `<option value="${escapeHTML(slot)}">${escapeHTML(new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" }).format(new Date(slot)))}</option>`).join("")
     : "";
   const previewNote = d.preview_only
-    ? '<p class="doctor-preview-note">دي صفحة العيادة قبل النشر. مش ظاهرة في دليل العيادات ولا في البحث، وبتتفتح باللينك ده بس.</p>'
+    ? '<p class="doctor-preview-note">معاينة غير منشورة — بتتفتح باللينك ده بس.</p>'
     : "";
   return `
     <section class="pg doctor-page" data-theme="clinic">
       <div class="doctor-page-head">
         ${d.photo_url ? `<img class="doctor-page-photo" src="${escapeHTML(d.photo_url)}" alt="${escapeHTML(d.display_name)}" width="96" height="96" loading="eager">` : ""}
-        <span class="hero-kicker">${escapeHTML(d.clinic_name || "عيادة")}</span>
         <h1>${escapeHTML(d.display_name)}</h1>
         <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}${d.area ? ` · ${escapeHTML(d.area)}` : ""}</p>
         ${d.address ? `<p class="doctor-address">${escapeHTML(d.address)}</p>` : ""}
         <p class="doctor-hours">${hours ? escapeHTML(hours) : "مواعيد العيادة لسه مش منشورة"}</p>
         <p class="doctor-fee">${fee ? `الكشف ${escapeHTML(fee)} — الدفع في العيادة` : "الدفع في العيادة"}</p>
+        ${d.phone ? `<a class="btn btn-primary doctor-call" href="tel:${escapeHTML(d.phone)}">اتصل بالعيادة · ${escapeHTML(d.phone)}</a>` : ""}
         ${previewNote}
       </div>
       <div class="section-heading" id="clinic-form"><div><span class="eyebrow">الحجز</span><h2>احجز ميعادك</h2></div></div>
