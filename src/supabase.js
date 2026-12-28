@@ -2073,7 +2073,9 @@ export const dataApi = {
   // doctor owns; a clinic that has not filled them in prints nothing rather than something invented.
   async getProviderContact(userId) {
     if (!userId) return null;
-    const rows = await request(`/rest/v1/providers?${new URLSearchParams({ select: "address,phone", user_id: `eq.${userId}`, limit: "1" })}`);
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    const rows = await request(`/rest/v1/providers?${new URLSearchParams({ select: "address,phone", user_id: `eq.${userId}`, limit: "1" })}`, { token: session.access_token });
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   },
 
