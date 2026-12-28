@@ -102,6 +102,10 @@ const state = {
   doctorRetried: false,
   calMonth: "",
   pickedSlot: "",
+  queueRows: null,
+  queueClinic: null,
+  queueLoading: false,
+  staffInviteCode: "",
   openHour: "",
   products: null,
   homeTop: null,
@@ -194,7 +198,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 201;
+export const BUILD_ID = 202;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1614,6 +1618,84 @@ function clinicHoursLine(rows) {
         : days.map((d) => WEEKDAYS_AR[d]).filter(Boolean).join("، ");
     return `${label} · من ${clinicHour12(g.start)} لـ ${clinicHour12(g.end)}`;
   }).join(" | ");
+}
+
+// The secretary's screen. She owns the queue: one big button moves the person in front, the list under it
+// is the day. Nothing medical here on purpose — no prescription, no file, no complaint, no phone number.
+async function loadClinicQueue() {
+  state.queueLoading = true;
+  try {
+    const [me, rows] = await Promise.all([
+      dataApi.clinicStaffMe().catch(() => null),
+      dataApi.clinicStaffQueue().catch(() => [])
+    ]);
+    state.queueClinic = me;
+    state.queueRows = rows;
+  } finally {
+    state.queueLoading = false;
+  }
+}
+
+function queueNextStep(row) {
+  if (!row) return null;
+  return ({ new: ["confirmed", "تأكيد الموعد"], confirmed: ["in_progress", "بدء الكشف"], in_progress: ["done", "إنهاء الكشف"] })[row.status] || null;
+}
+
+function queueView() {
+  if (state.queueLoading && !state.queueRows) {
+    return '<section class="pg queue-page"><p class="tracking-empty">بنحمّل الطابور…</p></section>';
+  }
+  if (!state.queueClinic) {
+    return `<section class="pg queue-page"><div class="empty-state"><strong>الحساب ده مش مربوط بعيادة</strong>
+      <p>اطلب من الدكتور كود الدعوة واكتبه تحت.</p>
+      <form data-form="staff-join" novalidate><label>كود الدعوة<input name="code" inputmode="numeric" maxlength="6" required placeholder="123456"></label>
+      <button class="btn btn-primary" type="submit">اربط حسابي بالعيادة</button></form></div></section>`;
+  }
+  const rows = state.queueRows || [];
+  const waiting = rows.filter((r) => ["new", "confirmed", "in_progress"].includes(r.status));
+  const done = rows.filter((r) => r.status === "done");
+  const head = waiting.find((r) => r.status === "in_progress") || waiting.find((r) => r.status === "confirmed") || waiting[0] || null;
+  const step = queueNextStep(head);
+  const longest = waiting.length
+    ? Math.max(...waiting.map((r) => Math.max(0, Math.round((Date.now() - new Date(r.scheduled_at).getTime()) / 60000))))
+    : 0;
+  const list = rows.map((r) => {
+    const st = queueNextStep(r);
+    return `<article class="q-row${head && r.id === head.order_id ? " is-head" : ""}${r.status === "done" ? " is-done" : ""}">
+      <span class="q-pos">${r.status === "done" ? "✓" : Number(r.queue_position)}</span>
+      <div class="q-body">
+        <strong>${escapeHTML(r.patient_name || "مريض")}</strong>
+        <span class="q-time">${escapeHTML(clinicSlotLabel(r.scheduled_at))} · ${escapeHTML(statusLabel(r.status))}</span>
+        ${r.priority_newborn ? '<span class="pill-newborn">حديث ولادة · أولوية</span>' : ""}
+      </div>
+      <div class="q-actions">
+        ${st && r.status !== "done" ? `<button class="btn btn-outline btn-small" type="button" data-action="q-next" data-order-id="${escapeHTML(r.id)}" data-status="${st[0]}">${escapeHTML(st[1])}</button>` : ""}
+        ${r.priority_newborn && r.status !== "done" ? `<button class="btn btn-outline btn-small" type="button" data-action="q-clear-priority" data-order-id="${escapeHTML(r.id)}">شيل الأولوية</button>` : ""}
+      </div>
+    </article>`;
+  }).join("");
+  return `
+    <section class="pg queue-page">
+      <div class="q-head">
+        <span class="hero-kicker">${escapeHTML(state.queueClinic.clinic_name || "العيادة")}</span>
+        <h1>طابور النهارده</h1>
+        <p class="q-sub">${escapeHTML(state.queueClinic.doctor_name || "")}${state.queueClinic.staff_name ? " · " + escapeHTML(state.queueClinic.staff_name) : ""}</p>
+      </div>
+      <div class="q-stats">
+        <div><strong>${waiting.length}</strong><span>في الانتظار</span></div>
+        <div><strong>${done.length}</strong><span>خلصوا</span></div>
+        <div><strong>${longest}</strong><span>دقيقة أطول انتظار</span></div>
+      </div>
+      ${head ? `<div class="q-next">
+        <span class="q-next-label">اللي عليه الدور</span>
+        <strong class="q-next-name">${escapeHTML(head.patient_name || "مريض")}</strong>
+        <span class="q-next-meta">${escapeHTML(clinicSlotLabel(head.scheduled_at))} · ${escapeHTML(statusLabel(head.status))}${head.priority_newborn ? " · حديث ولادة" : ""}</span>
+        ${step ? `<button class="q-next-btn" type="button" data-action="q-next" data-order-id="${escapeHTML(head.id)}" data-status="${step[0]}">التالي</button>
+        <span class="q-next-hint">${escapeHTML(step[1])}</span>` : ""}
+      </div>` : '<div class="empty-state"><strong>مفيش حد في الطابور دلوقتي</strong></div>'}
+      <div class="section-heading"><div><h2>الطابور</h2></div><span class="section-aside">${rows.length}</span></div>
+      <div class="q-list">${list || '<div class="empty-state"><strong>مفيش مواعيد النهارده</strong></div>'}</div>
+    </section>`;
 }
 
 // A slot on a phone reads like a clock, not like a database: «5:30 م», Latin digits, no leading zero.
@@ -3631,6 +3713,20 @@ function clinicIntakeSection() {
     </article>`).join("")}</section>`;
 }
 
+// The doctor hands his secretary a code from his own account. She signs in with her phone, not his.
+function clinicStaffSection() {
+  if (state.profile?.role !== "doctor") return "";
+  return `<section class="page-panel" id="clinic-staff"><div class="section-heading"><div><span class="eyebrow">العيادة</span><h2>سكرتيرة العيادة</h2></div></div>
+    <p>الكود اللي هيطلع هنا هيستخدمه مرة واحدة: هي تدخل بحسابها ورقم موبايلها وتكتبه، فتبقى ماسكة طابور النهارده. <strong>مش بتدخل بحسابك، ومش بتشوف روشتة ولا ملف طبي.</strong></p>
+    <form data-form="staff-invite" novalidate>
+      <label>اسمها<input name="name" maxlength="60" placeholder="مثال: أ. هدى"></label>
+      <label>موبايلها (اختياري)<input name="phone" inputmode="numeric" maxlength="11" placeholder="01xxxxxxxxx"></label>
+      <button class="btn btn-primary btn-small" type="submit" ${state.busy ? "disabled" : ""}>اعمل كود دعوة</button>
+    </form>
+    ${state.staffInviteCode ? `<p class="staff-code">الكود: <strong dir="ltr">${escapeHTML(state.staffInviteCode)}</strong></p><p class="geo-hint">صالح ٧ أيام ولمرة واحدة.</p>` : ""}
+  </section>`;
+}
+
 function doctorScheduleSection() {
   if (state.profile?.role !== "doctor" || !state.providerRecord?.id || !Array.isArray(state.mySchedule)) return "";
   const byDay = Object.fromEntries(state.mySchedule.map((r) => [r.weekday, r]));
@@ -3875,7 +3971,7 @@ function providerView() {
     geoCards: state.geoCards,
     clinicDraft: state.clinicDraft,
     orderFilter: state.providerFilter
-  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + doctorProceduresSection() + doctorProcedureRecordSection() + medicalNotesSection() + "</div>";
+  }) + notificationsSection() + (state.profile?.role === "courier" ? deliveryQueueSection("courier") : "") + clinicIntakeSection() + clinicStaffSection() + doctorScheduleSection() + teacherSection() + teacherCatalogueSection() + merchantProductsSection() + healthProviderSection() + doctorProceduresSection() + doctorProcedureRecordSection() + medicalNotesSection() + "</div>";
 }
 
 function roadmapView() {
@@ -4788,6 +4884,7 @@ function render() {
     : state.view === "join" ? joinView()
     : state.view === "teacher" ? teacherPageView()
     : state.view === "doctor" ? doctorPageView()
+    : state.view === "queue" ? queueView()
     : state.view === "notfound" ? notFoundView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : homeView();
@@ -6012,6 +6109,26 @@ root.addEventListener("click", async (event) => {
     if (action === "slot-hour") {
       const hour = Number(button.dataset.hour);
       state.openHour = state.openHour === hour ? -1 : hour;
+      render();
+      return;
+    }
+    if (action === "q-next") {
+      const orderId = button.dataset.orderId || "";
+      const to = button.dataset.status || "";
+      if (!orderId || !to) throw new Error("الزيارة مش محددة.");
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicStaffSetStatus(orderId, to);
+        await loadClinicQueue();
+      });
+      render();
+      return;
+    }
+    if (action === "q-clear-priority") {
+      const orderId = button.dataset.orderId || "";
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicStaffClearPriority(orderId);
+        await loadClinicQueue();
+      });
       render();
       return;
     }
@@ -8237,6 +8354,25 @@ root.addEventListener("submit", async (event) => {
       await Promise.all([refreshOperations(), loadCatalog()]);
       showToast("تم ربط مقدم الخدمة بالخدمة بعد التحقق من التخصص.", "success");
     }
+    if (form.dataset.form === "staff-invite") {
+      if (state.profile?.role !== "doctor") throw new Error("الدعوة من حساب الدكتور بس.");
+      const values = Object.fromEntries(new FormData(form).entries());
+      const code = await dataApi.clinicStaffInvite(String(values.name || "").trim(), String(values.phone || "").trim());
+      state.staffInviteCode = String(code || "");
+      render();
+      showToast("الكود جاهز — ابعته للسكرتيرة.", "success");
+      return;
+    }
+    if (form.dataset.form === "staff-join") {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const code = String(values.code || "").trim();
+      if (!/^\d{6}$/.test(code)) throw new Error("الكود ٦ أرقام.");
+      await dataApi.clinicStaffJoin(code);
+      await loadClinicQueue();
+      showToast("اتربط حسابك بالعيادة.", "success");
+      render();
+      return;
+    }
     if (form.dataset.form === "rx-new-drug") {
       const values = Object.fromEntries(new FormData(form).entries());
       const name = String(values.name || "").trim();
@@ -8938,6 +9074,8 @@ async function init() {
     } catch (error) {
       showToast(error.message, "error");
     }
+  } else if (state.view === "queue") {
+    await loadClinicQueue();
   } else if (state.view === "operations") {
     state.view = "home";
   } else if (state.view === "crm" && ["staff", "admin"].includes(state.profile?.role)) {

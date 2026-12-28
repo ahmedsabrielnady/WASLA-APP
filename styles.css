@@ -1454,6 +1454,35 @@ section[hidden] { display: none !important; }
 .doctor-page-head h1 { font-size: 24px; font-weight: 800; margin: 0; }
 .doctor-page-head .doctor-spec { margin: 0; font-size: 14px; color: var(--ds-muted); }
 .doctor-page-head .doctor-fee { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-ink); }
+/* The secretary's queue: the next person is the biggest thing on the screen, the day is under it. */
+.queue-page { text-align: start; justify-items: stretch; }
+.q-head { display: grid; gap: 4px; }
+.q-head h1 { font-size: 26px; font-weight: 800; margin: 0; }
+.q-sub { margin: 0; font-size: 13.5px; color: var(--ds-muted); }
+.q-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.q-stats div { background: #fff; border: 1px solid var(--ds-line); border-radius: 12px; padding: 10px; text-align: center; }
+.q-stats strong { display: block; font-size: 22px; font-weight: 800; }
+.q-stats span { font-size: 11.5px; color: var(--ds-muted); }
+.q-next { display: grid; gap: 6px; padding: 16px; border-radius: 16px; background: #0e7a4a; color: #fff; }
+.q-next-label { font-size: 12px; opacity: .85; }
+.q-next-name { font-size: 22px; font-weight: 800; }
+.q-next-meta { font-size: 13px; opacity: .9; }
+.q-next-btn { margin-top: 6px; height: 62px; border: 0; border-radius: 14px; background: #fff; color: #0e7a4a; font-size: 22px; font-weight: 800; }
+.q-next-hint { text-align: center; font-size: 12.5px; opacity: .9; }
+.q-list { display: grid; gap: 8px; }
+.q-row { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--ds-line); border-radius: 12px; padding: 10px 12px; }
+.q-row.is-head { border-color: #0e7a4a; box-shadow: 0 0 0 2px rgba(14,122,74,.12); }
+.q-row.is-done { opacity: .55; }
+.q-pos { min-width: 30px; height: 30px; border-radius: 50%; background: #f0f4f1; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.q-body { flex: 1; display: grid; gap: 2px; }
+.q-body strong { font-size: 15px; }
+.q-time { font-size: 12.5px; color: var(--ds-muted); }
+.q-actions { display: grid; gap: 6px; }
+.q-actions .btn { white-space: nowrap; }
+.staff-code { font-size: 15px; margin: 8px 0 0; }
+.staff-code strong { font-size: 22px; letter-spacing: 3px; }
+html[data-theme=dark] .q-row, html[data-theme=dark] .q-stats div { background: #1c2622; border-color: #2b3a33; }
+html[data-theme=dark] .q-pos { background: #22302a; }
 .newborn-row { border: 1px solid #f0d9a8; background: #fffaf0; border-radius: 12px; padding: 10px 12px; }
 .pill-newborn { display: inline-flex; align-items: center; gap: 4px; background: #fff3d6; color: #8a5a00; border: 1px solid #f0d9a8; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; }
 .doctor-call { margin-top: 8px; width: 100%; font-size: 16px; font-weight: 800; }

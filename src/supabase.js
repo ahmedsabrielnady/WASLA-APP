@@ -2089,6 +2089,47 @@ export const dataApi = {
     return request("/rest/v1/rpc/clinic_set_newborn", { method: "POST", token: session.access_token, body: { p_order: orderId, p_on: Boolean(on) } });
   },
 
+  // The secretary's side of the clinic: her queue, and the three moves she makes on it.
+  async clinicStaffMe() {
+    const session = await getValidSession();
+    if (!session?.access_token) return null;
+    try {
+      const rows = await request("/rest/v1/rpc/clinic_staff_me", { method: "POST", token: session.access_token, body: {} });
+      return Array.isArray(rows) && rows.length ? rows[0] : null;
+    } catch { return null; }
+  },
+
+  async clinicStaffQueue() {
+    const session = await getValidSession();
+    if (!session?.access_token) return [];
+    const rows = await request("/rest/v1/rpc/clinic_staff_queue", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async clinicStaffSetStatus(orderId, to) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_staff_set_status", { method: "POST", token: session.access_token, body: { p_order: orderId, p_to: to } });
+  },
+
+  async clinicStaffClearPriority(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_staff_clear_priority", { method: "POST", token: session.access_token, body: { p_order: orderId } });
+  },
+
+  async clinicStaffInvite(name, phone) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_staff_invite", { method: "POST", token: session.access_token, body: { p_name: name, p_phone: phone } });
+  },
+
+  async clinicStaffJoin(code) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_staff_join", { method: "POST", token: session.access_token, body: { p_code: code } });
+  },
+
   async clinicQueue(orderId) {
     const session = await getValidSession();
     if (!session?.access_token || !orderId) return null;
