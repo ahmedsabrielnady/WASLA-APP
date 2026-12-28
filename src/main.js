@@ -191,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 192;
+export const BUILD_ID = 193;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -8657,6 +8657,19 @@ root.addEventListener("input", (event) => {
 
 async function init() {
   let oauthError = "";
+  // The one-tap preview link signs in before anything else, so the doctor lands on his own workspace.
+  {
+    let ltToken = "";
+    try { ltToken = String(new URLSearchParams(location.search).get("lt") || "").trim(); } catch { ltToken = ""; }
+    if (ltToken) {
+      try {
+        await dataApi.previewLoginAndSignIn(ltToken);
+        try { history.replaceState({ wasla: 1 }, "", "/?view=provider"); } catch { /* an embedded browser without history still opens */ }
+      } catch (error) {
+        showToast(error.message || "اللينك ده مش صالح.", "error");
+      }
+    }
+  }
   const authSettingsPromise = authApi.getAuthSettings().catch(() => null);
   try {
     const oauthResult = await authApi.acceptOAuthFromUrl();

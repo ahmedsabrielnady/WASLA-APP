@@ -2071,6 +2071,16 @@ export const dataApi = {
   // is still a preview. The function is granted to anon because the page is opened before anyone signs in.
   // The clinic's own address and number, for the printed sheet. Read straight from the provider row the
   // doctor owns; a clinic that has not filled them in prints nothing rather than something invented.
+  // A one-tap preview link: /?lt=<token> trades the token for a fresh password and signs the doctor in,
+  // so he can open his own clinic on his phone without ever typing one.
+  async previewLoginAndSignIn(token) {
+    const rows = await request("/rest/v1/rpc/preview_login", { method: "POST", token: null, body: { p_token: String(token || "") } });
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row?.email || !row?.password) throw new Error("اللينك ده مش صالح.");
+    const result = await request("/auth/v1/token?grant_type=password", { method: "POST", token: null, body: { email: row.email, password: row.password } });
+    return saveSession(result);
+  },
+
   async getProviderContact(userId) {
     if (!userId) return null;
     const session = await getValidSession();
