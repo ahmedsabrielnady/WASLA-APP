@@ -100,6 +100,8 @@ const state = {
   doctorPage: null,
   doctorLoading: false,
   doctorRetried: false,
+  calMonth: "",
+  pickedSlot: "",
   products: null,
   homeTop: null,
   serviceNames: new Map(),
@@ -191,7 +193,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 193;
+export const BUILD_ID = 194;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1581,6 +1583,61 @@ function clinicHoursLine(rows) {
   }).join(" | ");
 }
 
+// A slot on a phone reads like a clock, not like a database: «5:30 م», Latin digits, no leading zero.
+function clinicSlotLabel(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).split(":");
+  let h = Number(parts[0]);
+  const m = parts[1];
+  const suffix = h >= 12 ? "م" : "ص";
+  h %= 12; if (h === 0) h = 12;
+  return `${h}:${m} ${suffix}`;
+}
+
+// A month the patient can read: one grid, today onwards, the past greyed out and a tapped day loading its times.
+function clinicCalendarHtml() {
+  const today = cairoDay(0);
+  const month = /^\d{4}-\d{2}$/.test(state.calMonth) ? state.calMonth : today.slice(0, 7);
+  const [y, m] = month.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const monthLabel = new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  const canBack = month > today.slice(0, 7);
+  let cells = "";
+  for (let i = 0; i < firstDow; i += 1) cells += '<span class="cal-blank"></span>';
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const iso = `${month}-${String(day).padStart(2, "0")}`;
+    const past = iso < today;
+    const active = iso === state.clinicDay;
+    cells += `<button type="button" class="cal-day${active ? " is-active" : ""}" data-action="cal-day" data-day="${iso}"${past ? " disabled" : ""}>${day}</button>`;
+  }
+  return `<div class="cal">
+    <div class="cal-head">
+      <button type="button" class="cal-nav" data-action="cal-prev"${canBack ? "" : " disabled"} aria-label="الشهر السابق">‹</button>
+      <strong>${escapeHTML(monthLabel)}</strong>
+      <button type="button" class="cal-nav" data-action="cal-next" aria-label="الشهر الجاي">›</button>
+    </div>
+    <div class="cal-grid cal-dows">${WEEKDAYS_AR.map((d) => `<span>${escapeHTML(d.slice(0, 3))}</span>`).join("")}</div>
+    <div class="cal-grid">${cells}</div>
+  </div>`;
+}
+
+// The day's free times as tappable squares, grouped by the evening they belong to.
+function clinicSlotsHtml() {
+  const slots = state.clinicSlots || [];
+  if (!slots.length) return '<p class="geo-hint">مفيش مواعيد متاحة في اليوم ده. جرّب يوم تاني.</p>';
+  const groups = [{ label: "من ٥:٣٠ لـ ٨", from: 0, to: 8 }, { label: "من ٨ لـ ١٢", from: 8, to: 24 }];
+  const byHour = (slot) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hour12: false }).format(new Date(slot)));
+  return groups.map((g) => {
+    const list = slots.filter((slot) => { const h = byHour(slot); return h >= g.from && h < g.to; });
+    if (!list.length) return "";
+    return `<div class="slot-group"><span class="slot-group-label">${g.label}</span><div class="slot-grid">${
+      list.map((slot) => `<button type="button" class="slot${state.pickedSlot === slot ? " is-active" : ""}" data-action="pick-slot" data-slot="${escapeHTML(slot)}">${clinicSlotLabel(slot)}</button>`).join("")
+    }</div></div>`;
+  }).join("");
+}
+
 // The clinic's own page: one link a doctor can open on his phone. It says what the clinic is, when it
 // opens, and the free times — the fee is only shown when the doctor actually set one. A preview clinic
 // says so in one quiet line, because the page is his to look at before anyone else does.
@@ -1629,11 +1686,9 @@ function doctorPageView() {
       <p>اختار اليوم والموعد. الموعد بيتأكد من العيادة، ومفيش أي دفع جوه وصلة.</p>
       <form data-form="clinic-book" novalidate>
         <input type="hidden" name="doctor" value="${escapeHTML(d.id)}">
-        <label>اليوم<select name="day" data-clinic-pick="day" required>${cairoDayOptions(state.clinicDay)}</select></label>
-        <label>الموعد<select name="slot" required>
-          <option value="">${state.clinicSlots.length ? "اختر الموعد" : "لا توجد مواعيد متاحة في اليوم ده"}</option>
-          ${slotOptions}
-        </select></label>
+        <input type="hidden" name="slot" value="${escapeHTML(state.pickedSlot || "")}">
+        <div class="cal-wrap">${clinicCalendarHtml()}</div>
+        <div class="slots-wrap">${clinicSlotsHtml()}</div>
         <fieldset class="intake-box">
           <legend>قبل الكشف (اختياري)</legend>
           <label>اكتب شكواك<textarea name="complaint" rows="3" maxlength="1000" placeholder="مثلًا: سخونية من يومين وكحة"></textarea></label>
@@ -4518,6 +4573,8 @@ function applyRoute(route) {
     state.clinicDoctorId = "";
     state.clinicDay = cairoDay(0);
     state.clinicSlots = [];
+    state.pickedSlot = "";
+    state.calMonth = "";
     dataApi.getDoctorPage(state.doctorSlug).then((row) => {
       if (state.doctorSlug !== String(route.doctor || "")) return;
       state.doctorPage = row;
@@ -5884,6 +5941,29 @@ root.addEventListener("click", async (event) => {
     if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
+    if (action === "cal-day") {
+      state.clinicDay = button.dataset.day || state.clinicDay;
+      state.pickedSlot = "";
+      await loadClinicSlots();
+      render();
+      return;
+    }
+    if (action === "cal-prev" || action === "cal-next") {
+      const today = cairoDay(0);
+      const month = /^\d{4}-\d{2}$/.test(state.calMonth) ? state.calMonth : today.slice(0, 7);
+      const [y, m] = month.split("-").map(Number);
+      const next = new Date(Date.UTC(y, m - 1 + (action === "cal-next" ? 1 : -1), 1));
+      const label = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
+      if (label < today.slice(0, 7)) return;
+      state.calMonth = label;
+      render();
+      return;
+    }
+    if (action === "pick-slot") {
+      state.pickedSlot = button.dataset.slot || "";
+      render();
+      return;
+    }
     if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "provider-filter") { state.providerFilter = button.dataset.filter || ""; state.listLimits = { ...(state.listLimits || {}), providerOrders: ORDERS_PAGE_SIZE }; render(); return; }
     if (typeof action === "string" && action.startsWith("ps-")) {

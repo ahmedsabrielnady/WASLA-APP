@@ -1467,6 +1467,27 @@ section[hidden] { display: none !important; }
 .doctor-page form textarea { padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 12px; font-size: 15px; }
 html[data-theme=dark] .doctor-page form select, html[data-theme=dark] .doctor-page form textarea { background: #1c2622; color: #e8efeb; border-color: #2b3a33; }
 .doctor-page form label { font-weight: 700; font-size: 14px; }
+.cal { border: 1px solid var(--ds-line); border-radius: 14px; padding: 10px; background: #fff; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head strong { font-size: 15px; }
+.cal-nav { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--ds-line); background: #fff; font-size: 18px; line-height: 1; }
+.cal-nav[disabled] { opacity: .35; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-dows span { text-align: center; font-size: 11px; color: var(--ds-muted); padding: 2px 0; }
+.cal-blank { visibility: hidden; }
+.cal-day { height: 38px; border-radius: 10px; border: 1px solid transparent; background: #f5f7f5; font-size: 14px; font-weight: 600; color: var(--ds-ink); }
+.cal-day[disabled] { background: transparent; color: #c3ccc7; font-weight: 400; }
+.cal-day.is-active { background: var(--brand, #0e7a4a); color: #fff; border-color: var(--brand, #0e7a4a); }
+.slots-wrap { display: grid; gap: 12px; }
+.slot-group { display: grid; gap: 6px; }
+.slot-group-label { font-size: 12px; color: var(--ds-muted); font-weight: 700; }
+.slot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.slot { height: 40px; border-radius: 10px; border: 1px solid var(--ds-line); background: #fff; font-size: 13.5px; font-weight: 700; color: var(--ds-ink); direction: ltr; }
+.slot.is-active { background: var(--brand, #0e7a4a); color: #fff; border-color: var(--brand, #0e7a4a); }
+html[data-theme=dark] .cal { background: #1c2622; border-color: #2b3a33; }
+html[data-theme=dark] .cal-day { background: #22302a; color: #e8efeb; }
+html[data-theme=dark] .slot { background: #1c2622; color: #e8efeb; border-color: #2b3a33; }
+
 html[data-theme=dark] .doctor-page-head { background: #1c2622; border-color: #2b3a33; }
 html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: #2b3a33; color: #aab4af; }
 
