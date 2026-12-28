@@ -3428,6 +3428,7 @@ body.rx-print-open #rx-print { display: block; position: fixed; inset: 0; z-inde
 .rx-sheet-clinic p { margin: 4px 0 0; font-size: 13px; }
 .rx-sheet-doc { text-align: left; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .rx-sheet-doc span { font-size: 12px; }
+.rx-sheet-contact { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; padding: 6px 0 0; color: #000; }
 .rx-sheet-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin: 12px 0 4px; }
 .rx-mark { font-size: 26px; font-weight: 700; margin: 6px 0; }
 .rx-table { width: 100%; border-collapse: collapse; margin-top: 6px; }

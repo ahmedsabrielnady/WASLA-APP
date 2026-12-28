@@ -133,6 +133,15 @@ export function rxModal(state) {
     '</section></div>';
 }
 
+// A date the pharmacist reads in one glance: «٢٨ ديسمبر ٢٠٢٦ · ٥:٤٦ م».
+function rxDate(value) {
+  const d = value ? new Date(value) : new Date();
+  if (Number.isNaN(d.getTime())) return "";
+  const day = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" }).format(d);
+  const time = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" }).format(d);
+  return day + " · " + time;
+}
+
 // The A4 sheet. Black on white, no fills, so it prints the same on any printer.
 export function rxSheetHtml(data) {
   const items = Array.isArray(data?.items) ? data.items : [];
@@ -144,11 +153,18 @@ export function rxSheetHtml(data) {
     '<header class="rx-sheet-head">' +
       '<div class="rx-sheet-clinic"><h1>' + e(data?.clinic_name || data?.doctor_name || 'عيادة') + '</h1>' +
         (data?.specialty ? '<p>' + e(data.specialty) + '</p>' : '') + '</div>' +
-      '<div class="rx-sheet-doc"><strong>' + e(data?.doctor_name || '') + '</strong><span>طبيب</span></div>' +
+      '<div class="rx-sheet-doc"><strong>' + e(data?.doctor_name || '') + '</strong>' +
+        '<span>' + e(data?.specialty || 'طبيب') + '</span></div>' +
     '</header>' +
+    ((data?.clinic_address || data?.clinic_phone)
+      ? '<div class="rx-sheet-contact">' +
+          (data.clinic_address ? '<span>' + e(data.clinic_address) + '</span>' : '') +
+          (data.clinic_phone ? '<span dir="ltr">' + e(data.clinic_phone) + '</span>' : '') +
+        '</div>'
+      : '') +
     '<div class="rx-sheet-meta">' +
       '<span><b>المريض:</b> ' + e(data?.patient_name || '—') + '</span>' +
-      '<span><b>التاريخ:</b> ' + e(formatDate(data?.issued_at || new Date().toISOString())) + '</span>' +
+      '<span><b>التاريخ:</b> ' + e(rxDate(data?.issued_at)) + '</span>' +
       (data?.order_ref ? '<span><b>الزيارة:</b> ' + e(data.order_ref) + '</span>' : '') +
     '</div>' +
     '<div class="rx-mark">℞</div>' +
