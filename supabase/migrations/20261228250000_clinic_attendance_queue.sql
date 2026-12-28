@@ -67,7 +67,7 @@ as $function$
   from today t
   left join waiting w on w.id = t.id
   order by (t.status = 'done'), (t.arrived_at is null), t.pr desc,
-           t.arrived_at asc nulls last, t.scheduled_at asc nulls last, t.id;
+           t.arrived_at asc nulls last, coalesce(w.pos, 2147483647), t.scheduled_at asc nulls last, t.id;
 $function$;
 
 revoke all on function public.clinic_staff_queue() from public;
