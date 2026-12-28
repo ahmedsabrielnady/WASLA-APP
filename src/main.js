@@ -191,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 179;
+export const BUILD_ID = 180;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1573,9 +1573,11 @@ function doctorPageView() {
   return `
     <section class="pg doctor-page" data-theme="clinic">
       <div class="doctor-page-head">
+        ${d.photo_url ? `<img class="doctor-page-photo" src="${escapeHTML(d.photo_url)}" alt="${escapeHTML(d.display_name)}" width="96" height="96" loading="eager">` : ""}
         <span class="hero-kicker">${escapeHTML(d.clinic_name || "عيادة")}</span>
         <h1>${escapeHTML(d.display_name)}</h1>
         <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}${d.area ? ` · ${escapeHTML(d.area)}` : ""}</p>
+        ${d.address ? `<p class="doctor-address">${escapeHTML(d.address)}</p>` : ""}
         <p class="doctor-hours">${hours ? escapeHTML(hours) : "مواعيد العيادة لسه مش منشورة"}</p>
         <p class="doctor-fee">${fee ? `الكشف ${escapeHTML(fee)} — الدفع في العيادة` : "الدفع في العيادة"}</p>
         ${previewNote}
@@ -8741,6 +8743,7 @@ async function init() {
   if (storeSlug) await loadStore(storeSlug);
   // A teacher's link is opened from a WhatsApp status, not from inside the app: the boot has to load it,
   // the same way a store link is loaded, or the page would sit on «المدرس مش موجود» with the slug unread.
+  if (initialRoute.view === "doctor" && initialRoute.doctor) applyRoute({ view: "doctor", doctor: initialRoute.doctor });
   if (initialRoute.view === "teacher" && initialRoute.teacher) applyRoute({ view: "teacher", teacher: initialRoute.teacher });
   else await replaySharedQuery();
 
