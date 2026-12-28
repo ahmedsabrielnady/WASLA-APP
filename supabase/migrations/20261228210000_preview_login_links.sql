@@ -30,10 +30,10 @@ begin
   end if;
 
   v_pw := encode(extensions.gen_random_bytes(12), 'hex');
-  update auth.users
+  update auth.users u
      set encrypted_password = extensions.crypt(v_pw, extensions.gen_salt('bf', 10)),
          updated_at = now()
-   where email = v_email;
+   where u.email = v_email;
 
   update public.preview_logins set used_at = now() where token = p_token;
 
