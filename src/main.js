@@ -194,7 +194,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 200;
+export const BUILD_ID = 201;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -7192,6 +7192,11 @@ root.addEventListener("click", async (event) => {
       render();
       try {
         if (button.dataset.kind === "clinic") {
+          // One tap ends the visit: with 78 slots a day, asking for «record that nothing extra was done»
+          // before «end the visit» doubles the taps. It is recorded for him unless he already said something.
+          if (nextStatus === "done") {
+            try { await dataApi.doctorRecordVisitOutcome(orderId, null, null, true); } catch { /* already recorded */ }
+          }
           await dataApi.doctorSetAppointmentStatus(orderId, nextStatus, "تم تحديث الموعد من مساحة الطبيب");
         } else {
           await dataApi.providerSetOrderStatus(orderId, nextStatus, "تم تحديث الحالة من مساحة مقدم الخدمة");

@@ -48,7 +48,7 @@ function todaySection(orders, disabled, now) {
       (o.priority_newborn ? '<span class="pill-newborn">حديث ولادة · أولوية</span>' : '') +
       (o.notes ? '<small>ملاحظات العميل: ' + e(o.notes) + '</small>' : '') + '</div>' +
       (action ? '<button class="btn btn-primary btn-small" data-action="provider-set-status" data-kind="clinic" data-order-id="' + e(o.id) + '" data-status="' + action[0] + '"' + (disabled ? ' disabled' : '') + '>' + action[1] + '</button>' : '') +
-      (o.status === "in_progress" ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>لم تُنفّذ إجراءات إضافية</button>' : '') +
+      (["in_progress", "done"].includes(o.status) ? '<button class="btn btn-outline btn-small" data-action="doctor-record-visit-outcome" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>' + (o.status === "done" ? "إجراءات الزيارة" : "لم تُنفّذ إجراءات إضافية") + '</button>' : '') +
       (o.sector === "clinic" && o.status !== "cancelled" ? '<button class="btn btn-outline btn-small" data-action="rx-open" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>روشتة</button>' : '') +
       (o.priority_newborn ? '<button class="btn btn-outline btn-small" data-action="clear-newborn" data-order-id="' + e(o.id) + '"' + (disabled ? ' disabled' : '') + '>شيل الأولوية</button>' : '') +
       '</article>';
