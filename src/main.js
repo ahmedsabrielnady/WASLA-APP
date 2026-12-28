@@ -193,7 +193,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 195;
+export const BUILD_ID = 196;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1620,7 +1620,7 @@ function clinicCalendarHtml() {
       <strong>${escapeHTML(monthLabel)}</strong>
       <button type="button" class="cal-nav" data-action="cal-next" aria-label="الشهر الجاي">›</button>
     </div>
-    <div class="cal-grid cal-dows">${WEEKDAYS_AR.map((d) => `<span>${escapeHTML(d.slice(0, 3))}</span>`).join("")}</div>
+    <div class="cal-grid cal-dows">${["أحد", "اثن", "ثلا", "أرب", "خمي", "جمع", "سبت"].map((d) => `<span>${escapeHTML(d)}</span>`).join("")}</div>
     <div class="cal-grid">${cells}</div>
   </div>`;
 }
