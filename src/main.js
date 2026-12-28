@@ -194,7 +194,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 197;
+export const BUILD_ID = 198;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -5983,8 +5983,11 @@ root.addEventListener("click", async (event) => {
       return;
     }
     if (action === "pick-slot") {
+      // No full repaint here: a repaint would wipe the consent boxes the patient just ticked.
       state.pickedSlot = button.dataset.slot || "";
-      render();
+      root.querySelectorAll(".slot").forEach((el) => el.classList.toggle("is-active", el.dataset.slot === state.pickedSlot));
+      const slotField = root.querySelector('form[data-form="clinic-book"] input[name="slot"]');
+      if (slotField) { slotField.value = state.pickedSlot; slotField.dispatchEvent(new Event("change", { bubbles: true })); }
       return;
     }
     if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
