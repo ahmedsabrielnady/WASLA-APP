@@ -1455,7 +1455,7 @@ section[hidden] { display: none !important; }
 .doctor-page-head .doctor-spec { margin: 0; font-size: 14px; color: var(--ds-muted); }
 .doctor-page-head .doctor-fee { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-ink); }
 .doctor-call { margin-top: 8px; width: 100%; font-size: 16px; font-weight: 800; }
-.doctor-page-photo { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(12,40,28,.16); margin-bottom: 4px; }
+.doctor-page-photo { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; object-position: 50% 15%; border: 1px solid var(--ds-line); background: #fff; margin-bottom: 2px; }
 .doctor-page-head .doctor-address { margin: 0; font-size: 13.5px; color: var(--ds-muted); }
 .doctor-preview-note { margin: 2px 0 0; font-size: 12px; color: var(--ds-muted); background: none; border: 0; padding: 0; }
 .doctor-page form { text-align: start; width: 100%; display: grid; gap: 12px; }

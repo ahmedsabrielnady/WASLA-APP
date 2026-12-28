@@ -191,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 188;
+export const BUILD_ID = 189;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -6044,6 +6044,16 @@ root.addEventListener("click", async (event) => {
       const el = root.querySelector('[data-action="rx-pick-drug"]');
       const added = addRxLine({ name: el?.dataset.name, dose: el?.dataset.dose, duration: el?.dataset.duration });
       if (!added) showToast("الدوا ده في الروشتة خلاص.", "info");
+      render();
+    }
+    else if (action === "rx-add-new") {
+      // A plain button, not a form submit: the generic submit path re-renders the page and the sheet
+      // would close under the doctor's hands while he is still typing the visit.
+      const val = (key) => String(root.querySelector(`[data-rx-field="${key}"]`)?.value || "").trim();
+      const name = val("name");
+      if (name.length < 2) throw new Error("اكتب اسم الدوا.");
+      const added = addRxLine({ name, dose: val("dose"), duration: val("duration") });
+      if (!added) throw new Error("الدوا ده في الروشتة خلاص.");
       render();
     }
     else if (action === "rx-remove-line") {

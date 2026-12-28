@@ -115,12 +115,12 @@ export function rxModal(state) {
     (presetRow ? '<section class="rx-block"><h3>تركيبات جاهزة</h3>' + presetRow + '</section>' : '') +
     '<section class="rx-block"><h3>قايمتي</h3>' + listRow + '</section>' +
     '<section class="rx-block"><h3>دوا جديد</h3>' +
-      '<form data-form="rx-new-drug" novalidate class="rx-new">' +
-        '<label>اسم الدوا<input name="name" required minlength="2" maxlength="120" autocomplete="off" placeholder="مثال: باراسيتامول شراب"></label>' +
-        '<label>الجرعة<input name="dose" maxlength="80" autocomplete="off" placeholder="مثال: 5 مل 3 مرات"></label>' +
-        '<label>المدة<input name="duration" maxlength="80" autocomplete="off" placeholder="مثال: 5 أيام"></label>' +
-        '<button type="submit" class="btn btn-outline btn-small"' + (disabled ? ' disabled' : '') + '>أضف للروشتة</button>' +
-      '</form>' +
+      '<div class="rx-new" data-rx-new>' +
+        '<label>اسم الدوا<input data-rx-field="name" maxlength="120" autocomplete="off" placeholder="مثال: باراسيتامول شراب"></label>' +
+        '<label>الجرعة<input data-rx-field="dose" maxlength="80" autocomplete="off" placeholder="مثال: 5 مل 3 مرات"></label>' +
+        '<label>المدة<input data-rx-field="duration" maxlength="80" autocomplete="off" placeholder="مثال: 5 أيام"></label>' +
+        '<button type="button" class="btn btn-outline btn-small" data-action="rx-add-new"' + (disabled ? ' disabled' : '') + '>أضف للروشتة</button>' +
+      '</div>' +
       '<form data-form="rx-new-preset" novalidate class="rx-new rx-new-preset">' +
         '<label>اسم التركيبة (مثال: برد أطفال)<input name="label" minlength="2" maxlength="60" autocomplete="off" placeholder="مثال: برد أطفال"></label>' +
         '<button type="submit" class="btn btn-outline btn-small"' + (disabled || !lines.length ? ' disabled' : '') + '>احفظها تركيبة</button>' +
