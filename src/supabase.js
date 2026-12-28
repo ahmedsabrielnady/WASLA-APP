@@ -1054,7 +1054,7 @@ export const dataApi = {
       return { provider, orders: [] };
     }
 
-    const providerSelect = "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,priority_newborn,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable";
+    const providerSelect = "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,priority_newborn,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable,walkin_name";
     const fetchProviderOrders = (select) => request(`/rest/v1/orders?${new URLSearchParams({
       select,
       provider_id: `eq.${provider.id}`,
@@ -2104,6 +2104,36 @@ export const dataApi = {
     if (!session?.access_token) return [];
     const rows = await request("/rest/v1/rpc/clinic_staff_queue", { method: "POST", token: session.access_token, body: {} });
     return Array.isArray(rows) ? rows : [];
+  },
+
+  // «وصلت»: the booking becomes a person standing in the room.
+  async clinicStaffArrive(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_staff_arrive", { method: "POST", token: session.access_token, body: { p_order: orderId } });
+  },
+
+  // The one big button: call whoever is standing at the head of the queue.
+  async clinicStaffCallNext() {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const rows = await request("/rest/v1/rpc/clinic_staff_call_next", { method: "POST", token: session.access_token, body: {} });
+    return Array.isArray(rows) ? rows[0] || null : rows;
+  },
+
+  // Someone who walked in without booking. A name, an optional phone, nothing medical.
+  async clinicStaffAddWalkin(name, phone, newborn) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const rows = await request("/rest/v1/rpc/clinic_staff_add_walkin", { method: "POST", token: session.access_token, body: { p_name: name, p_phone: phone || null, p_newborn: Boolean(newborn) } });
+    return Array.isArray(rows) ? rows[0] || null : rows;
+  },
+
+  // The patient says he is here from his own phone.
+  async clinicPatientArrive(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_patient_arrive", { method: "POST", token: session.access_token, body: { p_order: orderId } });
   },
 
   async clinicStaffSetStatus(orderId, to) {

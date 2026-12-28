@@ -172,6 +172,7 @@ const state = {
   crmSaving: false,
   providerRecord: null,
   providerOrders: [],
+  walkinOpen: false,
   doctorProcedures: null,
   doctorOrderProcedures: {},
   providerError: "",
@@ -198,7 +199,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 202;
+export const BUILD_ID = 203;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1052,7 +1053,8 @@ async function loadOrderTracking(orderId) {
       if (q) {
         tracking.queue_position = q.queue_position;
         tracking.ahead_count = q.ahead_count;
-        tracking.queue_total = q.queue_total;
+        tracking.queue_total = q.total_count;
+        tracking.queue_arrived = Boolean(q.arrived);
       }
     } catch { /* the queue line simply stays hidden */ }
   }
@@ -1085,9 +1087,17 @@ function orderTrackingPanel(order) {
     return '<div class="order-tracking-panel">مش قادرين نحمّل تفاصيل المتابعة. جرّب تاني.</div>';
   }
   const events = Array.isArray(tracking.events) ? tracking.events : [];
-  const queue = tracking.sector === "clinic" && tracking.scheduled_at && Number.isFinite(Number(tracking.queue_position))
-    ? `<p class="tracking-queue">ترتيبك في الدور: ${Number(tracking.queue_position)} · أمامك ${Number(tracking.ahead_count) || 0}</p>`
-    : "";
+  // A clinic visit is a queue of people standing there, so the patient has two states: he is in the
+  // line with a number, or he is expected and the secretary has not seen him yet.
+  const isClinicToday = tracking.sector === "clinic" && tracking.scheduled_at && cairoDateOf(tracking.scheduled_at) === cairoDay(0);
+  const queue = tracking.sector !== "clinic" || !tracking.scheduled_at
+    ? ""
+    : tracking.queue_arrived && Number.isFinite(Number(tracking.queue_position))
+      ? `<p class="tracking-queue">ترتيبك في الدور: ${Number(tracking.queue_position)} · أمامك ${Number(tracking.ahead_count) || 0}</p>`
+      : isClinicToday && tracking.status !== "done" && tracking.status !== "cancelled"
+        ? `<div class="tracking-arrive"><p>لسه مسجلناش وصولك. لما توصل العيادة اضغط الزرار وهتدخل الطابور.</p>
+            <button class="btn btn-primary btn-small" type="button" data-action="pat-arrive" data-order-id="${escapeHTML(order.id)}" ${CONFIG.isPublicPreview ? "disabled" : ""}>أنا وصلت العيادة</button></div>`
+        : "";
   return `
     <section class="order-tracking-panel" aria-label="تفاصيل متابعة الطلب">
       <div class="track-head"><span class="track-ref" dir="ltr">#${escapeHTML(String(tracking.ref || order.ref || "").replace(/^[A-Za-z]+-/, ""))}</span><span class="status-pill st-${escapeHTML(tracking.status)}"><i></i>${escapeHTML(statusLabel(tracking.status))}</span></div>
@@ -1394,6 +1404,12 @@ function cairoDayOptions(selected) {
   return out.join("");
 }
 
+function cairoDateOf(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
 function cairoDay(offsetDays) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + offsetDays * 86400000));
   return parts;
@@ -1636,11 +1652,10 @@ async function loadClinicQueue() {
   }
 }
 
-function queueNextStep(row) {
-  if (!row) return null;
-  return ({ new: ["confirmed", "تأكيد الموعد"], confirmed: ["in_progress", "بدء الكشف"], in_progress: ["done", "إنهاء الكشف"] })[row.status] || null;
-}
-
+// The secretary's screen, two lists and one big button. In a Shebin clinic the queue is the people
+// standing in the room, not the people who booked: whoever is here is in it, in arrival order, and a
+// newborn goes to the front. The people who booked and have not come yet sit in their own section.
+// Nothing medical here on purpose — no prescription, no file, no complaint, and no phone but her own entry.
 function queueView() {
   if (state.queueLoading && !state.queueRows) {
     return '<section class="pg queue-page"><p class="tracking-empty">بنحمّل الطابور…</p></section>';
@@ -1652,28 +1667,48 @@ function queueView() {
       <button class="btn btn-primary" type="submit">اربط حسابي بالعيادة</button></form></div></section>`;
   }
   const rows = state.queueRows || [];
-  const waiting = rows.filter((r) => ["new", "confirmed", "in_progress"].includes(r.status));
-  const done = rows.filter((r) => r.status === "done");
-  const head = waiting.find((r) => r.status === "in_progress") || waiting.find((r) => r.status === "confirmed") || waiting[0] || null;
-  const step = queueNextStep(head);
-  const longest = waiting.length
-    ? Math.max(...waiting.map((r) => Math.max(0, Math.round((Date.now() - new Date(r.scheduled_at).getTime()) / 60000))))
-    : 0;
-  const list = rows.map((r) => {
-    const st = queueNextStep(r);
-    return `<article class="q-row${head && r.id === head.order_id ? " is-head" : ""}${r.status === "done" ? " is-done" : ""}">
-      <span class="q-pos">${r.status === "done" ? "✓" : Number(r.queue_position)}</span>
+  const waiting = rows.filter((r) => r.section === "waiting");
+  const expected = rows.filter((r) => r.section === "expected");
+  const done = rows.filter((r) => r.section === "done");
+  const head = waiting[0] || null;
+  const longest = waiting.reduce((max, r) => Math.max(max, Number(r.waited_minutes) || 0), 0);
+
+  const waitingRows = waiting.map((r) => `<article class="q-row${head && r.order_id === head.order_id ? " is-head" : ""}">
+      <span class="q-pos">${Number(r.queue_position) || 0}</span>
       <div class="q-body">
         <strong>${escapeHTML(r.patient_name || "مريض")}</strong>
-        <span class="q-time">${escapeHTML(clinicSlotLabel(r.scheduled_at))} · ${escapeHTML(statusLabel(r.status))}</span>
+        <span class="q-time">${r.is_walkin ? "جه من غير حجز" : "حاجز"} · واقف من ${escapeHTML(clinicSlotLabel(r.arrived_at))}${Number(r.waited_minutes) > 0 ? ` · استنى ${Number(r.waited_minutes)} دقيقة` : ""}</span>
         ${r.priority_newborn ? '<span class="pill-newborn">حديث ولادة · أولوية</span>' : ""}
       </div>
       <div class="q-actions">
-        ${st && r.status !== "done" ? `<button class="btn btn-outline btn-small" type="button" data-action="q-next" data-order-id="${escapeHTML(r.id)}" data-status="${st[0]}">${escapeHTML(st[1])}</button>` : ""}
-        ${r.priority_newborn && r.status !== "done" ? `<button class="btn btn-outline btn-small" type="button" data-action="q-clear-priority" data-order-id="${escapeHTML(r.id)}">شيل الأولوية</button>` : ""}
+        ${r.status === "in_progress" ? `<button class="btn btn-primary btn-small" type="button" data-action="q-done" data-order-id="${escapeHTML(r.order_id)}">خلص</button>` : ""}
+        ${r.priority_newborn ? `<button class="btn btn-outline btn-small" type="button" data-action="q-clear-priority" data-order-id="${escapeHTML(r.order_id)}">شيل الأولوية</button>` : ""}
       </div>
-    </article>`;
-  }).join("");
+    </article>`).join("");
+
+  const expectedRows = expected.map((r) => `<article class="q-row q-row-expected">
+      <div class="q-body">
+        <strong>${escapeHTML(r.patient_name || "مريض")}</strong>
+        <span class="q-time">حاجز ${escapeHTML(clinicSlotLabel(r.scheduled_at))} · لسه مجاش</span>
+        ${r.priority_newborn ? '<span class="pill-newborn">حديث ولادة</span>' : ""}
+      </div>
+      <div class="q-actions">
+        <button class="btn btn-outline btn-small q-arrive" type="button" data-action="q-arrive" data-order-id="${escapeHTML(r.order_id)}">وصلت</button>
+      </div>
+    </article>`).join("");
+
+  const walkin = state.walkinOpen
+    ? `<form class="q-walkin-form" data-form="walkin-add" novalidate>
+        <label>اسم المريض<input name="name" required maxlength="60" autocomplete="off" placeholder="مثال: سيد رجب"></label>
+        <label>الموبايل (اختياري)<input name="phone" inputmode="tel" maxlength="20" autocomplete="off" placeholder="01xxxxxxxxx"></label>
+        <label class="q-check"><input type="checkbox" name="newborn"> حديث ولادة</label>
+        <div class="q-walkin-actions">
+          <button class="btn btn-primary" type="submit">ضيفه آخر الطابور</button>
+          <button class="btn btn-outline" type="button" data-action="walkin-cancel">إلغاء</button>
+        </div>
+      </form>`
+    : '<button class="q-walkin-open" type="button" data-action="walkin-open">+ مريض جه من غير حجز</button>';
+
   return `
     <section class="pg queue-page">
       <div class="q-head">
@@ -1682,19 +1717,24 @@ function queueView() {
         <p class="q-sub">${escapeHTML(state.queueClinic.doctor_name || "")}${state.queueClinic.staff_name ? " · " + escapeHTML(state.queueClinic.staff_name) : ""}</p>
       </div>
       <div class="q-stats">
-        <div><strong>${waiting.length}</strong><span>في الانتظار</span></div>
+        <div><strong>${waiting.length}</strong><span>واقفين</span></div>
+        <div><strong>${expected.length}</strong><span>متوقعين</span></div>
         <div><strong>${done.length}</strong><span>خلصوا</span></div>
-        <div><strong>${longest}</strong><span>دقيقة أطول انتظار</span></div>
       </div>
       ${head ? `<div class="q-next">
         <span class="q-next-label">اللي عليه الدور</span>
         <strong class="q-next-name">${escapeHTML(head.patient_name || "مريض")}</strong>
-        <span class="q-next-meta">${escapeHTML(clinicSlotLabel(head.scheduled_at))} · ${escapeHTML(statusLabel(head.status))}${head.priority_newborn ? " · حديث ولادة" : ""}</span>
-        ${step ? `<button class="q-next-btn" type="button" data-action="q-next" data-order-id="${escapeHTML(head.id)}" data-status="${step[0]}">التالي</button>
-        <span class="q-next-hint">${escapeHTML(step[1])}</span>` : ""}
-      </div>` : '<div class="empty-state"><strong>مفيش حد في الطابور دلوقتي</strong></div>'}
-      <div class="section-heading"><div><h2>الطابور</h2></div><span class="section-aside">${rows.length}</span></div>
-      <div class="q-list">${list || '<div class="empty-state"><strong>مفيش مواعيد النهارده</strong></div>'}</div>
+        <span class="q-next-meta">واقف من ${escapeHTML(clinicSlotLabel(head.arrived_at))}${head.priority_newborn ? " · حديث ولادة" : ""}</span>
+        <button class="q-next-btn" type="button" data-action="q-call">نادي</button>
+        <span class="q-next-hint">${head.status === "in_progress" ? "بينادي نفس المريض تاني" : "بينادي اللي واقف اللي عليه الدور"}</span>
+      </div>` : `<div class="empty-state"><strong>مفيش حد واقف في الطابور دلوقتي</strong><p>اللي يحجز ويوصل هيتحط هنا لوحده.</p></div>`}
+      <div class="section-heading"><div><h2>في الطابور</h2></div><span class="section-aside">${waiting.length}</span></div>
+      <div class="q-list">${waitingRows || '<p class="tracking-empty">مفيش حد واقف لسه. دوست «وصلت» على أي حاجز وهو بيدخل الطابور.</p>'}</div>
+      <div class="section-heading"><div><h2>متوقعين النهارده</h2></div><span class="section-aside">${expected.length}</span></div>
+      <div class="q-list">${expectedRows || '<p class="tracking-empty">مفيش حجوزات لسه مجاتش النهارده.</p>'}</div>
+      <p class="q-expected-note">الحاجز اللي لسه مجاش مش في الطابور. أول ما تدوسي «وصلت» بيدخل آخر الطابور، ولو حديث ولادة بيطلع فوق.</p>
+      ${walkin}
+      ${done.length ? `<p class="q-done-line">${done.length} خلصوا النهارده · أطول انتظار ${longest} دقيقة</p>` : ""}
     </section>`;
 }
 
@@ -6112,14 +6152,54 @@ root.addEventListener("click", async (event) => {
       render();
       return;
     }
-    if (action === "q-next") {
+    if (action === "pat-arrive") {
       const orderId = button.dataset.orderId || "";
-      const to = button.dataset.status || "";
-      if (!orderId || !to) throw new Error("الزيارة مش محددة.");
+      if (!orderId) throw new Error("الزيارة مش محددة.");
       await runWithBusyState(state, async () => {
-        await dataApi.clinicStaffSetStatus(orderId, to);
+        await dataApi.clinicPatientArrive(orderId);
+        state.orderTracking = await loadOrderTracking(orderId);
+        showToast("سجلنا وصولك — السكرتيرة شايفاك.", "success");
+      });
+      render();
+      return;
+    }
+    if (action === "q-call") {
+      await runWithBusyState(state, async () => {
+        const called = await dataApi.clinicStaffCallNext();
+        await loadClinicQueue();
+        const name = Array.isArray(called) ? called[0]?.patient_name : called?.patient_name;
+        showToast(name ? `بينادي: ${name}` : "بينادي اللي عليه الدور.", "success");
+      });
+      render();
+      return;
+    }
+    if (action === "q-arrive") {
+      const orderId = button.dataset.orderId || "";
+      if (!orderId) throw new Error("الزيارة مش محددة.");
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicStaffArrive(orderId);
         await loadClinicQueue();
       });
+      render();
+      return;
+    }
+    if (action === "q-done") {
+      const orderId = button.dataset.orderId || "";
+      if (!orderId) throw new Error("الزيارة مش محددة.");
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicStaffSetStatus(orderId, "done");
+        await loadClinicQueue();
+      });
+      render();
+      return;
+    }
+    if (action === "walkin-open") {
+      state.walkinOpen = true;
+      render();
+      return;
+    }
+    if (action === "walkin-cancel") {
+      state.walkinOpen = false;
       render();
       return;
     }
@@ -8361,6 +8441,19 @@ root.addEventListener("submit", async (event) => {
       state.staffInviteCode = String(code || "");
       render();
       showToast("الكود جاهز — ابعته للسكرتيرة.", "success");
+      return;
+    }
+    if (form.dataset.form === "walkin-add") {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const name = String(values.name || "").trim();
+      if (name.length < 2) throw new Error("اكتب اسم المريض.");
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicStaffAddWalkin(name, String(values.phone || "").trim(), Boolean(values.newborn));
+        state.walkinOpen = false;
+        await loadClinicQueue();
+      });
+      render();
+      showToast("اتضاف آخر الطابور.", "success");
       return;
     }
     if (form.dataset.form === "staff-join") {

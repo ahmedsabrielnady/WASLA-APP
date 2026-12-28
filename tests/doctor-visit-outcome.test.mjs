@@ -11,9 +11,10 @@ test("doctor gets a visit-outcome control on a started clinic visit", () => {
   assert.match(renderProviderView({ ...base, orders: [visit] }), /data-action="doctor-record-visit-outcome"/);
 });
 
-test("no visit-outcome control before the visit starts or after it ends", () => {
+test("no visit-outcome control before the visit starts, and a finished visit keeps it", () => {
   assert.doesNotMatch(renderProviderView({ ...base, orders: [{ ...visit, status: "confirmed" }] }), /doctor-record-visit-outcome/);
-  assert.doesNotMatch(renderProviderView({ ...base, orders: [{ ...visit, status: "done" }] }), /doctor-record-visit-outcome/);
+  // Finishing the visit records «لا إجراءات» in one tap; the doctor can still add procedures afterwards.
+  assert.match(renderProviderView({ ...base, orders: [{ ...visit, status: "done" }] }), /doctor-record-visit-outcome/);
 });
 
 test("the control is an explicit statement, not a silent bypass", () => {

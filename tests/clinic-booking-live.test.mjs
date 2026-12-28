@@ -43,7 +43,8 @@ test("booking and appointment status are open to signed-in users only, never ano
 
 test("the queue number is only read through the owner's tracking call", () => {
   assert.match(api, /rpc\/my_order_tracking|my_order_tracking/);
-  assert.match(main, /tracking\.sector === "clinic" && tracking\.scheduled_at && Number\.isFinite\(Number\(tracking\.queue_position\)\)/);
+  assert.match(main, /tracking\.queue_arrived = Boolean\(q\.arrived\)/);
+  assert.match(main, /tracking\.queue_arrived && Number\.isFinite\(Number\(tracking\.queue_position\)\)/);
 });
 
 test("there is no payment step on the clinic path", () => {
