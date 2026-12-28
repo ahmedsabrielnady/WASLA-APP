@@ -191,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 180;
+export const BUILD_ID = 181;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1546,6 +1546,41 @@ async function loadSessionLinks() {
   try { state.sessionLinks = await dataApi.getSessionLinks(); } catch { state.sessionLinks = {}; }
 }
 
+// A clinic hour written the way the doctor says it: 17:30 is «5:30 م», and 00:00 is «12:00 م».
+function clinicHour12(value) {
+  const text = String(value || "").slice(0, 5);
+  const m = /^(\d{1,2}):(\d{2})$/.exec(text);
+  if (!m) return text;
+  let h = Number(m[1]);
+  const suffix = h >= 12 ? "م" : "ص";
+  h %= 12; if (h === 0) h = 12;
+  return `${h}:${m[2]} ${suffix}`;
+}
+
+function clinicHoursLine(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return "";
+  const groups = [];
+  for (const row of list) {
+    const start = String(row.start || row.start_time || "").slice(0, 5);
+    const end = String(row.end || row.end_time || "").slice(0, 5);
+    if (!start || !end) continue;
+    const key = `${start}-${end}`;
+    const found = groups.find((g) => g.key === key);
+    if (found) found.days.push(Number(row.weekday));
+    else groups.push({ key, start, end, days: [Number(row.weekday)] });
+  }
+  return groups.slice(0, 2).map((g) => {
+    const days = [...new Set(g.days)].sort((a, b) => a - b);
+    const label = days.length === 7
+      ? "كل يوم"
+      : days.length > 2 && days[days.length - 1] - days[0] === days.length - 1
+        ? `${WEEKDAYS_AR[days[0]]}–${WEEKDAYS_AR[days[days.length - 1]]}`
+        : days.map((d) => WEEKDAYS_AR[d]).filter(Boolean).join("، ");
+    return `${label} · من ${clinicHour12(g.start)} لـ ${clinicHour12(g.end)}`;
+  }).join(" | ");
+}
+
 // The clinic's own page: one link a doctor can open on his phone. It says what the clinic is, when it
 // opens, and the free times — the fee is only shown when the doctor actually set one. A preview clinic
 // says so in one quiet line, because the page is his to look at before anyone else does.
@@ -1561,7 +1596,7 @@ function doctorPageView() {
     return `<section class="pg doctor-page"><div class="empty-state"><strong>الصفحة دي مش موجودة</strong>
       <p>اتأكد من اللينك اللي وصلك.</p><a class="btn btn-primary" href="/">رجوع لوصلة</a></div></section>`;
   }
-  const hours = weeklyHoursText(d.hours);
+  const hours = clinicHoursLine(d.hours);
   const fee = d.clinic_fee_egp !== null && Number.isFinite(Number(d.clinic_fee_egp)) && Number(d.clinic_fee_egp) > 0
     ? formatEGP(d.clinic_fee_egp) : "";
   const slotOptions = state.clinicSlots.length
