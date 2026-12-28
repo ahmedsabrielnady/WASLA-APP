@@ -193,7 +193,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 194;
+export const BUILD_ID = 195;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1602,7 +1602,9 @@ function clinicCalendarHtml() {
   const [y, m] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  const monthLabel = new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  // Arabic month name with Latin digits: the year in Arabic-Indic digits flips inside an RTL line.
+  const monthName = new Intl.DateTimeFormat("ar-EG", { month: "long", timeZone: "Africa/Cairo" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  const monthLabel = `${monthName} ${y}`;
   const canBack = month > today.slice(0, 7);
   let cells = "";
   for (let i = 0; i < firstDow; i += 1) cells += '<span class="cal-blank"></span>';
@@ -1627,7 +1629,7 @@ function clinicCalendarHtml() {
 function clinicSlotsHtml() {
   const slots = state.clinicSlots || [];
   if (!slots.length) return '<p class="geo-hint">مفيش مواعيد متاحة في اليوم ده. جرّب يوم تاني.</p>';
-  const groups = [{ label: "من ٥:٣٠ لـ ٨", from: 0, to: 8 }, { label: "من ٨ لـ ١٢", from: 8, to: 24 }];
+  const groups = [{ label: "قبل ٨", from: 0, to: 20 }, { label: "من ٨ لـ ١٢", from: 20, to: 24 }];
   const byHour = (slot) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hour12: false }).format(new Date(slot)));
   return groups.map((g) => {
     const list = slots.filter((slot) => { const h = byHour(slot); return h >= g.from && h < g.to; });
