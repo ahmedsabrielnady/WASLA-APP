@@ -194,7 +194,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 198;
+export const BUILD_ID = 199;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1037,6 +1037,38 @@ function storeTrackCard(order, tracking, events) {
       ${hasTotal ? `<div class="ts-row is-total"><span>الإجمالي</span><strong>${escapeHTML(formatEGP(total))}</strong></div>` : ""}
     </div>
     <p class="track-note">هنقولك أول ما يتحرك، مش هنزعجك كل دقيقة.</p>`;
+}
+
+// One read of an order's tracking plus, for a clinic visit, the live place in today's queue.
+async function loadOrderTracking(orderId) {
+  const tracking = await dataApi.getMyOrderTracking(orderId);
+  if (tracking && tracking.sector === "clinic" && tracking.scheduled_at) {
+    try {
+      const q = await dataApi.clinicQueue(orderId);
+      if (q) {
+        tracking.queue_position = q.queue_position;
+        tracking.ahead_count = q.ahead_count;
+        tracking.queue_total = q.queue_total;
+      }
+    } catch { /* the queue line simply stays hidden */ }
+  }
+  return tracking;
+}
+
+// The queue moves while the patient is looking at it, so the panel refreshes itself every half minute.
+let queuePollTimer = null;
+function stopQueuePolling() {
+  if (queuePollTimer) { clearInterval(queuePollTimer); queuePollTimer = null; }
+}
+function startQueuePolling(orderId) {
+  stopQueuePolling();
+  queuePollTimer = setInterval(async () => {
+    if (state.view !== "orders" || state.trackingOrderId !== orderId) { stopQueuePolling(); return; }
+    try {
+      const fresh = await loadOrderTracking(orderId);
+      if (state.trackingOrderId === orderId && fresh) { state.orderTracking = fresh; render(); }
+    } catch { /* a failed poll keeps the last known number on screen */ }
+  }, 30000);
 }
 
 function orderTrackingPanel(order) {
@@ -6488,11 +6520,12 @@ root.addEventListener("click", async (event) => {
       state.orderTracking = null;
       render();
       try {
-        state.orderTracking = await dataApi.getMyOrderTracking(orderId);
+        state.orderTracking = await loadOrderTracking(orderId);
       } finally {
         state.trackingLoadingId = "";
         render();
       }
+      startQueuePolling(orderId);
       const card = document.getElementById(`order-${orderId}`);
       if (card) {
         card.style.scrollMarginTop = "110px";
@@ -6505,7 +6538,7 @@ root.addEventListener("click", async (event) => {
       if (state.trackingOrderId === orderId) {
         state.trackingOrderId = "";
         state.orderTracking = null;
-
+        stopQueuePolling();
         render();
         return;
       }
@@ -6514,11 +6547,12 @@ root.addEventListener("click", async (event) => {
       state.orderTracking = null;
       render();
       try {
-        state.orderTracking = await dataApi.getMyOrderTracking(orderId);
+        state.orderTracking = await loadOrderTracking(orderId);
       } finally {
         state.trackingLoadingId = "";
         render();
       }
+      startQueuePolling(orderId);
     } else if (action === "respond-quote") {
       if (!state.user?.id) throw new Error("سجل الدخول للرد على عرض السعر.");
       if (CONFIG.isPublicPreview) throw new Error("الرد على عروض الأسعار متوقف في نسخة المعاينة.");

@@ -2081,6 +2081,14 @@ export const dataApi = {
     return saveSession(result);
   },
 
+  // Where the patient stands in today's queue at this doctor: a number, and how many are ahead.
+  async clinicQueue(orderId) {
+    const session = await getValidSession();
+    if (!session?.access_token || !orderId) return null;
+    const rows = await request("/rest/v1/rpc/clinic_queue", { method: "POST", token: session.access_token, body: { p_order: orderId } });
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  },
+
   async getProviderContact(userId) {
     if (!userId) return null;
     const session = await getValidSession();
