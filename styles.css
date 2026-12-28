@@ -1447,6 +1447,18 @@ section[hidden] { display: none !important; }
 .sector-hero .hero-actions { margin: 0; }
 .sector-hero .btn-primary { background: #fff; color: var(--ds-ink); border-color: #fff; }
 .doctor-list { display: grid; gap: 14px; margin-bottom: 22px; }
+/* The clinic page behind /c/<slug>: one link the doctor opens, so it reads top-down on a phone. */
+.doctor-page { text-align: start; justify-items: stretch; }
+.doctor-page-head { display: grid; gap: 6px; padding: 18px 16px; border-radius: var(--r-lg); background: #fff; border: 1px solid var(--ds-line); box-shadow: var(--ds-shadow-s); }
+.doctor-page-head .hero-kicker { color: var(--brand, #0e7a4a); }
+.doctor-page-head h1 { font-size: 24px; font-weight: 800; margin: 0; }
+.doctor-page-head .doctor-spec { margin: 0; font-size: 14px; color: var(--ds-muted); }
+.doctor-page-head .doctor-fee { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-ink); }
+.doctor-preview-note { margin: 4px 0 0; font-size: 12.5px; color: var(--ds-muted); background: #f4f6f4; border: 1px solid var(--ds-line); border-radius: var(--r-md); padding: 8px 10px; }
+.doctor-page form { text-align: start; }
+html[data-theme=dark] .doctor-page-head { background: #1c2622; border-color: #2b3a33; }
+html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: #2b3a33; color: #aab4af; }
+
 .doctor-card { display: flex; gap: 14px; align-items: flex-start; background: #fff; border: 1px solid var(--ds-line); border-radius: var(--r-lg); padding: 16px; box-shadow: var(--ds-shadow-s); }
 .doctor-avatar { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: color-mix(in srgb, var(--th) 12%, #fff); color: var(--th); }
 .doctor-avatar svg { width: 28px; height: 28px; }

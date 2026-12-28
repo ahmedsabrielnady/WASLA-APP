@@ -2067,6 +2067,16 @@ export const dataApi = {
   },
 
   // One teacher's page, read by anyone with the link. Rating numbers are whatever the database really has.
+  // The clinic page behind /c/<slug>: the clinic name, the doctor, the week and the fee, plus whether it
+  // is still a preview. The function is granted to anon because the page is opened before anyone signs in.
+  async getDoctorPage(slug) {
+    const clean = String(slug || "").trim().toLowerCase();
+    if (!/^[a-z0-9-]{2,60}$/.test(clean)) return null;
+    const rows = await request("/rest/v1/rpc/doctor_page", {
+      method: "POST", token: null, body: { p_slug: clean }
+    });
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  },
   async getTeacherPage(slug) {
     const clean = String(slug || "").trim();
     // The page view carries the price and the honest rating. It is the first choice whenever it answers.

@@ -11,6 +11,8 @@ export function routeForState(state) {
   if (state.view === "store" && state.store && state.store.slug) return "/?store=" + encodeURIComponent(state.store.slug);
   // A teacher's page keeps the address it was opened with, so the bar still shows the link a visitor can share.
   if (state.view === "teacher" && state.teacherSlug) return "/t/" + encodeURIComponent(state.teacherSlug);
+  // A clinic page keeps its own address too: it is the link the doctor opens.
+  if (state.view === "doctor" && state.doctorSlug) return "/c/" + encodeURIComponent(state.doctorSlug);
   if (state.view === "sector" && state.activeSector) {
     const base = "/sector/" + encodeURIComponent(state.activeSector);
     const term = String(state.search || "").trim();
@@ -38,6 +40,9 @@ export function parseRoute(pathname, search) {
       search: String(params.get("q") || "").slice(0, 80)
     };
   }
+  // A clinic's page: one short link, opened by the doctor himself.
+  const doctor = path.match(/^\/c\/([a-z0-9-]{2,60})$/);
+  if (doctor) return { view: "doctor", doctor: doctor[1] };
   // A teacher's page, short enough to paste into a WhatsApp status.
   const teacher = path.match(/^\/t\/([a-z0-9-]{4,24})$/);
   if (teacher) return { view: "teacher", teacher: teacher[1] };

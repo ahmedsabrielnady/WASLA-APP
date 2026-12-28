@@ -96,6 +96,10 @@ const state = {
   clinicSpec: "",
   clinicDay: "",
   clinicSlots: [],
+  doctorSlug: "",
+  doctorPage: null,
+  doctorLoading: false,
+  doctorRetried: false,
   products: null,
   homeTop: null,
   serviceNames: new Map(),
@@ -187,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 178;
+export const BUILD_ID = 179;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1540,6 +1544,66 @@ function safeMeetingUrl(value) {
 
 async function loadSessionLinks() {
   try { state.sessionLinks = await dataApi.getSessionLinks(); } catch { state.sessionLinks = {}; }
+}
+
+// The clinic's own page: one link a doctor can open on his phone. It says what the clinic is, when it
+// opens, and the free times — the fee is only shown when the doctor actually set one. A preview clinic
+// says so in one quiet line, because the page is his to look at before anyone else does.
+function doctorPageView() {
+  if (state.doctorLoading) return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
+  const d = state.doctorPage;
+  if (!d) {
+    if (state.doctorSlug && !state.doctorRetried) {
+      state.doctorRetried = true;
+      setTimeout(() => { if (state.view === "doctor" && !state.doctorPage) applyRoute({ view: "doctor", doctor: state.doctorSlug }); }, 700);
+      return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
+    }
+    return `<section class="pg doctor-page"><div class="empty-state"><strong>الصفحة دي مش موجودة</strong>
+      <p>اتأكد من اللينك اللي وصلك.</p><a class="btn btn-primary" href="/">رجوع لوصلة</a></div></section>`;
+  }
+  const hours = weeklyHoursText(d.hours);
+  const fee = d.clinic_fee_egp !== null && Number.isFinite(Number(d.clinic_fee_egp)) && Number(d.clinic_fee_egp) > 0
+    ? formatEGP(d.clinic_fee_egp) : "";
+  const slotOptions = state.clinicSlots.length
+    ? state.clinicSlots.map((slot) => `<option value="${escapeHTML(slot)}">${escapeHTML(new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" }).format(new Date(slot)))}</option>`).join("")
+    : "";
+  const previewNote = d.preview_only
+    ? '<p class="doctor-preview-note">دي صفحة العيادة قبل النشر. مش ظاهرة في دليل العيادات ولا في البحث، وبتتفتح باللينك ده بس.</p>'
+    : "";
+  return `
+    <section class="pg doctor-page" data-theme="clinic">
+      <div class="doctor-page-head">
+        <span class="hero-kicker">${escapeHTML(d.clinic_name || "عيادة")}</span>
+        <h1>${escapeHTML(d.display_name)}</h1>
+        <p class="doctor-spec">${escapeHTML(d.specialty || "طبيب")}${d.area ? ` · ${escapeHTML(d.area)}` : ""}</p>
+        <p class="doctor-hours">${hours ? escapeHTML(hours) : "مواعيد العيادة لسه مش منشورة"}</p>
+        <p class="doctor-fee">${fee ? `الكشف ${escapeHTML(fee)} — الدفع في العيادة` : "الدفع في العيادة"}</p>
+        ${previewNote}
+      </div>
+      <div class="section-heading" id="clinic-form"><div><span class="eyebrow">الحجز</span><h2>احجز ميعادك</h2></div></div>
+      <p>اختار اليوم والموعد. الموعد بيتأكد من العيادة، ومفيش أي دفع جوه وصلة.</p>
+      <form data-form="clinic-book" novalidate>
+        <input type="hidden" name="doctor" value="${escapeHTML(d.id)}">
+        <label>اليوم<select name="day" data-clinic-pick="day" required>${cairoDayOptions(state.clinicDay)}</select></label>
+        <label>الموعد<select name="slot" required>
+          <option value="">${state.clinicSlots.length ? "اختر الموعد" : "لا توجد مواعيد متاحة في اليوم ده"}</option>
+          ${slotOptions}
+        </select></label>
+        <fieldset class="intake-box">
+          <legend>قبل الكشف (اختياري)</legend>
+          <label>اكتب شكواك<textarea name="complaint" rows="3" maxlength="1000" placeholder="مثلًا: سخونية من يومين وكحة"></textarea></label>
+          <div class="intake-files">
+            <input type="file" id="doctor-intake-images" name="intake_images" accept="image/*" multiple data-intake-files class="intake-file-input">
+            <label for="doctor-intake-images" class="btn btn-outline btn-small">اختار صور (لحد ٣)</label>
+            <span class="intake-file-names" data-intake-names></span>
+          </div>
+          <label class="check-row"><input type="checkbox" name="intake_consent"><span>الشكوى والصور بيشوفها الدكتور اللي حجزت عنده بس، وبتتحذف بعد ٣٠ يوم من انتهاء الحجز.</span></label>
+        </fieldset>
+        <label class="check-row"><input type="checkbox" name="terms" required><span>أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span></label>
+        <label class="check-row"><input type="checkbox" name="privacy" required><span>أوافق على <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>
+        <button class="btn btn-primary" type="submit" ${state.busy ? "disabled" : ""}>احجز الموعد</button>
+      </form>
+    </section>`;
 }
 
 // The teacher's own page: the one link he can put in a WhatsApp status. «حضوري في شبين» comes first because
@@ -4401,6 +4465,24 @@ function applyRoute(route) {
     state.activeSector = route.sector || "";
     state.search = route.search || "";
     prefetchCustomerData();
+  } else if (route.view === "doctor") {
+    state.view = "doctor";
+    state.doctorSlug = String(route.doctor || "");
+    state.doctorPage = null;
+    state.doctorLoading = true;
+    state.clinicDoctorId = "";
+    state.clinicDay = cairoDay(0);
+    state.clinicSlots = [];
+    dataApi.getDoctorPage(state.doctorSlug).then((row) => {
+      if (state.doctorSlug !== String(route.doctor || "")) return;
+      state.doctorPage = row;
+      state.doctorLoading = false;
+      if (row) {
+        state.clinicDoctorId = row.id;
+        loadClinicSlots().then(() => { if (state.view === "doctor") render(); }).catch(() => {});
+      }
+      if (state.view === "doctor") { render(); syncUrl(); } else renderIfIdle();
+    }).catch(() => { state.doctorLoading = false; if (state.view === "doctor") render(); else renderIfIdle(); });
   } else if (route.view === "teacher") {
     state.view = "teacher";
     state.teacherSlug = String(route.teacher || "");
@@ -4553,6 +4635,7 @@ function render() {
     : state.view === "support" ? supportView()
     : state.view === "join" ? joinView()
     : state.view === "teacher" ? teacherPageView()
+    : state.view === "doctor" ? doctorPageView()
     : state.view === "notfound" ? notFoundView()
     : state.view === "roadmap" && canSeeRoadmap() ? roadmapView()
     : homeView();
