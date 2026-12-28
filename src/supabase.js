@@ -2069,6 +2069,14 @@ export const dataApi = {
   // One teacher's page, read by anyone with the link. Rating numbers are whatever the database really has.
   // The clinic page behind /c/<slug>: the clinic name, the doctor, the week and the fee, plus whether it
   // is still a preview. The function is granted to anon because the page is opened before anyone signs in.
+  // The clinic's own address and number, for the printed sheet. Read straight from the provider row the
+  // doctor owns; a clinic that has not filled them in prints nothing rather than something invented.
+  async getProviderContact(userId) {
+    if (!userId) return null;
+    const rows = await request(`/rest/v1/providers?${new URLSearchParams({ select: "address,phone", user_id: `eq.${userId}`, limit: "1" })}`);
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  },
+
   async getDoctorPage(slug) {
     const clean = String(slug || "").trim().toLowerCase();
     if (!/^[a-z0-9-]{2,60}$/.test(clean)) return null;

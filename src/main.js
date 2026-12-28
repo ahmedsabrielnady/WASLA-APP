@@ -191,7 +191,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 190;
+export const BUILD_ID = 191;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1586,9 +1586,9 @@ function clinicHoursLine(rows) {
 // says so in one quiet line, because the page is his to look at before anyone else does.
 // The sheet carries the clinic's address and number when the doctor's own record has them: a pharmacist
 // needs a place and a phone to call, and they are never invented — empty stays empty.
-function withClinicContact(data) {
+function withClinicContact(data, contact) {
   if (!data) return data;
-  const p = state.providerRecord || {};
+  const p = contact || state.providerRecord || {};
   return { ...data, clinic_address: data.clinic_address || p.address || "", clinic_phone: data.clinic_phone || p.phone || "" };
 }
 
@@ -6082,10 +6082,11 @@ root.addEventListener("click", async (event) => {
       await runWithBusyState(state, async () => {
         const id = await dataApi.doctorPrescriptionSave(orderId, rxDraft.lines);
         const data = await dataApi.prescriptionGet(id);
+        const contact = await dataApi.getProviderContact(state.user?.id).catch(() => null);
         resetRxDraft();
         state.modal = null;
         render();
-        openRxSheet(withClinicContact(data));
+        openRxSheet(withClinicContact(data, contact));
         showToast("الروشتة اتحفظت.", "success");
       });
     }
@@ -6093,7 +6094,8 @@ root.addEventListener("click", async (event) => {
       const id = root.querySelector('[data-action="rx-open-patient"]')?.dataset.rx || "";
       if (!id) throw new Error("الروشتة مش محددة.");
       const data = await dataApi.prescriptionGet(id);
-      openRxSheet(withClinicContact(data));
+      const contact = await dataApi.getProviderContact(state.user?.id).catch(() => null);
+      openRxSheet(withClinicContact(data, contact));
     }
     else if (action === "rx-print-close") {
       closeRxSheet();
