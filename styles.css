@@ -1463,6 +1463,9 @@ section[hidden] { display: none !important; }
 .doctor-page { max-width: 100%; overflow-x: hidden; }
 .doctor-page form, .doctor-page form label, .doctor-page form fieldset { max-width: 100%; box-sizing: border-box; }
 .doctor-page form select, .doctor-page form textarea, .doctor-page form input[type="text"], .doctor-page form input[type="tel"], .doctor-page form input[type="email"] { width: 100%; max-width: 100%; box-sizing: border-box; direction: rtl; text-align: right; }
+.doctor-page form select { height: 48px; min-height: 48px; padding: 0 12px; border: 1px solid var(--ds-line); border-radius: 12px; background: #fff; color: var(--ds-ink); font-size: 15px; font-weight: 600; appearance: auto; }
+.doctor-page form textarea { padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 12px; font-size: 15px; }
+html[data-theme=dark] .doctor-page form select, html[data-theme=dark] .doctor-page form textarea { background: #1c2622; color: #e8efeb; border-color: #2b3a33; }
 .doctor-page form label { font-weight: 700; font-size: 14px; }
 html[data-theme=dark] .doctor-page-head { background: #1c2622; border-color: #2b3a33; }
 html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: #2b3a33; color: #aab4af; }
