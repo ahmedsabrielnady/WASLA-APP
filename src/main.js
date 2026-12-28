@@ -102,6 +102,7 @@ const state = {
   doctorRetried: false,
   calMonth: "",
   pickedSlot: "",
+  openHour: "",
   products: null,
   homeTop: null,
   serviceNames: new Map(),
@@ -193,7 +194,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 196;
+export const BUILD_ID = 197;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1625,18 +1626,31 @@ function clinicCalendarHtml() {
   </div>`;
 }
 
-// The day's free times as tappable squares, grouped by the evening they belong to.
+// The day's free times, folded by the hour. A five-minute visit fills seventy-eight slots in a day,
+// and seventy-eight squares on a phone is a page nobody reads: one line per hour, opened on tap.
 function clinicSlotsHtml() {
   const slots = state.clinicSlots || [];
   if (!slots.length) return '<p class="geo-hint">مفيش مواعيد متاحة في اليوم ده. جرّب يوم تاني.</p>';
-  const groups = [{ label: "قبل ٨", from: 0, to: 20 }, { label: "من ٨ لـ ١٢", from: 20, to: 24 }];
-  const byHour = (slot) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hour12: false }).format(new Date(slot)));
-  return groups.map((g) => {
-    const list = slots.filter((slot) => { const h = byHour(slot); return h >= g.from && h < g.to; });
-    if (!list.length) return "";
-    return `<div class="slot-group"><span class="slot-group-label">${g.label}</span><div class="slot-grid">${
-      list.map((slot) => `<button type="button" class="slot${state.pickedSlot === slot ? " is-active" : ""}" data-action="pick-slot" data-slot="${escapeHTML(slot)}">${clinicSlotLabel(slot)}</button>`).join("")
-    }</div></div>`;
+  const hourOf = (iso) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hour12: false }).format(new Date(iso)));
+  const hours = [];
+  for (const slot of slots) {
+    const h = hourOf(slot);
+    const found = hours.find((x) => x.hour === h);
+    if (found) found.slots.push(slot);
+    else hours.push({ hour: h, slots: [slot] });
+  }
+  // The first hour opens on its own, so the patient sees times without an extra tap.
+  const openHour = state.openHour === "" || state.openHour === undefined ? hours[0].hour : state.openHour;
+  return hours.map((group) => {
+    const open = group.hour === openHour;
+    const last = group.slots[group.slots.length - 1];
+    const range = `${clinicSlotLabel(group.slots[0]).replace(/ (ص|م)$/, "")} – ${clinicSlotLabel(last)}`;
+    return `<div class="slot-hour${open ? " is-open" : ""}">
+      <button type="button" class="slot-hour-head" data-action="slot-hour" data-hour="${group.hour}">
+        <span>${escapeHTML(range)}</span><em>${group.slots.length} ميعاد</em>
+      </button>
+      ${open ? `<div class="slot-grid">${group.slots.map((slot) => `<button type="button" class="slot${state.pickedSlot === slot ? " is-active" : ""}" data-action="pick-slot" data-slot="${escapeHTML(slot)}">${clinicSlotLabel(slot).replace(/ (ص|م)$/, "")}</button>`).join("")}</div>` : ""}
+    </div>`;
   }).join("");
 }
 
@@ -4577,6 +4591,7 @@ function applyRoute(route) {
     state.clinicSlots = [];
     state.pickedSlot = "";
     state.calMonth = "";
+    state.openHour = "";
     dataApi.getDoctorPage(state.doctorSlug).then((row) => {
       if (state.doctorSlug !== String(route.doctor || "")) return;
       state.doctorPage = row;
@@ -5958,6 +5973,12 @@ root.addEventListener("click", async (event) => {
       const label = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
       if (label < today.slice(0, 7)) return;
       state.calMonth = label;
+      render();
+      return;
+    }
+    if (action === "slot-hour") {
+      const hour = Number(button.dataset.hour);
+      state.openHour = state.openHour === hour ? -1 : hour;
       render();
       return;
     }
