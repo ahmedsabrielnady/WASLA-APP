@@ -1494,6 +1494,15 @@ section[hidden] { display: none !important; }
 .tracking-arrive p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ds-muted); }
 html[data-theme=dark] .q-row-expected, html[data-theme=dark] .q-walkin-form, html[data-theme=dark] .tracking-arrive { background: #1c2622; border-color: #2b3a33; }
 html[data-theme=dark] .q-walkin-open { background: #1c2622; color: #e8efeb; border-color: #2b3a33; }
+/* The merchant's own shelf: a photo he takes with his phone, and one form that stays open. */
+.product-add-form { display: grid; gap: 10px; }
+.product-add-more { border: 1px dashed var(--ds-line); border-radius: 12px; padding: 8px 10px; }
+.product-add-more summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--ds-muted); }
+.product-add-form input[type="file"], .product-photo-row input[type="file"] { font-size: 13px; }
+.product-photo-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.product-thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; border: 1px solid var(--ds-line); background: #f4f6f4; flex: 0 0 auto; }
+.product-thumb.is-empty { display: grid; place-items: center; font-size: 11px; color: var(--ds-muted); text-align: center; }
+.product-photo-row form { flex: 1; display: grid; gap: 6px; }
 .staff-code { font-size: 15px; margin: 8px 0 0; }
 .staff-code strong { font-size: 22px; letter-spacing: 3px; }
 html[data-theme=dark] .q-row, html[data-theme=dark] .q-stats div { background: #1c2622; border-color: #2b3a33; }

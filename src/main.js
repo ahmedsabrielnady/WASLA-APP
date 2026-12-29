@@ -199,7 +199,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 203;
+export const BUILD_ID = 204;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2601,6 +2601,13 @@ function merchantProductsSection() {
   const rows = pagedRows("merchantProducts", shownList, (p) => `
     <article class="order-card">
       <div class="order-card-top"><strong>${escapeHTML(p.name)}</strong><span class="status-pill">${!p.active ? "مخفي" : (Number(p.stock) <= 0 ? "نفد · مخفي عن العملاء" : "ظاهر للعملاء")}</span></div>
+      <div class="product-photo-row">
+        ${p.image_url ? `<img class="product-thumb" src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" loading="lazy" decoding="async">` : '<span class="product-thumb is-empty">مفيش صورة</span>'}
+        <form data-form="product-photo" data-product-id="${escapeHTML(p.id)}" novalidate>
+          <label>${p.image_url ? "غيّر الصورة" : "صوّر الصنف"}<input name="photo" type="file" accept="image/*" capture="environment"></label>
+          <button class="btn btn-outline btn-small" type="submit" ${disabled}>ارفع الصورة</button>
+        </form>
+      </div>
       <div class="order-meta"><span>${escapeHTML(productGroupLabel(productGroupKey(p)))} · المخزون ${escapeHTML(isWeightProduct(p) ? formatWeight(p.stock) : p.stock)}</span><strong>${escapeHTML(formatEGP(p.price_egp))}${isWeightProduct(p) ? " / كجم" : ""}</strong></div>
       <form data-form="product-edit" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>الاسم<input name="name" maxlength="120" value="${escapeHTML(p.name)}" required></label>
@@ -2615,7 +2622,7 @@ function merchantProductsSection() {
       </form>
       <form data-form="product-stock" data-product-id="${escapeHTML(p.id)}" ${isWeightProduct(p) ? 'data-weight="1"' : ""} novalidate>
         ${isWeightProduct(p) ? `<label>المخزون بالكيلو<input type="number" name="stock" min="0" max="1000" step="0.25" value="${escapeHTML(String(Number(p.stock) / 1000))}" required></label>` : hasVariantStock(p) ? `<p class="muted">المخزون (${escapeHTML(String(p.stock))}) محسوب من مخزون كل خيار. عدّله من خيارات العميل تحت.</p>` : `<label>المخزون<input type="number" name="stock" min="0" max="10000" value="${escapeHTML(p.stock)}" required></label>`}
-        <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ المخزون</button><button class="btn btn-outline btn-small" type="button" data-action="toggle-product" data-product-id="${escapeHTML(p.id)}" data-active="${p.active ? "no" : "yes"}" ${disabled}>${p.active ? "إخفاء" : "إظهار"}</button></div>
+        <div class="order-card-actions"><button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ المخزون</button><button class="btn btn-outline btn-small" type="button" data-action="toggle-product" data-product-id="${escapeHTML(p.id)}" data-active="${p.active ? "no" : "yes"}" ${disabled}>${p.active ? "إخفاء" : "متاح للبيع"}</button></div>
       </form>
       <form data-form="product-sale" data-product-id="${escapeHTML(p.id)}" novalidate>
         <label>طريقة البيع<select name="soldBy"><option value="unit" ${isWeightProduct(p) ? "" : "selected"}>بالقطعة</option><option value="weight" ${isWeightProduct(p) ? "selected" : ""}>بالوزن (السعر للكيلو)</option></select></label>
@@ -2647,12 +2654,16 @@ function merchantProductsSection() {
         <button class="btn btn-outline btn-small" type="submit" ${disabled}>حفظ طريقة التوصيل</button>
       </form>
       ${productImportCard(disabled)}
-      <form data-form="product-add" novalidate>
-        <label>اسم المنتج<input name="name" maxlength="120" required></label>
-        <label>التصنيف<select name="category" required><option value="market">ماركت</option><option value="food">مطعم</option><option value="supplies">مستلزمات طبية</option></select></label>
-        <label>السعر بالجنيه<input type="number" name="price" min="1" max="100000" required></label>
-        <label>المخزون<input type="number" name="stock" min="0" max="10000" value="1" required></label>
-        <button class="btn btn-primary" type="submit" ${disabled}>أضف المنتج</button>
+      <form class="product-add-form" data-form="product-add" novalidate>
+        <p class="muted">اسم، سعر، وصورة. الباقي اختياري. الصنف بيتحفظ مخفي لحد ما تعلّمه «متاح للبيع».</p>
+        <label>اسم الصنف<input name="name" maxlength="120" required placeholder="مثال: أرز مصري ١ كيلو"></label>
+        <label>السعر بالجنيه<input name="price" type="number" min="1" max="100000" required inputmode="numeric"></label>
+        <label>صورة الصنف<input name="photo" type="file" accept="image/*" capture="environment"></label>
+        <details class="product-add-more"><summary>حاجات إضافية (اختياري)</summary>
+          <label>التصنيف<select name="category"><option value="market">ماركت</option><option value="food">مطعم</option><option value="supplies">مستلزمات طبية</option></select></label>
+          <label>المخزون<input name="stock" type="number" min="0" max="10000" value="1" inputmode="numeric"></label>
+        </details>
+        <button class="btn btn-primary" type="submit" ${disabled}>أضف الصنف</button>
       </form>
       ${merchantGroupBar(state.merchantProducts)}
       ${rows ? `<div class="orders-list">${rows}</div>` : '<p class="tracking-empty">مفيش منتجات لسه.</p>'}
@@ -7861,11 +7872,15 @@ root.addEventListener("submit", async (event) => {
     if (form.dataset.form === "product-add") {
       if (CONFIG.isPublicPreview) throw new Error("الإضافة متوقفة في نسخة المعاينة.");
       const data = new FormData(form);
+      const photo = form.querySelector('input[name="photo"]')?.files?.[0] || null;
+      const providerId = state.providerRecord?.id || "";
       await runWithBusyState(state, async () => {
         render();
-        await dataApi.saveProduct({ name: data.get("name"), category: data.get("category"), price: data.get("price"), stock: data.get("stock") });
+        const imageUrl = photo ? await dataApi.uploadProductPhoto(providerId, photo) : "";
+        await dataApi.saveProduct({ name: data.get("name"), category: data.get("category") || "market", price: data.get("price"), stock: data.get("stock") || 1, imageUrl });
         await loadHealthWork();
-        showToast("تمت إضافة المنتج.", "success");
+        // One after another: the form comes back empty and in place, so the next item is one tap away.
+        showToast("اتضاف مخفي — علّمه «متاح للبيع» لما تخلص.", "success");
       });
       render();
     }
@@ -7879,6 +7894,19 @@ root.addEventListener("submit", async (event) => {
         showToast("تم حفظ بيانات المنتج.", "success");
       });
       render();
+    }
+    if (form.dataset.form === "product-photo") {
+      const productId = form.dataset.productId || "";
+      const file = form.querySelector('input[name="photo"]')?.files?.[0] || null;
+      if (!file) throw new Error("اختار صورة الأول.");
+      await runWithBusyState(state, async () => {
+        const url = await dataApi.uploadProductPhoto(state.providerRecord?.id || "", file);
+        await dataApi.updateProduct(Number(productId), { image_url: url });
+        await loadHealthWork();
+        showToast("الصورة اتغيرت.", "success");
+      });
+      render();
+      return;
     }
     if (form.dataset.form === "product-keywords") {
       if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");

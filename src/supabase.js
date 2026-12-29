@@ -1728,6 +1728,27 @@ export const dataApi = {
     return request(`/rest/v1/products?${query}`, { token: session.access_token });
   },
 
+  // A photo from the merchant's phone camera. It goes into the public product bucket under his own
+  // provider folder, and the product keeps the public link.
+  async uploadProductPhoto(providerId, file) {
+    assertLiveWritesAllowed("رفع صورة منتج");
+    if (!providerId) throw new Error("حساب التاجر غير محدد.");
+    if (!file || !file.size) throw new Error("اختار صورة الأول.");
+    if (!/^image\//.test(String(file.type || ""))) throw new Error("الملف لازم يكون صورة.");
+    if (file.size > 5 * 1024 * 1024) throw new Error("الصورة أكبر من ٥ ميجا.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const ext = (String(file.type).split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "").slice(0, 5) || "jpg";
+    const path = `${providerId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const response = await fetch(`${API_ROOT}/storage/v1/object/product-photos/${path}`, {
+      method: "POST",
+      headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}`, "Content-Type": file.type || "image/jpeg" },
+      body: file
+    });
+    if (!response.ok) throw new Error("مقدرناش نرفع الصورة. جرّب تاني.");
+    return `${API_ROOT}/storage/v1/object/public/product-photos/${path}`;
+  },
+
   async saveProduct(values) {
     assertLiveWritesAllowed("إضافة منتج");
     const name = String(values?.name || "").trim(), price = Number(values?.price), stock = Number(values?.stock);
@@ -1739,6 +1760,13 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
     const rows = await request("/rest/v1/rpc/merchant_add_product", { method: "POST", token: session.access_token, body: { p_name: name, p_category: values.category, p_price: price, p_stock: stock } });
     if (!Array.isArray(rows) || rows.length !== 1) throw new Error("لم يتم حفظ المنتج.");
+    if (values?.imageUrl) {
+      try {
+        await request(`/rest/v1/products?${new URLSearchParams({ id: `eq.${Number(rows[0].out_id)}` })}`, {
+          method: "PATCH", token: session.access_token, headers: { Prefer: "return=representation" }, body: { image_url: String(values.imageUrl) }
+        });
+      } catch { /* the product is saved; the merchant can add the photo from the card */ }
+    }
     return rows[0];
   },
 
@@ -1786,6 +1814,11 @@ export const dataApi = {
       const stock = Number(changes.stock);
       if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) throw new Error("المخزون من 0 إلى 1000000.");
       body.stock = stock;
+    }
+    if (changes && "image_url" in changes) {
+      const url = String(changes.image_url || "").trim();
+      if (url && !/^https:\/\//.test(url)) throw new Error("رابط الصورة غير صالح.");
+      body.image_url = url || null;
     }
     if (!Object.keys(body).length) throw new Error("لا يوجد تغيير.");
     const session = await getValidSession();
