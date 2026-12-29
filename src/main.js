@@ -103,6 +103,7 @@ const state = {
   doctorRetriedFor: "",
   doctorTriesFor: "",
   doctorTries: 0,
+  doctorStartedAt: 0,
   calMonth: "",
   pickedSlot: "",
   queueRows: null,
@@ -202,7 +203,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 206;
+export const BUILD_ID = 207;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1826,7 +1827,8 @@ function doctorPageView() {
   if (state.doctorLoading) return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
   const d = state.doctorPage;
   if (!d) {
-    if (state.doctorSlug && (state.doctorLoading || (state.doctorTries || 0) < 3)) {
+    // Never a not-found while the page is still on its way: a visitor reads that as «the link is dead».
+    if (state.doctorSlug && (state.doctorLoading || (Date.now() - (state.doctorStartedAt || 0) < 10000))) {
       return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
     }
     return `<section class="pg doctor-page"><div class="empty-state"><strong>الصفحة دي مش موجودة</strong>
@@ -4785,8 +4787,11 @@ function applyRoute(route) {
     state.pickedSlot = "";
     state.calMonth = "";
     state.openHour = "";
-    // A phone on a weak signal loses the first read often enough that one attempt is not a page: the
-    // visitor waits on «بنحمّل صفحة العيادة…» and the read is retried twice before we say it is missing.
+    // A clinic link is shown to a doctor standing next to the phone, so the page must never say
+    // «مش موجودة» while it is still trying: it keeps asking for up to ten seconds, showing a loading
+    // state the whole time, and only reports a missing page after that has really run out.
+    const startedAt = Date.now();
+    state.doctorStartedAt = startedAt;
     const attempt = () => {
       state.doctorTries += 1;
       dataApi.getDoctorPage(slug).then((row) => {
@@ -4800,7 +4805,7 @@ function applyRoute(route) {
         if (state.view === "doctor") { render(); syncUrl(); } else renderIfIdle();
       }).catch(() => {
         if (state.doctorSlug !== slug) return;
-        if (state.doctorTries < 3) { setTimeout(attempt, 600 * state.doctorTries); return; }
+        if (Date.now() - startedAt < 10000) { setTimeout(attempt, 900); return; }
         state.doctorLoading = false;
         if (state.view === "doctor") render(); else renderIfIdle();
       });

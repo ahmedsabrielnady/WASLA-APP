@@ -11,9 +11,9 @@ test("opening the same clinic link twice does not throw the loaded page away", (
 
 test("a lost read is retried, and the visitor sees loading, not «مش موجودة»", () => {
   const branch = main.slice(main.indexOf('} else if (route.view === "doctor") {'), main.indexOf('} else if (route.view === "teacher") {'));
-  assert.match(branch, /state\.doctorTries < 3/);
+  assert.match(branch, /Date\.now\(\) - startedAt < 10000/);
   assert.match(branch, /setTimeout\(attempt/);
-  assert.match(main, /state\.doctorLoading \|\| \(state\.doctorTries \|\| 0\) < 3/);
+  assert.match(main, /state\.doctorLoading \|\| \(Date\.now\(\) - \(state\.doctorStartedAt \|\| 0\) < 10000\)/);
 });
 
 test("a visitor who lands on a broken load gets a retry, not a dead end", () => {
