@@ -203,7 +203,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 207;
+export const BUILD_ID = 208;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1831,6 +1831,7 @@ function doctorPageView() {
     if (state.doctorSlug && (state.doctorLoading || (Date.now() - (state.doctorStartedAt || 0) < 10000))) {
       return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
     }
+    window.__doc404 = { slug: state.doctorSlug, loading: state.doctorLoading, startedAt: state.doctorStartedAt, at: Date.now(), tries: state.doctorTries, view: state.view };
     return `<section class="pg doctor-page"><div class="empty-state"><strong>الصفحة دي مش موجودة</strong>
       <p>اتأكد من اللينك اللي وصلك.</p>
       <button class="btn btn-primary" type="button" data-action="retry-doctor-page">جرّب تاني</button>
