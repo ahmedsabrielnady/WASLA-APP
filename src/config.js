@@ -18,7 +18,8 @@ export const CONFIG = Object.freeze({
   // Web Push opt-in for order alerts. The sender, the vault keys and the database trigger are in place, but the
   // key stays empty until a real device has been shown to receive an alert; otherwise the merchant gets a
   // button that promises something unproven. Setting this one value turns the opt-in on.
-  pushPublicKey: "",
+  // The public half of the project VAPID pair (public.push_vapid()). The sender is the clinic-reminder-sender function.
+  pushPublicKey: "BAxAwnHFeWzNKZm5_8PosgtjtYLHHYHdxEAz2n9z-SWmOiIa7OnvwachtjiTPpaKqFxg5zH6ynT8QaBdJivJFDA",
   // Cloudflare Turnstile. The test backend has captcha switched on in Supabase, so the widget has to be there and
   // the token has to travel with every sign-in and sign-up, otherwise GoTrue answers captcha_failed. The key below
   // is Cloudflare's always-pass test key, and it is set for the test host only: production keeps an empty value,

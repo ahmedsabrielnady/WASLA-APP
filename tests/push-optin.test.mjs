@@ -9,14 +9,24 @@ const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const sql = readFileSync(new URL("../supabase/drafts/20261125003000_push_subscriptions.sql", import.meta.url), "utf8");
 const KEY = "B".repeat(87);
 
-test("push stays off until a VAPID public key is configured (shipped config has none)", () => {
-  assert.match(config, /pushPublicKey: ""/);
+// Decision changed on 2026-12-29: the sender now exists (clinic-reminder-sender + pg_cron), so the shipped
+// config carries the project's VAPID public key and the opt-in is real. The patient is asked once he has an
+// appointment, and a browser that refused is never asked again.
+test("the shipped config carries a well-formed VAPID public key", () => {
+  const shipped = (config.match(/pushPublicKey: "([^"]*)"/) || [])[1] || "";
+  assert.equal(pushConfigured(shipped), true);
   assert.equal(pushConfigured(""), false);
   assert.equal(pushConfigured(undefined), false);
   assert.equal(pushConfigured("short"), false);
   assert.equal(pushConfigured(KEY), true);
-  // Staff-facing opt-in only: the guard also requires the merchant/admin role, which is stricter than a plain signed-in check.
-  assert.match(main, /if \(!state\.user\?\.id \|\| !\["merchant", "admin"\]\.includes\(role\) \|\| !pushConfigured\(CONFIG\.pushPublicKey\) \|\| !pushSupported\(\)\) return ""/);
+});
+
+test("the opt-in is offered to staff and to a patient with an appointment, and never after a refusal", () => {
+  const section = main.slice(main.indexOf("function pushSection()"), main.indexOf("const TELEGRAM_BOT_URL"));
+  assert.match(section, /const staff = \["merchant", "admin"\]\.includes\(role\)/);
+  assert.match(section, /o\.sector === "clinic"/);
+  assert.match(section, /Notification\.permission === "denied"\) return ""/);
+  assert.match(section, /!pushConfigured\(CONFIG\.pushPublicKey\) \|\| !pushSupported\(\)\) return ""/);
 });
 
 // Intended behaviour change: the service worker used to show one fixed line and ignore the payload.

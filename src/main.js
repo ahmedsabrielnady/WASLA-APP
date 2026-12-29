@@ -204,7 +204,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 211;
+export const BUILD_ID = 212;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -2278,9 +2278,18 @@ function notificationItem(n) {
 // Opt-in device alerts. Hidden unless a VAPID public key is configured and the browser supports push, so today it renders nothing.
 function pushSection() {
   const role = state.profile?.role;
-  // Only roles that receive an order alert can turn it on, so the button never promises an alert nobody sends.
-  if (!state.user?.id || !["merchant", "admin"].includes(role) || !pushConfigured(CONFIG.pushPublicKey) || !pushSupported()) return "";
-  return `<div class="notifications-box" id="push-optin"><p class="muted">هنبعتلك تنبيه على الجهاز لما يوصلك طلب جديد، حتى لو الصفحة مقفولة. تقدر توقفه في أي وقت.</p><button class="btn btn-outline btn-small" data-action="enable-push">تفعيل التنبيهات</button> <button class="btn btn-outline btn-small" data-action="disable-push">إيقاف التنبيهات</button></div>`;
+  const staff = ["merchant", "admin"].includes(role);
+  // A patient is asked once he has an appointment worth being reminded about, never on a first visit,
+  // and never again after his browser refused: the refusal is the answer, not a pause.
+  const upcoming = (state.myOrders || []).some((o) => o.sector === "clinic" && o.scheduled_at
+    && ["new", "confirmed"].includes(o.status) && new Date(o.scheduled_at).getTime() > Date.now());
+  const patient = !staff && Boolean(upcoming);
+  if (!state.user?.id || (!staff && !patient) || !pushConfigured(CONFIG.pushPublicKey) || !pushSupported()) return "";
+  if (typeof Notification !== "undefined" && Notification.permission === "denied") return "";
+  const copy = patient
+    ? "هنبعتلك تذكير على موبايلك قبل ميعاد العيادة بيوم وقبله ٣ ساعات، حتى لو الصفحة مقفولة. تقدر توقفه في أي وقت."
+    : "هنبعتلك تنبيه على الجهاز لما يوصلك طلب جديد، حتى لو الصفحة مقفولة. تقدر توقفه في أي وقت.";
+  return `<div class="notifications-box" id="push-optin"><p class="muted">${copy}</p><button class="btn btn-outline btn-small" data-action="enable-push">تفعيل التنبيهات</button> <button class="btn btn-outline btn-small" data-action="disable-push">إيقاف التنبيهات</button></div>`;
 }
 
 const TELEGRAM_BOT_URL = "https://t.me/WASLAA_BOT";
