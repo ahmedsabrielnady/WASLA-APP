@@ -100,6 +100,7 @@ const state = {
   doctorPage: null,
   doctorLoading: false,
   doctorRetried: false,
+  doctorRetriedFor: "",
   calMonth: "",
   pickedSlot: "",
   queueRows: null,
@@ -199,7 +200,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 204;
+export const BUILD_ID = 205;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1829,7 +1830,9 @@ function doctorPageView() {
       return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
     }
     return `<section class="pg doctor-page"><div class="empty-state"><strong>الصفحة دي مش موجودة</strong>
-      <p>اتأكد من اللينك اللي وصلك.</p><a class="btn btn-primary" href="/">رجوع لوصلة</a></div></section>`;
+      <p>اتأكد من اللينك اللي وصلك.</p>
+      <button class="btn btn-primary" type="button" data-action="retry-doctor-page">جرّب تاني</button>
+      <a class="btn btn-outline" href="/">رجوع لوصلة</a></div></section>`;
   }
   const hours = clinicHoursLine(d.hours);
   const fee = d.clinic_fee_egp !== null && Number.isFinite(Number(d.clinic_fee_egp)) && Number(d.clinic_fee_egp) > 0
@@ -4762,8 +4765,19 @@ function applyRoute(route) {
     state.search = route.search || "";
     prefetchCustomerData();
   } else if (route.view === "doctor") {
+    const slug = String(route.doctor || "");
+    // A clinic link is opened from outside the app, and boot applies it twice: once from the address and
+    // once more after the account loads. Re-applying the same link while its page is already loaded (or
+    // still loading) must not throw that page away — a second fetch that lost a race used to leave the
+    // visitor on «الصفحة دي مش موجودة» for a page that exists.
+    if (state.doctorSlug === slug && (state.doctorPage || state.doctorLoading)) {
+      state.view = "doctor";
+      render();
+      return;
+    }
     state.view = "doctor";
-    state.doctorSlug = String(route.doctor || "");
+    state.doctorSlug = slug;
+    if (state.doctorRetriedFor !== slug) { state.doctorRetried = false; state.doctorRetriedFor = slug; }
     state.doctorPage = null;
     state.doctorLoading = true;
     state.clinicDoctorId = "";
@@ -6171,6 +6185,12 @@ root.addEventListener("click", async (event) => {
         state.orderTracking = await loadOrderTracking(orderId);
         showToast("سجلنا وصولك — السكرتيرة شايفاك.", "success");
       });
+      render();
+      return;
+    }
+    if (action === "retry-doctor-page") {
+      state.doctorRetried = false;
+      applyRoute({ view: "doctor", doctor: state.doctorSlug });
       render();
       return;
     }
