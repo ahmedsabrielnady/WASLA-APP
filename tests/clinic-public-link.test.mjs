@@ -6,16 +6,19 @@ const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 
 test("opening the same clinic link twice does not throw the loaded page away", () => {
   const branch = main.slice(main.indexOf('} else if (route.view === "doctor") {'), main.indexOf('} else if (route.view === "teacher") {'));
-  assert.match(branch, /if \(state\.doctorSlug === slug && \(state\.doctorPage \|\| state\.doctorLoading\)\)/);
+  assert.match(branch, /if \(state\.doctorSlug === slug && state\.doctorPage\)/);
 });
 
-test("a failed load is retried per link, not once for the whole session", () => {
-  assert.match(main, /doctorRetriedFor !== slug/);
+test("a lost read is retried, and the visitor sees loading, not «مش موجودة»", () => {
+  const branch = main.slice(main.indexOf('} else if (route.view === "doctor") {'), main.indexOf('} else if (route.view === "teacher") {'));
+  assert.match(branch, /state\.doctorTries < 3/);
+  assert.match(branch, /setTimeout\(attempt/);
+  assert.match(main, /state\.doctorLoading \|\| \(state\.doctorTries \|\| 0\) < 3/);
 });
 
 test("a visitor who lands on a broken load gets a retry, not a dead end", () => {
   assert.match(main, /data-action="retry-doctor-page"/);
   const handler = main.slice(main.indexOf('if (action === "retry-doctor-page")'), main.indexOf('if (action === "q-call")'));
-  assert.match(handler, /state\.doctorRetried = false/);
+  assert.match(handler, /state\.doctorTries = 0/);
   assert.match(handler, /applyRoute\(\{ view: "doctor"/);
 });

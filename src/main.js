@@ -101,6 +101,8 @@ const state = {
   doctorLoading: false,
   doctorRetried: false,
   doctorRetriedFor: "",
+  doctorTriesFor: "",
+  doctorTries: 0,
   calMonth: "",
   pickedSlot: "",
   queueRows: null,
@@ -200,7 +202,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 205;
+export const BUILD_ID = 206;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1824,9 +1826,7 @@ function doctorPageView() {
   if (state.doctorLoading) return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
   const d = state.doctorPage;
   if (!d) {
-    if (state.doctorSlug && !state.doctorRetried) {
-      state.doctorRetried = true;
-      setTimeout(() => { if (state.view === "doctor" && !state.doctorPage) applyRoute({ view: "doctor", doctor: state.doctorSlug }); }, 700);
+    if (state.doctorSlug && (state.doctorLoading || (state.doctorTries || 0) < 3)) {
       return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
     }
     return `<section class="pg doctor-page"><div class="empty-state"><strong>الصفحة دي مش موجودة</strong>
@@ -4767,17 +4767,16 @@ function applyRoute(route) {
   } else if (route.view === "doctor") {
     const slug = String(route.doctor || "");
     // A clinic link is opened from outside the app, and boot applies it twice: once from the address and
-    // once more after the account loads. Re-applying the same link while its page is already loaded (or
-    // still loading) must not throw that page away — a second fetch that lost a race used to leave the
-    // visitor on «الصفحة دي مش موجودة» for a page that exists.
-    if (state.doctorSlug === slug && (state.doctorPage || state.doctorLoading)) {
+    // once more after the account loads. A page that is already here stays; a page that is still on its
+    // way is left alone instead of being thrown away and refetched.
+    if (state.doctorSlug === slug && state.doctorPage) {
       state.view = "doctor";
       render();
       return;
     }
     state.view = "doctor";
     state.doctorSlug = slug;
-    if (state.doctorRetriedFor !== slug) { state.doctorRetried = false; state.doctorRetriedFor = slug; }
+    if (state.doctorTriesFor !== slug) { state.doctorTriesFor = slug; state.doctorTries = 0; }
     state.doctorPage = null;
     state.doctorLoading = true;
     state.clinicDoctorId = "";
@@ -4786,16 +4785,27 @@ function applyRoute(route) {
     state.pickedSlot = "";
     state.calMonth = "";
     state.openHour = "";
-    dataApi.getDoctorPage(state.doctorSlug).then((row) => {
-      if (state.doctorSlug !== String(route.doctor || "")) return;
-      state.doctorPage = row;
-      state.doctorLoading = false;
-      if (row) {
-        state.clinicDoctorId = row.id;
-        loadClinicSlots().then(() => { if (state.view === "doctor") render(); }).catch(() => {});
-      }
-      if (state.view === "doctor") { render(); syncUrl(); } else renderIfIdle();
-    }).catch(() => { state.doctorLoading = false; if (state.view === "doctor") render(); else renderIfIdle(); });
+    // A phone on a weak signal loses the first read often enough that one attempt is not a page: the
+    // visitor waits on «بنحمّل صفحة العيادة…» and the read is retried twice before we say it is missing.
+    const attempt = () => {
+      state.doctorTries += 1;
+      dataApi.getDoctorPage(slug).then((row) => {
+        if (state.doctorSlug !== slug) return;
+        state.doctorPage = row;
+        state.doctorLoading = false;
+        if (row) {
+          state.clinicDoctorId = row.id;
+          loadClinicSlots().then(() => { if (state.view === "doctor") render(); }).catch(() => {});
+        }
+        if (state.view === "doctor") { render(); syncUrl(); } else renderIfIdle();
+      }).catch(() => {
+        if (state.doctorSlug !== slug) return;
+        if (state.doctorTries < 3) { setTimeout(attempt, 600 * state.doctorTries); return; }
+        state.doctorLoading = false;
+        if (state.view === "doctor") render(); else renderIfIdle();
+      });
+    };
+    attempt();
   } else if (route.view === "teacher") {
     state.view = "teacher";
     state.teacherSlug = String(route.teacher || "");
@@ -6190,6 +6200,8 @@ root.addEventListener("click", async (event) => {
     }
     if (action === "retry-doctor-page") {
       state.doctorRetried = false;
+      state.doctorTries = 0;
+      state.doctorTriesFor = "";
       applyRoute({ view: "doctor", doctor: state.doctorSlug });
       render();
       return;
