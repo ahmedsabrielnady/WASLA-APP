@@ -210,3 +210,6 @@ as $function$
 $function$;
 
 revoke all on function public.clinic_reminder_mark_sent(bigint) from public, anon, authenticated;
+
+-- A trigger function, not something a client calls.
+revoke all on function public.clinic_reminders_sync() from public, anon, authenticated;
