@@ -1,4 +1,5 @@
 import { CONFIG } from "./config.js";
+import { shrinkProductPhoto } from "./image-shrink.js";
 import { validateRoadmapUpdate, patientFileDeniedMessage } from "./domain.js";
 import { normalizeEgyptianPhone, resolveAuthIdentifier, toWaslaAuthEmail } from "./auth-utils.js";
 import { fetchTextWithTimeout } from "./network.js";
@@ -9,6 +10,7 @@ const OAUTH_VERIFIER_KEY = "wasla.auth.google-pkce-verifier.v1";
 const HEALTH_CONSENT_VERSION = "draft-2026-11-24.2";
 const PRODUCT_SELECT = "id,name,price_egp,discount_price_egp,stock,category,merchant_id,aisle,unit,sold_by,weight_step_g,options,keywords,image_url,created_at";
 const POLICY_VERSION = "draft-2026-11-24.2";
+
 const API_ROOT = CONFIG.supabaseUrl.replace(/\/$/, "");
 
 let refreshInFlight = null;
@@ -1738,12 +1740,16 @@ export const dataApi = {
     if (file.size > 5 * 1024 * 1024) throw new Error("الصورة أكبر من ٥ ميجا.");
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
-    const ext = (String(file.type).split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "").slice(0, 5) || "jpg";
+    // A phone camera writes a 4-6 MB photo; the shop only needs a picture that loads on a slow line.
+    // Shrinking here keeps the file the merchant picked and sends a smaller copy of it.
+    const upload = await shrinkProductPhoto(file);
+    const type = String(upload.type || file.type || "image/jpeg");
+    const ext = (type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "").slice(0, 5) || "jpg";
     const path = `${providerId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const response = await fetch(`${API_ROOT}/storage/v1/object/product-photos/${path}`, {
       method: "POST",
-      headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}`, "Content-Type": file.type || "image/jpeg" },
-      body: file
+      headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}`, "Content-Type": type },
+      body: upload
     });
     if (!response.ok) throw new Error("مقدرناش نرفع الصورة. جرّب تاني.");
     return `${API_ROOT}/storage/v1/object/public/product-photos/${path}`;
