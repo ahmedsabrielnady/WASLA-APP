@@ -2162,6 +2162,14 @@ export const dataApi = {
     return Array.isArray(rows) ? rows[0] || null : rows;
   },
 
+  // «مش هقدر أجي»: the patient gives the slot back before it starts, and the clinic hears it.
+  async clinicPatientCancelAppointment(orderId, reason) {
+    assertLiveWritesAllowed("إلغاء موعد");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    return request("/rest/v1/rpc/clinic_patient_cancel_appointment", { method: "POST", token: session.access_token, body: { p_order: orderId, p_reason: reason || null } });
+  },
+
   // The patient says he is here from his own phone.
   async clinicPatientArrive(orderId) {
     const session = await getValidSession();

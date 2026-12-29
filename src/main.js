@@ -177,6 +177,7 @@ const state = {
   providerRecord: null,
   providerOrders: [],
   walkinOpen: false,
+  cancelAskId: "",
   doctorProcedures: null,
   doctorOrderProcedures: {},
   providerError: "",
@@ -203,7 +204,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 209;
+export const BUILD_ID = 210;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1102,12 +1103,27 @@ function orderTrackingPanel(order) {
         ? `<div class="tracking-arrive"><p>لسه مسجلناش وصولك. لما توصل العيادة اضغط الزرار وهتدخل الطابور.</p>
             <button class="btn btn-primary btn-small" type="button" data-action="pat-arrive" data-order-id="${escapeHTML(order.id)}" ${CONFIG.isPublicPreview ? "disabled" : ""}>أنا وصلت العيادة</button></div>`
         : "";
+
+  // An appointment the patient cannot make is better given back than lost. Only before it starts.
+  const canGiveBack = tracking.sector === "clinic" && tracking.scheduled_at
+    && ["new", "confirmed"].includes(tracking.status)
+    && new Date(tracking.scheduled_at).getTime() > Date.now();
+  const giveBack = !canGiveBack ? ""
+    : state.cancelAskId === order.id
+      ? `<div class="tracking-arrive"><p>متأكد إنك مش هتقدر تيجي؟ الميعاد هيرجع للعيادة ومش هينفع ترجعه.</p>
+          <div class="order-card-actions">
+            <button class="btn btn-primary btn-small" type="button" data-action="pat-cancel-yes" data-order-id="${escapeHTML(order.id)}" ${CONFIG.isPublicPreview ? "disabled" : ""}>أيوه، مش هقدر أجي</button>
+            <button class="btn btn-outline btn-small" type="button" data-action="pat-cancel-no">لأ، هاجي</button>
+          </div></div>`
+      : `<div class="tracking-arrive"><p>مش هتعرف تيجي؟ بلّغنا بدل ما الميعاد يضيع.</p>
+          <button class="btn btn-outline btn-small" type="button" data-action="pat-cancel-ask" data-order-id="${escapeHTML(order.id)}" ${CONFIG.isPublicPreview ? "disabled" : ""}>مش هقدر أجي</button></div>`;
   return `
     <section class="order-tracking-panel" aria-label="تفاصيل متابعة الطلب">
       <div class="track-head"><span class="track-ref" dir="ltr">#${escapeHTML(String(tracking.ref || order.ref || "").replace(/^[A-Za-z]+-/, ""))}</span><span class="status-pill st-${escapeHTML(tracking.status)}"><i></i>${escapeHTML(statusLabel(tracking.status))}</span></div>
       ${tracking.sector === "store" ? storeTrackCard(order, tracking, events) : `<div class="tracking-summary"><strong>الحالة الحالية</strong><span>${escapeHTML(statusLabel(tracking.status))}</span></div>`}
       ${tracking.scheduled_at ? `<p class="tracking-schedule">الموعد: ${escapeHTML(formatDate(tracking.scheduled_at))}</p>` : ""}
       ${queue}
+      ${giveBack}
       <strong class="tracking-heading">سجل التحديثات</strong>
       ${events.length
         ? `<ol class="order-tracking-list">${events.map((entry) => `<li><span>${escapeHTML(statusLabel(entry.status))}</span><time>${escapeHTML(formatDate(entry.at))}</time></li>`).join("")}</ol>`
@@ -6191,6 +6207,28 @@ root.addEventListener("click", async (event) => {
     if (action === "slot-hour") {
       const hour = Number(button.dataset.hour);
       state.openHour = state.openHour === hour ? -1 : hour;
+      render();
+      return;
+    }
+    if (action === "pat-cancel-ask") {
+      state.cancelAskId = button.dataset.orderId || "";
+      render();
+      return;
+    }
+    if (action === "pat-cancel-no") {
+      state.cancelAskId = "";
+      render();
+      return;
+    }
+    if (action === "pat-cancel-yes") {
+      const orderId = button.dataset.orderId || "";
+      if (!orderId) throw new Error("الموعد مش محدد.");
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicPatientCancelAppointment(orderId, "مش هقدر أجي");
+        state.cancelAskId = "";
+        state.orderTracking = await loadOrderTracking(orderId);
+        showToast("الميعاد رجع للعيادة، وبلغناها.", "success");
+      });
       render();
       return;
     }
