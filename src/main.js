@@ -203,7 +203,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 208;
+export const BUILD_ID = 209;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1828,10 +1828,11 @@ function doctorPageView() {
   const d = state.doctorPage;
   if (!d) {
     // Never a not-found while the page is still on its way: a visitor reads that as «the link is dead».
-    if (state.doctorSlug && (state.doctorLoading || (Date.now() - (state.doctorStartedAt || 0) < 10000))) {
+    // And never one before we even know which clinic was asked for — the boot hands us the link a beat
+    // after the screen opens, and the old code turned that beat into «الصفحة دي مش موجودة».
+    if (!state.doctorSlug || state.doctorLoading || (Date.now() - (state.doctorStartedAt || 0) < 10000)) {
       return '<section class="pg doctor-page"><p class="tracking-empty">بنحمّل صفحة العيادة…</p></section>';
     }
-    window.__doc404 = { slug: state.doctorSlug, loading: state.doctorLoading, startedAt: state.doctorStartedAt, at: Date.now(), tries: state.doctorTries, view: state.view };
     return `<section class="pg doctor-page"><div class="empty-state"><strong>الصفحة دي مش موجودة</strong>
       <p>اتأكد من اللينك اللي وصلك.</p>
       <button class="btn btn-primary" type="button" data-action="retry-doctor-page">جرّب تاني</button>

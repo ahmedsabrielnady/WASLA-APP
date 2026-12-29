@@ -22,3 +22,9 @@ test("a visitor who lands on a broken load gets a retry, not a dead end", () => 
   assert.match(handler, /state\.doctorTries = 0/);
   assert.match(handler, /applyRoute\(\{ view: "doctor"/);
 });
+
+test("a clinic screen with no link in hand yet shows loading, never «مش موجودة»", () => {
+  const view = main.slice(main.indexOf("function doctorPageView()"), main.indexOf("function clinicSlotLabel"));
+  assert.match(main, /if \(!state\.doctorSlug \|\| state\.doctorLoading \|\|/);
+  assert.doesNotMatch(view, /__doc404/);
+});
