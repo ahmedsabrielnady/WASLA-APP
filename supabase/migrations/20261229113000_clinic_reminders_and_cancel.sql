@@ -119,60 +119,8 @@ $function$;
 revoke all on function public.clinic_patient_cancel_appointment(uuid, text) from public, anon;
 grant execute on function public.clinic_patient_cancel_appointment(uuid, text) to authenticated;
 
--- Where a phone wants to be told. No sender yet: this table is the address book, not a promise.
-create table if not exists public.push_subscriptions (
-  id bigserial primary key,
-  user_id uuid not null,
-  endpoint text not null,
-  p256dh text not null,
-  auth text not null,
-  created_at timestamptz not null default now(),
-  last_ok_at timestamptz,
-  failed_at timestamptz,
-  unique (endpoint)
-);
-
-alter table public.push_subscriptions enable row level security;
-revoke all on public.push_subscriptions from anon, authenticated;
-
-create or replace function public.push_subscribe(p_endpoint text, p_p256dh text, p_auth text)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare v_uid uuid := auth.uid();
-begin
-  if v_uid is null then raise exception 'سجل دخولك الأول' using errcode = '28000'; end if;
-  if coalesce(pg_catalog.length(p_endpoint), 0) < 12 then
-    raise exception 'الاشتراك غير صالح' using errcode = '22023';
-  end if;
-
-  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
-  values (v_uid, p_endpoint, p_p256dh, p_auth)
-  on conflict (endpoint) do update
-    set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, failed_at = null;
-end;
-$function$;
-
-create or replace function public.push_unsubscribe(p_endpoint text)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare v_uid uuid := auth.uid();
-begin
-  if v_uid is null then raise exception 'سجل دخولك الأول' using errcode = '28000'; end if;
-  delete from public.push_subscriptions where endpoint = p_endpoint and user_id = v_uid;
-end;
-$function$;
-
-revoke all on function public.push_subscribe(text, text, text) from public, anon;
-revoke all on function public.push_unsubscribe(text) from public, anon;
-grant execute on function public.push_subscribe(text, text, text) to authenticated;
-grant execute on function public.push_unsubscribe(text) to authenticated;
-
+-- Web push already exists in this project (push_subscriptions, push_subscribe, push_vapid, push_alert_for).
+-- The reminder rows above are what a sender will read once one exists; nothing here redefines push.
 -- What a sender reads: the reminders that are due and still wanted, with the phone that wants them.
 create or replace function public.clinic_reminders_due()
 returns table (reminder_id bigint, order_id uuid, kind text, due_at timestamptz, patient_id uuid, ref text, scheduled_at timestamptz, endpoints jsonb)
@@ -185,7 +133,7 @@ as $function$
          coalesce((
            select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
            from public.push_subscriptions s
-           where s.user_id = o.customer_id and s.failed_at is null
+           where s.user_id = o.customer_id
          ), '[]'::jsonb)
   from public.clinic_reminders r
   join public.orders o on o.id = r.order_id

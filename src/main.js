@@ -204,7 +204,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 210;
+export const BUILD_ID = 211;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -333,8 +333,11 @@ function unreadNotifCount() {
 const notifStamp = (n) => Date.parse(n && n.created_at) || 0;
 let lastAlertedStamp = 0;
 let notifBaselineSet = false;
+// The patient's own action already said what happened in its own words («الميعاد رجع للعيادة، وبلغناها.»).
+// The notification the same action writes must not land on top of it and replace it with «تم إلغاء الطلب.».
+const selfActionedRefs = new Set();
 function alertNewNotifications() {
-  const list = Array.isArray(state.notifications) ? state.notifications : [];
+  const list = (Array.isArray(state.notifications) ? state.notifications : []).filter((n) => !selfActionedRefs.has(String(n.ref_id || "")));
   const max = list.reduce((m, n) => Math.max(m, notifStamp(n)), 0);
   if (!max) return;
   if (!notifBaselineSet) {
@@ -6225,6 +6228,7 @@ root.addEventListener("click", async (event) => {
       if (!orderId) throw new Error("الموعد مش محدد.");
       await runWithBusyState(state, async () => {
         await dataApi.clinicPatientCancelAppointment(orderId, "مش هقدر أجي");
+        selfActionedRefs.add(String(orderId));
         state.cancelAskId = "";
         state.orderTracking = await loadOrderTracking(orderId);
         showToast("الميعاد رجع للعيادة، وبلغناها.", "success");
