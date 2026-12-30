@@ -111,6 +111,7 @@ const state = {
   clinicDirSlug: "",
   clinicDirLoading: false,
   dirSpec: "",
+  dirType: "",
   dirArea: "",
   queueRows: null,
   queueClinic: null,
@@ -210,7 +211,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 218;
+export const BUILD_ID = 219;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -982,7 +983,7 @@ function sectorView() {
     market: ["بقالة وخضار", "الدفع عند الاستلام", "توصيل لبابك"],
     shop: ["أدوات ومنوعات", "الدفع عند الاستلام", "توصيل لبابك"],
     food: ["أكل ومطاعم", "الدفع عند الاستلام", "توصيل لبابك"],
-    clinic: CLINIC_DIRECTORY_ONLY ? ["دليل العيادات", "اتصل بالعيادة", "بياناتك محمية"] : ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
+    clinic: CLINIC_DIRECTORY_ONLY ? ["دليل الصحة", "اتصل بالمنشأة", "بياناتك محمية"] : ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
     education: ["مدرسين قريبين", "حصص أونلاين وحضوري", "الدفع للمدرس"]
   }[sector.code];
   // The cover follows the shopper: inside فاكهة it shows fruit, inside the ألبان shelf it shows dairy.
@@ -1467,8 +1468,8 @@ function clinicHero() {
   if (CLINIC_DIRECTORY_ONLY) return `
     <div class="sector-hero" data-theme="clinic">
       <span class="hero-kicker">وصلة · العيادات</span>
-      <h2>دليل عيادات شبين</h2>
-      <p>اتصل بالعيادة أو افتح موقعها على الخريطة. الحجز أونلاين لسه مش متاح.</p>
+      <h2>دليل الصحة في شبين القناطر</h2>
+      <p>عيادات ومعامل ومراكز أشعة. اتصل بالمنشأة أو افتح موقعها على الخريطة، والحجز أونلاين لسه مش متاح.</p>
       <div class="hero-actions"><a class="btn btn-primary" href="#clinic-directory">شوف الدليل</a></div>
     </div>`;
   return `
@@ -1576,6 +1577,31 @@ function teacherCards() {
 // look for. Everything here comes from public_clinic_directory, which only ever serves published rows.
 // Two facts are honest rather than blank: a number we could not confirm gets no call button, and a clinic
 // with no published hours says so instead of showing an empty line.
+// A radiology centre and a lab are health facilities, not clinics: Ahmed refused to list them as clinics.
+// The data carries facility_type; until a row has one it is read from the specialty, so the split works today.
+const FACILITY_TYPES = [
+  { key: "clinic", label: "عيادات" },
+  { key: "lab", label: "معامل تحاليل" },
+  { key: "radiology", label: "مراكز أشعة" },
+  { key: "hospital", label: "مستشفيات وصيدليات" }
+];
+const FACILITY_LABEL = Object.fromEntries(FACILITY_TYPES.map((t) => [t.key, t.label]));
+function facilityTypeOf(row) {
+  const raw = String(row.facility_type || "").trim().toLowerCase();
+  if (raw) {
+    if (FACILITY_LABEL[raw]) return raw;
+    if (/lab|معمل|تحليل/.test(raw)) return "lab";
+    if (/rad|أشعة|اشعة|رنين/.test(raw)) return "radiology";
+    if (/hospital|مستشفى|صيدلية|pharmacy/.test(raw)) return "hospital";
+    return "clinic";
+  }
+  const spec = String(row.specialty || "");
+  if (/أشعة|اشعة|رنين|سونار|أشعه/.test(spec)) return "radiology";
+  if (/تحاليل|تحليل|معمل/.test(spec)) return "lab";
+  if (/مستشفى|صيدلية/.test(spec)) return "hospital";
+  return "clinic";
+}
+
 // A clinic's own photo is a cover when we have one. Without one the card shows the clinic mark on the
 // section tint and the specialty, never an empty grey box.
 function clinicPhotoBlock(row, cls) {
@@ -1589,9 +1615,11 @@ function clinicDirectoryCards() {
   if (!rows.length) return "";
   const spec = String(state.dirSpec || "");
   const area = String(state.dirArea || "");
+  const type = String(state.dirType || "");
   const specs = [...new Set(rows.map((r) => String(r.specialty || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
   const areas = [...new Set(rows.map((r) => String(r.area || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
-  const shown = rows.filter((r) => (!spec || String(r.specialty || "").trim() === spec) && (!area || String(r.area || "").trim() === area));
+  const types = FACILITY_TYPES.filter((t) => rows.some((r) => facilityTypeOf(r) === t.key));
+  const shown = rows.filter((r) => (!spec || String(r.specialty || "").trim() === spec) && (!area || String(r.area || "").trim() === area) && (!type || facilityTypeOf(r) === type));
   const chips = (label, list, active, action, allLabel) => list.length < 2 ? "" : `
     <div class="chip-filter" role="group" aria-label="${escapeHTML(label)}">
       <button class="chip ${active ? "" : "is-active"}" type="button" data-action="${action}" data-value="">${escapeHTML(allLabel)}</button>
@@ -1604,6 +1632,7 @@ function clinicDirectoryCards() {
         ${clinicPhotoBlock(r, "cdir-photo")}
         <div class="cdir-body">
           <h3 class="cdir-name">${escapeHTML(r.name)}</h3>
+          <p class="cdir-type">${escapeHTML(FACILITY_LABEL[facilityTypeOf(r)] || "عيادات")}</p>
           <p class="cdir-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
           ${r.address ? `<p class="cdir-addr">${icon(ICON_SVG.pin)}<span>${escapeHTML(r.address)}</span></p>` : ""}
           <p class="cdir-hours${r.hours_text ? "" : " is-empty"}">${r.hours_text ? escapeHTML(r.hours_text) : "المواعيد غير متاحة"}</p>
@@ -1614,12 +1643,18 @@ function clinicDirectoryCards() {
         </div>
       </article>`;
   }).join("");
-  return `<div class="section-heading cdir-heading" id="clinic-directory"><div><span class="eyebrow">دليل</span><h2>دليل عيادات شبين</h2></div><span class="section-aside">${shown.length} من ${rows.length}</span></div>
+  const typeChips = types.length < 2 ? "" : `
+    <div class="chip-filter" role="group" aria-label="فلتر نوع المنشأة">
+      <button class="chip ${type ? "" : "is-active"}" type="button" data-action="dir-type" data-value="">كل الأنواع</button>
+      ${types.map((t) => `<button class="chip ${type === t.key ? "is-active" : ""}" type="button" data-action="dir-type" data-value="${t.key}">${escapeHTML(t.label)}</button>`).join("")}
+    </div>`;
+  return `<div class="section-heading cdir-heading" id="clinic-directory"><div><span class="eyebrow">دليل</span><h2>دليل الصحة في شبين القناطر</h2></div><span class="section-aside">${shown.length} من ${rows.length}</span></div>
     <div class="cdir-filters">
+      ${typeChips}
       ${chips("فلتر التخصص", specs, spec, "dir-spec", "كل التخصصات")}
       ${chips("فلتر المنطقة", areas, area, "dir-area", "كل المناطق")}
     </div>
-    <div class="cdir-list">${cards || '<div class="empty-state"><strong>مفيش عيادات بالفلتر ده</strong><p>جرّب تخصص أو منطقة تانية.</p></div>'}</div>`;
+    <div class="cdir-list">${cards || '<div class="empty-state"><strong>مفيش نتايج بالفلتر ده</strong><p>جرّب نوع أو تخصص أو منطقة تانية.</p></div>'}</div>`;
 }
 
 function clinicDirPage() {
@@ -1680,7 +1715,7 @@ function clinicSection() {
       ${clinicHero()}
       ${clinicDirectoryCards()}
       <div class="empty-state"><strong>الحجز أونلاين لسه مش متاح</strong>
-      <p>اختار العيادة واتصل بيها، والدفع في العيادة. لو دكتور وعايز عيادتك تظهر في الدليل، سجلها وهنعتمدها.</p>
+      <p>اختار المنشأة واتصل بيها، والدفع في العيادة. لو دكتور وعايز عيادتك تظهر في الدليل، سجلها وهنعتمدها.</p>
       <button class="btn btn-primary" type="button" data-action="provider-apply">سجل عيادتك في وصلة</button></div>
     </section>`;
   }
@@ -6385,6 +6420,7 @@ root.addEventListener("click", async (event) => {
     if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
+    if (action === "dir-type") { state.dirType = button.dataset.value || ""; render(); return; }
     if (action === "dir-spec") { state.dirSpec = button.dataset.value || ""; render(); return; }
     if (action === "dir-area") { state.dirArea = button.dataset.value || ""; render(); return; }
     if (action === "dir-open") {

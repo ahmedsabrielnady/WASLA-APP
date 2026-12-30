@@ -1594,6 +1594,7 @@ html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: 
 .cdir-remove a { color: var(--green-dark); font-weight: 800; text-decoration: underline; }
 .cdir-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--ds-line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--ds-shadow-s); }
 .cdir-name { margin: 0; font-size: 16.5px; font-weight: 800; color: var(--ds-ink); line-height: 1.4; }
+.cdir-type { display: inline-block; align-self: flex-start; margin: 8px 0 0; padding: 3px 10px; border-radius: 999px; background: #eef7f2; color: #0b6b4d; font-size: 11.5px; font-weight: 800; }
 .cdir-spec { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--green-dark); }
 .cdir-addr { margin: 6px 0 0; display: flex; gap: 5px; align-items: flex-start; font-size: 12.5px; color: var(--ds-muted); }
 .cdir-addr svg { width: 13px; height: 13px; flex: 0 0 13px; margin-top: 3px; }
