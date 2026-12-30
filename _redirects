@@ -3,7 +3,7 @@
 /support/*  /index.html  200
 /orders  /orders/  200
 /support  /support/  200
-/clinic/*/board  /index.html  200
 /clinic/*  /index.html  200
+/b/*  /index.html  200
 /c/*  /index.html  200
 /t/*  /index.html  200

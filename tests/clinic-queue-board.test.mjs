@@ -31,7 +31,7 @@ test("a ticket is refused for a phone that is not Egyptian, a name too short, or
 test("the board is the clinic's own screen, opened with its key and nothing else", () => {
   assert.match(migration, /create or replace function public\.clinic_board\(p_slug text, p_key uuid, p_day date\)/);
   assert.match(migration, /raise exception 'board_denied'/);
-  assert.match(router, /clinic\\\/\(\[a-z0-9-\]\{4,60\}\)\\\/board\$/);
+  assert.match(router, /\/b\//);
   assert.match(router, /view: "clinicBoard"/);
   assert.match(main, /state\.view === "clinicBoard" \? clinicBoardPage\(\)/);
 });

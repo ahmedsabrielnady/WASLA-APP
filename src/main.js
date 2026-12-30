@@ -221,7 +221,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 228;
+export const BUILD_ID = 229;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -5150,7 +5150,7 @@ function syncUrl() {
 
 function applyRoute(route) {
   if (route.view === "clinicBoard") {
-    // The reception screen: /clinic/<slug>/board?key=<key>. The key is the only thing that lets it read
+    // The reception screen: /b/<slug>?key=<key>. The key is the only thing that lets it read
     // today's queue, so a wrong or missing key is a screen of its own, never an empty list.
     const slug = String(route.clinicBoard || "");
     const key = String(route.key || "").trim();
