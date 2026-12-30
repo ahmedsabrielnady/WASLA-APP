@@ -114,6 +114,8 @@ export async function onRequest(context) {
   if (/^\/t\/[a-z0-9-]{4,24}$/.test(clean)) return context.next();
   // A clinic's page is a real address too: /c/<slug>, the link the doctor opens on his phone.
   if (/^\/c\/[a-z0-9-]{2,60}$/.test(clean)) return context.next();
+  // A directory clinic's page: /clinic/<slug>, the link the clinic pastes into its WhatsApp status.
+  if (/^\/clinic\/[a-z0-9-]{4,60}$/.test(clean)) return context.next();
   const sector = clean.match(/^\/sector\/([A-Za-z0-9_-]{1,32})$/);
   if (sector && SECTOR_CODES.has(sector[1].toLowerCase())) return context.next();
   return notFound();
