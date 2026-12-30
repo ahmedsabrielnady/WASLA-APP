@@ -210,7 +210,11 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 217;
+export const BUILD_ID = 218;
+
+// The clinic section is a directory for now: patients are not booking online, so nothing in the section may
+// say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
+const CLINIC_DIRECTORY_ONLY = true;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -978,7 +982,7 @@ function sectorView() {
     market: ["بقالة وخضار", "الدفع عند الاستلام", "توصيل لبابك"],
     shop: ["أدوات ومنوعات", "الدفع عند الاستلام", "توصيل لبابك"],
     food: ["أكل ومطاعم", "الدفع عند الاستلام", "توصيل لبابك"],
-    clinic: ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
+    clinic: CLINIC_DIRECTORY_ONLY ? ["دليل العيادات", "اتصل بالعيادة", "بياناتك محمية"] : ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
     education: ["مدرسين قريبين", "حصص أونلاين وحضوري", "الدفع للمدرس"]
   }[sector.code];
   // The cover follows the shopper: inside فاكهة it shows fruit, inside the ألبان shelf it shows dairy.
@@ -1458,6 +1462,15 @@ function appointmentAlert() {
 }
 
 function clinicHero() {
+  // While the section is a directory it must not promise online booking: a patient who reads «احجز موعد»
+  // and finds no working booking is a promise the clinics and the patients both remember.
+  if (CLINIC_DIRECTORY_ONLY) return `
+    <div class="sector-hero" data-theme="clinic">
+      <span class="hero-kicker">وصلة · العيادات</span>
+      <h2>دليل عيادات شبين</h2>
+      <p>اتصل بالعيادة أو افتح موقعها على الخريطة. الحجز أونلاين لسه مش متاح.</p>
+      <div class="hero-actions"><a class="btn btn-primary" href="#clinic-directory">شوف الدليل</a></div>
+    </div>`;
   return `
     <div class="sector-hero" data-theme="clinic">
       <span class="hero-kicker">وصلة · العيادات</span>
@@ -1563,6 +1576,14 @@ function teacherCards() {
 // look for. Everything here comes from public_clinic_directory, which only ever serves published rows.
 // Two facts are honest rather than blank: a number we could not confirm gets no call button, and a clinic
 // with no published hours says so instead of showing an empty line.
+// A clinic's own photo is a cover when we have one. Without one the card shows the clinic mark on the
+// section tint and the specialty, never an empty grey box.
+function clinicPhotoBlock(row, cls) {
+  const photo = String(row.photo_url || "").trim();
+  if (photo) return `<div class="${cls}"><img src="${escapeHTML(photo)}" alt="${escapeHTML(row.name || "")}" loading="lazy" decoding="async"></div>`;
+  return `<div class="${cls} is-empty"><span class="cdir-ph-icon" aria-hidden="true">${icon(ICON_SVG.clinic)}</span><span class="cdir-ph-spec">${escapeHTML(row.specialty || "عيادة")}</span></div>`;
+}
+
 function clinicDirectoryCards() {
   const rows = Array.isArray(state.clinicDir) ? state.clinicDir : [];
   if (!rows.length) return "";
@@ -1580,19 +1601,20 @@ function clinicDirectoryCards() {
     const phone = String(r.phone || "").trim();
     return `
       <article class="cdir-card">
-        <div class="cdir-head">
+        ${clinicPhotoBlock(r, "cdir-photo")}
+        <div class="cdir-body">
           <h3 class="cdir-name">${escapeHTML(r.name)}</h3>
-        </div>
-        <p class="cdir-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
-        ${r.address ? `<p class="cdir-addr">${icon(ICON_SVG.pin)}<span>${escapeHTML(r.address)}</span></p>` : ""}
-        <p class="cdir-hours${r.hours_text ? "" : " is-empty"}">${r.hours_text ? escapeHTML(r.hours_text) : "المواعيد غير متاحة"}</p>
-        <div class="cdir-row">
-          ${phone ? `<a class="btn btn-primary btn-small" href="tel:${escapeHTML(phone)}">اتصل</a>` : `<span class="cdir-nophone">الرقم مش متاح</span>`}
-          <button class="btn btn-outline btn-small" type="button" data-action="dir-open" data-slug="${escapeHTML(r.slug)}">التفاصيل</button>
+          <p class="cdir-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
+          ${r.address ? `<p class="cdir-addr">${icon(ICON_SVG.pin)}<span>${escapeHTML(r.address)}</span></p>` : ""}
+          <p class="cdir-hours${r.hours_text ? "" : " is-empty"}">${r.hours_text ? escapeHTML(r.hours_text) : "المواعيد غير متاحة"}</p>
+          <div class="cdir-row">
+            ${phone ? `<a class="btn btn-primary btn-small" href="tel:${escapeHTML(phone)}">اتصل</a>` : `<span class="cdir-nophone">الرقم مش متاح</span>`}
+            <button class="btn btn-outline btn-small" type="button" data-action="dir-open" data-slug="${escapeHTML(r.slug)}">التفاصيل</button>
+          </div>
         </div>
       </article>`;
   }).join("");
-  return `<div class="section-heading cdir-heading"><div><span class="eyebrow">دليل</span><h2>دليل عيادات شبين</h2></div><span class="section-aside">${shown.length} من ${rows.length}</span></div>
+  return `<div class="section-heading cdir-heading" id="clinic-directory"><div><span class="eyebrow">دليل</span><h2>دليل عيادات شبين</h2></div><span class="section-aside">${shown.length} من ${rows.length}</span></div>
     <div class="cdir-filters">
       ${chips("فلتر التخصص", specs, spec, "dir-spec", "كل التخصصات")}
       ${chips("فلتر المنطقة", areas, area, "dir-area", "كل المناطق")}
@@ -1612,7 +1634,8 @@ function clinicDirPage() {
   return `
     <section class="pg clinic-dir-page">
       <a class="sector-back" href="/sector/clinic">› كل العيادات</a>
-      <header class="cdir-hero">
+      <header class="cdir-hero${String(r.photo_url || "").trim() ? " has-photo" : ""}">
+        ${String(r.photo_url || "").trim() ? `<img class="cdir-hero-img" src="${escapeHTML(String(r.photo_url).trim())}" alt="${escapeHTML(r.name)}" decoding="async">` : ""}
         <h1 class="cdir-hero-name">${escapeHTML(r.name)}</h1>
         <p class="cdir-hero-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
       </header>
@@ -1626,6 +1649,7 @@ function clinicDirPage() {
         ${mapUrl ? `<a class="btn btn-outline" href="${escapeHTML(mapUrl)}" target="_blank" rel="noopener">افتح الموقع على الخريطة</a>` : ""}
       </div>
       <p class="cdir-note">دي عيادة مدرجة في دليل وصلة. الحجز أونلاين بيتفتح لما العيادة تنضم للوصلة.</p>
+      <p class="cdir-remove">صاحب العيادة ومش عايزها تظهر؟ <a href="/support">شيل عيادتي</a> · بنشيلها في نفس اليوم اللي توصلك فيه.</p>
     </section>`;
 }
 
@@ -1649,6 +1673,15 @@ function clinicSection() {
       <div class="empty-state"><strong>حجز العيادات بيتجهز</strong>
       <p>القسم مفتوح، وحجز الكشف هيفتح أول ما نعتمد أول عيادة. تقدر تشوف التحاليل والمستلزمات الصحية من هنا، ولو دكتور تقدر تسجل نفسك.</p>
       <button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button></div>
+    </section>`;
+  }
+  if (CLINIC_DIRECTORY_ONLY) {
+    return `<section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
+      ${clinicHero()}
+      ${clinicDirectoryCards()}
+      <div class="empty-state"><strong>الحجز أونلاين لسه مش متاح</strong>
+      <p>اختار العيادة واتصل بيها، والدفع في العيادة. لو دكتور وعايز عيادتك تظهر في الدليل، سجلها وهنعتمدها.</p>
+      <button class="btn btn-primary" type="button" data-action="provider-apply">سجل عيادتك في وصلة</button></div>
     </section>`;
   }
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
