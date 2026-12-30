@@ -211,7 +211,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 221;
+export const BUILD_ID = 223;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1609,7 +1609,11 @@ function facilityTypeOf(row) {
 // section tint and the specialty, never an empty grey box.
 function clinicPhotoBlock(row, cls) {
   const photo = String(row.photo_url || "").trim();
-  if (photo) return `<div class="${cls}"><img src="${escapeHTML(photo)}" alt="${escapeHTML(row.name || "")}" loading="lazy" decoding="async"></div>`;
+  if (photo) {
+    const width = Number(row.photo_width) || 0;
+    const small = width > 0 && width < CLINIC_PHOTO_BANNER_MIN ? " is-small" : "";
+    return `<div class="${cls}${small}"><img src="${escapeHTML(photo)}" alt="${escapeHTML(row.name || "")}" loading="lazy" decoding="async"></div>`;
+  }
   return `<div class="${cls} is-empty"><span class="cdir-ph-icon" aria-hidden="true">${icon(ICON_SVG.clinic)}</span><span class="cdir-ph-spec">${escapeHTML(row.specialty || "عيادة")}</span></div>`;
 }
 
@@ -1661,6 +1665,24 @@ function clinicDirectoryCards() {
     <div class="cdir-list">${cards || '<div class="empty-state"><strong>مفيش نتايج بالفلتر ده</strong><p>جرّب نوع أو تخصص أو منطقة تانية.</p></div>'}</div>`;
 }
 
+// A photo smaller than a card is not a banner: blowing it up is what made Ahmed say «مش HD». Anything
+// under 600px wide is drawn as a small picture beside the name instead, at its own size.
+const CLINIC_PHOTO_BANNER_MIN = 600;
+function markClinicPhotos(scope) {
+  (scope || document).querySelectorAll(".cdir-photo img, .cdir-hero-img").forEach((img) => {
+    const box = img.parentElement;
+    if (!box) return;
+    const target = box.classList.contains("cdir-photo") ? box : img;
+    if (target.classList.contains("is-small")) return;
+    const apply = () => {
+      const width = img.naturalWidth || 0;
+      target.classList.toggle("is-small", width > 0 && width < CLINIC_PHOTO_BANNER_MIN);
+    };
+    if (img.complete && img.naturalWidth) apply();
+    else img.addEventListener("load", apply, { once: true });
+  });
+}
+
 function clinicMapUrl(row) {
   const lat = Number(row && row.lat), lng = Number(row && row.lng);
   return Number.isFinite(lat) && Number.isFinite(lng) && row.lat !== null && row.lng !== null
@@ -1679,7 +1701,7 @@ function clinicDirPage() {
     <section class="pg clinic-dir-page">
       <a class="sector-back" href="/sector/clinic">› كل العيادات</a>
       <header class="cdir-hero${String(r.photo_url || "").trim() ? " has-photo" : ""}">
-        ${String(r.photo_url || "").trim() ? `<img class="cdir-hero-img" src="${escapeHTML(String(r.photo_url).trim())}" alt="${escapeHTML(r.name)}" decoding="async">` : ""}
+        ${String(r.photo_url || "").trim() ? `<img class="cdir-hero-img${(Number(r.photo_width) || 0) > 0 && (Number(r.photo_width) || 0) < CLINIC_PHOTO_BANNER_MIN ? " is-small" : ""}" src="${escapeHTML(String(r.photo_url).trim())}" alt="${escapeHTML(r.name)}" decoding="async">` : ""}
         <span class="cdir-hero-type">${escapeHTML(FACILITY_LABEL[facilityTypeOf(r)] || "عيادات")}</span>
         <h1 class="cdir-hero-name">${escapeHTML(r.name)}</h1>
         <p class="cdir-hero-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
@@ -5243,6 +5265,8 @@ function render() {
     ${modalView()}
     ${productSheetView()}
   `;
+  // A clinic photo is measured, not guessed: the small ones must not be blown up.
+  if (root.querySelector(".cdir-photo img, .cdir-hero-img")) markClinicPhotos(root);
   // A render must never look like a wiped form: put back whatever the customer already typed.
   restoreDrafts(root);
   // Consent is the customer's own tick: a restored draft never carries it, and the submit waits for it.

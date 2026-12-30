@@ -1589,6 +1589,9 @@ html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: 
 .cdir-photo.is-empty .cdir-ph-spec { font-size: 12px; font-weight: 800; color: #0e7a4a; opacity: .9; }
 .cdir-body { display: flex; flex-direction: column; flex: 1; }
 .cdir-hero-img { display: block; width: calc(100% + 36px); margin: -22px -18px 14px; height: 200px; object-fit: cover; object-position: center 22%; }
+.cdir-photo.is-small { width: 84px; height: 84px; aspect-ratio: auto; margin: 0 0 10px; border-radius: 14px; align-self: flex-start; }
+.cdir-photo.is-small img { border-radius: 14px; }
+.cdir-hero.has-photo .cdir-hero-img.is-small, .cdir-hero-img.is-small { width: 96px; height: 96px; margin: -6px 0 12px; border-radius: 18px; object-fit: cover; object-position: center 20%; }
 .cdir-hero.has-photo { overflow: hidden; }
 .cdir-remove { margin: 18px 0 0; font-size: 12.5px; color: var(--ds-muted); }
 .cdir-remove a { color: var(--green-dark); font-weight: 800; text-decoration: underline; }
