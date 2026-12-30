@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const headers = readFileSync(new URL("../_headers", import.meta.url), "utf8");
+
+test("the site allows its own pages to ask for the microphone", () => {
+  // A Permissions-Policy of microphone=() refuses getUserMedia on the real phone with no visible reason.
+  assert.match(headers, /Permissions-Policy:[^\n]*microphone=\(self\)/);
+  assert.doesNotMatch(headers, /microphone=\(\)/);
+});
+
+test("a section still loading is never announced as empty", () => {
+  assert.match(main, /function sectorDataSettled\(code\)/);
+  assert.match(main, /if \(code !== "nursing"\) return true;/);
+  assert.match(main, /return Array\.isArray\(state\.nursingItems\) && \(Array\.isArray\(state\.nursingProviders\) \|\| Boolean\(state\.nursingProvidersError\)\)/);
+  // The empty panel is only reachable once the data has settled.
+  assert.match(main, /state\.sectorLoading \|\| !sectorDataSettled\(sector\.code\) \? '<div class="skeleton-list"/);
+});
+
+test("nursing reads run together, and a settled answer is cached for the next visit", () => {
+  assert.match(main, /Promise\.allSettled\(\[dataApi\.getPublicNursingItems\(\), dataApi\.getPublicNursingProviders\(\)\]\)/);
+  assert.match(main, /const NURSING_CACHE_KEY = "wasla:nursing:v1"/);
+  assert.match(main, /nursingCacheRead\(\)/);
+  assert.match(main, /if \(cached && !Array\.isArray\(state\.nursingItems\)\)/);
+});
+
+test("a failed read is a failure, never an empty list", () => {
+  const fn = main.slice(main.indexOf("async function loadNursingSector()"), main.indexOf("async function loadNursingProviders()"));
+  assert.match(fn, /state\.nursingProviders = null; state\.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي\."/);
+  assert.match(fn, /state\.nursingItems = null; state\.nursingItemsError/);
+});
+
+test("each microphone failure says what actually happened, and offers a retry", () => {
+  assert.match(main, /function needVoiceProblem\(error\)/);
+  assert.match(main, /name === "NotAllowedError" \|\| name === "SecurityError"/);
+  assert.match(main, /name === "NotFoundError" \|\| name === "OverconstrainedError"/);
+  assert.match(main, /name === "NotReadableError" \|\| name === "AbortError"/);
+  assert.match(main, /المتصفح ده مش بيدعم التسجيل خالص/);
+  assert.match(main, /data-action="need-voice-start">جرّب تاني</);
+  // getUserMedia is called from the tap itself, with nothing awaited in front of it.
+  assert.match(main, /Called straight from the tap, before any other await/);
+  assert.match(main, /const stream = await navigator\.mediaDevices\.getUserMedia\(\{ audio: true \}\);/);
+});

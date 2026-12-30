@@ -113,6 +113,7 @@ const state = {
   dirSpec: "",
   dirType: "",
   nursingProvidersError: "",
+  nursingItemsError: "",
   needText: "",
   needVoice: null,
   nursingSelectedItem: "",
@@ -225,7 +226,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 232;
+export const BUILD_ID = 233;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -979,13 +980,20 @@ function notFoundView() {
   return `<section class="page-panel store-panel" id="not-found-page"><div class="empty-state"><strong>الرابط ده مش موجود</strong><p>اتأكد من اللينك، أو ارجع للرئيسية واختار القسم اللي محتاجه.</p><button class="btn btn-primary" type="button" data-action="home">الرئيسية</button></div></section>`;
 }
 
+// A section whose data has not settled yet is loading, not empty. Only a settled, successful read may
+// turn into «مفيش … لسه», because that sentence is a fact the customer will act on.
+function sectorDataSettled(code) {
+  if (code !== "nursing") return true;
+  return Array.isArray(state.nursingItems) && (Array.isArray(state.nursingProviders) || Boolean(state.nursingProvidersError));
+}
+
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
   const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? soonSectorBody(sector) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : emptySectorPanel(sector));
+    : (state.sectorLoading || !sectorDataSettled(sector.code) ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading || !sectorDataSettled(sector.code) ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : emptySectorPanel(sector));
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
@@ -3813,6 +3821,33 @@ function storeLinkCard() {
 // Who is behind the service matters as much as the service: a home visit means a stranger in the house.
 // The list comes from public_nursing_providers, which already keeps it to approved, credential-checked,
 // non-test providers, so a card here is never a promise the desk has not checked.
+// The nursing sector is two reads. They run together, a settled answer is cached for a few minutes so a
+// second visit paints at once, and a failed read is remembered as a failure, never as "nobody is approved".
+const NURSING_CACHE_KEY = "wasla:nursing:v1";
+function nursingCacheRead() {
+  try {
+    const raw = sessionStorage.getItem(NURSING_CACHE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || Date.now() - Number(d.at) > 10 * 60 * 1000) return null;
+    return Array.isArray(d.items) && Array.isArray(d.providers) ? d : null;
+  } catch { return null; }
+}
+function nursingCacheWrite() {
+  try {
+    if (!Array.isArray(state.nursingItems) || !Array.isArray(state.nursingProviders)) return;
+    sessionStorage.setItem(NURSING_CACHE_KEY, JSON.stringify({ at: Date.now(), items: state.nursingItems, providers: state.nursingProviders }));
+  } catch { /* storage blocked or full: the cache is an optimisation, never a requirement */ }
+}
+async function loadNursingSector() {
+  const [items, providers] = await Promise.allSettled([dataApi.getPublicNursingItems(), dataApi.getPublicNursingProviders()]);
+  if (items.status === "fulfilled") { state.nursingItems = Array.isArray(items.value) ? items.value : []; state.nursingItemsError = ""; }
+  else { state.nursingItems = null; state.nursingItemsError = "مقدرناش نجيب خدمات التمريض دلوقتي."; }
+  if (providers.status === "fulfilled") { state.nursingProviders = Array.isArray(providers.value) ? providers.value : []; state.nursingProvidersError = ""; }
+  else { state.nursingProviders = null; state.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي."; }
+  nursingCacheWrite();
+}
+
 async function loadNursingProviders() {
   // A failed read is not "no providers": the section has to say it could not load them, because the
   // card is the only thing telling a customer who is coming into his house.
@@ -3880,6 +3915,7 @@ function nursingNeedFields() {
         : `<button class="btn btn-outline btn-small" type="button" data-action="need-voice-start">سجّل احتياجك بصوتك</button>`}
       <span class="need-voice-state" data-need-state>${escapeHTML(String(v.state || ""))}</span>
     </div>
+    ${v.error ? `<p class="need-voice-error" role="alert"><strong>التسجيل مش شغال دلوقتي.</strong> ${escapeHTML(String(v.error))} <button class="btn btn-outline btn-small" type="button" data-action="need-voice-start">جرّب تاني</button></p>` : ""}
     ${v.audioPath && !v.recording ? `<p class="need-voice-done">التسجيل اتحفظ${v.voiceOnly ? "" : " والنص اللي فوق اتكتب منه"}.</p>` : ""}
     ${v.voiceOnly ? `<p class="need-voice-only" role="status"><strong>اللي بعته صوت بس.</strong> العيادة هتسمع التسجيل، ومفيش نص مكتوب منه على التليفون ده. لو تقدر، اكتب سطر كمان.</p>` : ""}
   </div>`;
@@ -3901,13 +3937,26 @@ function appendNeedText(chunk) {
   state.needText = node.value;
 }
 
+// Each way a microphone can fail means something different to the person holding the phone, so each
+// one gets its own sentence instead of one catch-all that leaves everybody guessing.
+function needVoiceProblem(error) {
+  const name = String(error?.name || "");
+  if (name === "NotAllowedError" || name === "SecurityError") return "المتصفح رفض المايك. دوس على القفل جنب العنوان، اسمح بالمايك، وجرّب تاني.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "مفيش مايك في الجهاز ده. اكتب احتياجك في الخانة.";
+  if (name === "NotReadableError" || name === "AbortError") return "المايك مشغول في تطبيق تاني. اقفله وجرّب تاني.";
+  return "مقدرناش نوصل للمايك. جرّب تاني أو اكتب احتياجك في الخانة.";
+}
+
 async function startNeedVoice() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === "undefined") {
-    showToast("المتصفح ده مش بيدعم التسجيل. اكتب احتياجك في الخانة.", "error");
+  // No device API at all is its own answer: an old browser cannot record, and saying so beats a guess.
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function" || typeof window.MediaRecorder === "undefined") {
+    state.needVoice = { recording: false, seconds: 0, state: "", audioPath: "", voiceOnly: false, error: "المتصفح ده مش بيدعم التسجيل خالص. اكتب احتياجك في الخانة، والعيادة تقراه." };
+    render();
     return;
   }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   try {
+    // Called straight from the tap, before any other await, so the browser still sees a user gesture.
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const recorder = new MediaRecorder(stream);
     NEED_REC.recorder = recorder;
@@ -3938,8 +3987,11 @@ async function startNeedVoice() {
       if (node && !SR) node.textContent = "بنسجل بس — المتصفح ده مش بيحوّل الكلام لنص.";
     }, 1000);
     render();
-  } catch {
-    showToast("مقدرناش نوصل للمايك. اسمح للمتصفح بالتسجيل وجرّب تاني.", "error");
+  } catch (error) {
+    const problem = needVoiceProblem(error);
+    state.needVoice = { recording: false, seconds: 0, state: "", audioPath: "", voiceOnly: false, error: problem };
+    render();
+    showToast(problem, "error");
   }
 }
 
@@ -3971,7 +4023,15 @@ async function stopNeedVoice() {
 }
 
 function nursingSection() {
-  if (!Array.isArray(state.nursingItems) || !state.nursingItems.length) return "";
+  // «لسه بنجيب» is not «مفيش»: the section says it is loading instead of letting the sector decide it is empty.
+  if (!Array.isArray(state.nursingItems)) {
+    return `<section class="page-panel health-panel" id="nursing">
+      <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>تمريض منزلي</h2></div></div>
+      <div class="npro-state is-loading" role="status"><strong>بنجيب الخدمات والممرضين المعتمدين…</strong><p>ثانية واحدة.</p></div>
+      <div class="skeleton-list" aria-hidden="true"><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
+    </section>`;
+  }
+  if (!state.nursingItems.length) return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
   const options = state.nursingItems.map((i) => `<option value="${escapeHTML(i.id)}">${escapeHTML(i.name)} - ${escapeHTML(priceRangeLabel(i))}</option>`).join("");
   return `
@@ -5320,6 +5380,16 @@ function applyRoute(route) {
     state.activeSector = route.sector || "";
     state.search = route.search || "";
     prefetchCustomerData();
+  } else if (route.view === "sector" && route.sector === "nursing") {
+    const cached = nursingCacheRead();
+    if (cached && !Array.isArray(state.nursingItems)) { state.nursingItems = cached.items; state.nursingProviders = cached.providers; }
+    state.view = "sector";
+    state.activeSector = "nursing";
+    state.search = route.search || "";
+    // The two reads this screen needs go first. The account-wide prefetch (orders, other sectors' lists)
+    // used to start in the same breath and take the connection, which is what made the card arrive late.
+    if (Array.isArray(state.nursingItems)) prefetchCustomerData();
+    else loadNursingSector().then(() => { if (state.view === "sector" && state.activeSector === "nursing") render(); prefetchCustomerData(); });
   } else if (route.view === "doctor") {
     const slug = String(route.doctor || "");
     // A clinic link is opened from outside the app, and boot applies it twice: once from the address and
@@ -5763,8 +5833,7 @@ async function ensureGuestSectorData(code) {
     }
   }
   if (code === "nursing") {
-    fill("nursingItems", () => dataApi.getPublicNursingItems());
-    fill("nursingProviders", () => loadNursingProviders().then(() => state.nursingProviders || []));
+    if (!Array.isArray(state.nursingItems) || (!Array.isArray(state.nursingProviders) && !state.nursingProvidersError)) jobs.push(loadNursingSector());
   }
   if (code === "education") {
     fill("courses", () => dataApi.getPublicCourses());

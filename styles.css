@@ -3691,3 +3691,5 @@ html[data-theme=dark] .need-block textarea { background: #1c2622; border-color: 
 .npro-state strong { display: block; font-size: 15px; color: var(--ds-ink); }
 .npro-state p { margin: 4px 0 10px; font-size: 12.5px; color: var(--ds-muted); }
 .npro-state.is-loading { border-style: solid; }
+.need-voice-error { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff1f0; border: 1px solid #f3c6c1; font-size: 12.5px; color: #8a2b20; }
+.need-voice-error .btn { margin-top: 6px; }

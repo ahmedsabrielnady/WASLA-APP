@@ -39,7 +39,9 @@ test("nursing items list only intake-open nursing items; section hidden otherwis
   await dataApi.getNursingItems();
   assert.match(calls[0].url, /nursing_intake_open=eq\.true/);
   assert.match(calls[0].url, /sector=eq\.nursing/);
-  assert.match(main, /function nursingSection\(\) \{\s*if \(!Array\.isArray\(state\.nursingItems\) \|\| !state\.nursingItems\.length\) return "";/);
+  // Loading is not «empty»: an unsettled list renders the loading state, and only a settled empty one hides.
+  assert.match(main, /function nursingSection\(\) \{[\s\S]{0,400}if \(!Array\.isArray\(state\.nursingItems\)\) \{[\s\S]{0,300}بنجيب الخدمات والممرضين المعتمدين/);
+  assert.match(main, /if \(!state\.nursingItems\.length\) return "";/);
 });
 
 test("updateProduct validates name, price and category locally and sends only those fields", async () => {
