@@ -1604,6 +1604,7 @@ html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: 
 .cdir-row .btn { flex: 1 1 auto; text-align: center; }
 .cdir-nophone { font-size: 12.5px; color: var(--ds-muted); }
 .clinic-dir-page .cdir-hero { background: linear-gradient(135deg, #0f9b70, #10263b); color: #fff; border-radius: var(--r-lg); padding: 22px 18px; margin-bottom: 14px; }
+.cdir-hero-type { display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; font-size: 11.5px; font-weight: 800; }
 .cdir-hero-name { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.4; }
 .clinic-dir-page .cdir-hero-spec { margin: 6px 0 0; font-size: 13.5px; color: rgba(255,255,255,.9); }
 .clinic-dir-page .cdir-hero-name { color: #fff; }

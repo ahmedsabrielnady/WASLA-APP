@@ -211,7 +211,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 219;
+export const BUILD_ID = 220;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1581,24 +1581,27 @@ function teacherCards() {
 // The data carries facility_type; until a row has one it is read from the specialty, so the split works today.
 const FACILITY_TYPES = [
   { key: "clinic", label: "عيادات" },
+  { key: "hospital", label: "مستشفيات ومجمعات" },
   { key: "lab", label: "معامل تحاليل" },
-  { key: "radiology", label: "مراكز أشعة" },
-  { key: "hospital", label: "مستشفيات وصيدليات" }
+  { key: "imaging", label: "مراكز أشعة" },
+  { key: "pharmacy", label: "صيدليات" }
 ];
 const FACILITY_LABEL = Object.fromEntries(FACILITY_TYPES.map((t) => [t.key, t.label]));
 function facilityTypeOf(row) {
   const raw = String(row.facility_type || "").trim().toLowerCase();
   if (raw) {
     if (FACILITY_LABEL[raw]) return raw;
+    if (/pharmacy|صيدلية|صيدليات/.test(raw)) return "pharmacy";
     if (/lab|معمل|تحليل/.test(raw)) return "lab";
-    if (/rad|أشعة|اشعة|رنين/.test(raw)) return "radiology";
-    if (/hospital|مستشفى|صيدلية|pharmacy/.test(raw)) return "hospital";
+    if (/rad|imag|أشعة|اشعة|رنين/.test(raw)) return "imaging";
+    if (/hospital|مستشفى|مجمع/.test(raw)) return "hospital";
     return "clinic";
   }
   const spec = String(row.specialty || "");
-  if (/أشعة|اشعة|رنين|سونار|أشعه/.test(spec)) return "radiology";
+  if (/صيدلية|صيدليات/.test(spec)) return "pharmacy";
+  if (/أشعة|اشعة|رنين|سونار|أشعه/.test(spec)) return "imaging";
   if (/تحاليل|تحليل|معمل/.test(spec)) return "lab";
-  if (/مستشفى|صيدلية/.test(spec)) return "hospital";
+  if (/مستشفى|مجمع/.test(spec)) return "hospital";
   return "clinic";
 }
 
@@ -1639,6 +1642,7 @@ function clinicDirectoryCards() {
           <div class="cdir-row">
             ${phone ? `<a class="btn btn-primary btn-small" href="tel:${escapeHTML(phone)}">اتصل</a>` : `<span class="cdir-nophone">الرقم مش متاح</span>`}
             <button class="btn btn-outline btn-small" type="button" data-action="dir-open" data-slug="${escapeHTML(r.slug)}">التفاصيل</button>
+            ${phone || !clinicMapUrl(r) ? "" : `<a class="btn btn-outline btn-small" href="${escapeHTML(clinicMapUrl(r))}" target="_blank" rel="noopener">افتح الموقع على الخريطة</a>`}
           </div>
         </div>
       </article>`;
@@ -1657,6 +1661,12 @@ function clinicDirectoryCards() {
     <div class="cdir-list">${cards || '<div class="empty-state"><strong>مفيش نتايج بالفلتر ده</strong><p>جرّب نوع أو تخصص أو منطقة تانية.</p></div>'}</div>`;
 }
 
+function clinicMapUrl(row) {
+  const lat = Number(row && row.lat), lng = Number(row && row.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && row.lat !== null && row.lng !== null
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + "," + lng)}` : "";
+}
+
 function clinicDirPage() {
   const r = state.clinicDirPage;
   if (!r) {
@@ -1664,18 +1674,19 @@ function clinicDirPage() {
     return `<section class="pg clinic-dir-page"><div class="empty-state"><strong>العيادة دي مش موجودة</strong><p>اتأكد من اللينك اللي وصلك.</p><a class="btn btn-primary" href="/sector/clinic">كل العيادات</a></div></section>`;
   }
   const phone = String(r.phone || "").trim();
-  const mapUrl = Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng))
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.lat + "," + r.lng)}` : "";
+  const mapUrl = clinicMapUrl(r);
   return `
     <section class="pg clinic-dir-page">
       <a class="sector-back" href="/sector/clinic">› كل العيادات</a>
       <header class="cdir-hero${String(r.photo_url || "").trim() ? " has-photo" : ""}">
         ${String(r.photo_url || "").trim() ? `<img class="cdir-hero-img" src="${escapeHTML(String(r.photo_url).trim())}" alt="${escapeHTML(r.name)}" decoding="async">` : ""}
+        <span class="cdir-hero-type">${escapeHTML(FACILITY_LABEL[facilityTypeOf(r)] || "عيادات")}</span>
         <h1 class="cdir-hero-name">${escapeHTML(r.name)}</h1>
         <p class="cdir-hero-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
       </header>
       <div class="cdir-facts">
         ${r.address ? `<div class="cdir-fact">${icon(ICON_SVG.pin)}<div><span class="cdir-fact-label">العنوان</span><strong>${escapeHTML(r.address)}</strong></div></div>` : ""}
+        ${r.area ? `<div class="cdir-fact"><div><span class="cdir-fact-label">المنطقة</span><strong>${escapeHTML(r.area)}</strong></div></div>` : ""}
         <div class="cdir-fact"><div><span class="cdir-fact-label">المواعيد</span><strong class="${r.hours_text ? "" : "is-muted"}">${r.hours_text ? escapeHTML(r.hours_text) : "المواعيد غير متاحة"}</strong></div></div>
         ${phone ? `<div class="cdir-fact"><div><span class="cdir-fact-label">التليفون</span><strong dir="ltr">${escapeHTML(phone)}</strong></div></div>` : ""}
       </div>

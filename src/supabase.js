@@ -2100,14 +2100,25 @@ export const dataApi = {
 
   // The clinic directory: places we list before they have an account. Public read, published only.
   async getPublicClinicDirectory() {
+    const cols = "id,name,specialty,area,address,phone,hours_text,slug,lat,lng,photo_url";
     try {
-      return await request(`/rest/v1/public_clinic_directory?${new URLSearchParams({ select: "id,name,specialty,area,address,phone,hours_text,slug,lat,lng,photo_url", order: "name.asc", limit: "300" })}`, { token: null });
-    } catch { return []; }
+      return await request(`/rest/v1/public_clinic_directory?${new URLSearchParams({ select: cols + ",facility_type", order: "name.asc", limit: "300" })}`, { token: null });
+    } catch {
+      // A backend that has not taken the facility_type column yet still lists its facilities.
+      try { return await request(`/rest/v1/public_clinic_directory?${new URLSearchParams({ select: cols, order: "name.asc", limit: "300" })}`, { token: null }); }
+      catch { return []; }
+    }
   },
 
   async getPublicClinicBySlug(slug) {
     try {
-      const rows = await request(`/rest/v1/public_clinic_directory?${new URLSearchParams({ select: "id,name,specialty,area,address,phone,hours_text,slug,lat,lng,photo_url", slug: `eq.${slug}`, limit: "1" })}`, { token: null });
+      const cols = "id,name,specialty,area,address,phone,hours_text,slug,lat,lng,photo_url";
+      let rows;
+      try {
+        rows = await request(`/rest/v1/public_clinic_directory?${new URLSearchParams({ select: cols + ",facility_type", slug: `eq.${slug}`, limit: "1" })}`, { token: null });
+      } catch {
+        rows = await request(`/rest/v1/public_clinic_directory?${new URLSearchParams({ select: cols, slug: `eq.${slug}`, limit: "1" })}`, { token: null });
+      }
       return Array.isArray(rows) && rows.length ? rows[0] : null;
     } catch { return null; }
   },
