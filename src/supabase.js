@@ -3556,6 +3556,30 @@ export const dataApi = {
     });
   },
 
+  // The trades the home page shows that the original form did not: nursing, cars and delivery.
+  // Same application, same approval; only the kind of work the row carries is different.
+  async applyProviderTrade({ kind, display_name, specialty, area, price }) {
+    assertLiveWritesAllowed("تسجيل مقدمي الخدمة");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const raw = String(price ?? "").trim();
+    const parsed = raw === "" ? null : Math.round(Number(raw));
+    if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0 || parsed > 10000000)) {
+      throw new Error("السعر غير صالح.");
+    }
+    return request("/rest/v1/rpc/apply_provider_trade", {
+      method: "POST",
+      token: session.access_token,
+      body: {
+        p_kind: String(kind || "technician"),
+        p_display_name: String(display_name || "").trim(),
+        p_specialty: String(specialty || "").trim(),
+        p_area: String(area || "").trim(),
+        p_price: parsed
+      }
+    });
+  },
+
   // A clinic applies from /join with its week: same approval, same admin screen, plus the hours that
   // become the bookable slots once the founder approves.
   async applyProviderClinic({ display_name, specialty, area, hours }) {

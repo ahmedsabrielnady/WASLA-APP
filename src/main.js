@@ -204,7 +204,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 213;
+export const BUILD_ID = 214;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -4222,6 +4222,10 @@ function providerInviteModal() {
 // The trades match the approval screen one for one, so every approved provider lands on an
 // existing service item instead of creating a near-duplicate.
 const APPLY_SPECIALTIES = Object.freeze(["سباكة", "كهرباء", "نجارة", "تنظيف", "مكافحة حشرات", "صيانة موبايلات"]);
+// The home page has nine sections. A nursing centre, a car workshop and a courier were not among the
+// trades the form offered, so the people working in those three sections could not sign up at all.
+const APPLY_NURSING_SPECIALTIES = Object.freeze(["رعاية كبار سن", "حقن ومحاليل", "غيار جروح", "تمريض بعد العمليات", "رعاية حديثي ولادة"]);
+const APPLY_CAR_SPECIALTIES = Object.freeze(["غسيل سيارات", "بطاريات", "إطارات", "صيانة وميكانيكا", "كهرباء سيارات"]);
 
 // A clinic signs up from the same page (Ahmed, 12 Dec: dentists hear about وصلة on reels, and until
 // now a doctor had no way in). The trades above stay for technicians; «عيادة» opens the clinic
@@ -4293,6 +4297,9 @@ function providerApplyFields() {
           <label>نوع النشاط<select name="trade" data-apply-trade>
             ${APPLY_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}
             <option value="clinic">عيادة (دكتور)</option>
+            <option value="nursing">تمريض منزلي</option>
+            <option value="car">خدمات السيارات</option>
+            <option value="delivery">توصيل</option>
             <option value="teacher">مدرس</option>
             <option value="merchant">تاجر (محل)</option>
           </select></label>
@@ -4349,6 +4356,20 @@ function providerApplyFields() {
               <p class="form-hint">علّم اليوم اللي بتدرّس فيه، واكتب من ساعة لساعة. شيل العلامة لو اليوم مقفول.</p>
               ${clinicHoursRows()}
             </fieldset>
+          </div>
+          <div data-apply-group="nursing" hidden>
+            <label>التخصص<select name="nursing_specialty" disabled>${APPLY_NURSING_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+            <label>منطقة التغطية<input name="nursing_area" minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة" disabled></label>
+            <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس، والإدارة هي اللي تعتمد السعر النهائي</small><input name="nursing_price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 150" disabled></label>
+          </div>
+          <div data-apply-group="car" hidden>
+            <label>التخصص<select name="car_specialty" disabled>${APPLY_CAR_SPECIALTIES.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+            <label>منطقة التغطية<input name="car_area" minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة" disabled></label>
+            <label>السعر اللي عايزه (ج.م) <small class="form-hint">اقتراح بس، والإدارة هي اللي تعتمد السعر النهائي</small><input name="car_price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 100" disabled></label>
+          </div>
+          <div data-apply-group="delivery" hidden>
+            <label>منطقة التغطية<input name="delivery_area" minlength="2" maxlength="120" placeholder="شبين القناطر والمناطق القريبة" disabled></label>
+            <label>سعر المشوار (ج.م) <small class="form-hint">اقتراح بس، والإدارة هي اللي تعتمد السعر النهائي</small><input name="delivery_price" type="number" inputmode="numeric" min="0" max="10000000" step="1" placeholder="مثال: 25" disabled></label>
           </div>`;
 }
 
@@ -8394,7 +8415,7 @@ root.addEventListener("submit", async (event) => {
       if (CONFIG.isPublicPreview) throw new Error("تسجيل مقدمي الخدمة متوقف في نسخة المعاينة.");
       if (!state.user || !isCustomerLike()) throw new Error("سجل الدخول بحساب عميل أولًا.");
       const values = Object.fromEntries(new FormData(form).entries());
-      const trade = String(values.trade || "") === "clinic" ? "clinic" : String(values.trade || "") === "teacher" ? "teacher" : String(values.trade || "") === "merchant" ? "merchant" : "technician";
+      const trade = String(values.trade || "") === "clinic" ? "clinic" : String(values.trade || "") === "teacher" ? "teacher" : String(values.trade || "") === "merchant" ? "merchant" : String(values.trade || "") === "nursing" ? "nursing" : String(values.trade || "") === "car" ? "car" : String(values.trade || "") === "delivery" ? "delivery" : "technician";
       const isClinic = trade === "clinic";
       const isTeacher = trade === "teacher";
       const isMerchant = trade === "merchant";
@@ -8408,8 +8429,28 @@ root.addEventListener("submit", async (event) => {
           : teacherKind === "quran"
             ? ["قرآن", String(values.teacher_quran || "").trim()].filter(Boolean).join(" · ")
             : "";
-      const specialty = String((isClinic ? values.clinic_specialty : isTeacher ? teaches : isMerchant ? values.merchant_category : values.specialty) || "").trim();
-      const area = String((isClinic ? values.clinic_area : isTeacher ? values.teacher_area : isMerchant ? values.merchant_area : values.area) || "").trim();
+      const nursing = trade === "nursing";
+      const car = trade === "car";
+      const delivery = trade === "delivery";
+      const specialty = String((
+        isClinic ? values.clinic_specialty
+          : isTeacher ? teaches
+            : isMerchant ? values.merchant_category
+              : nursing ? `تمريض منزلي · ${String(values.nursing_specialty || "").trim()}`
+                : car ? `خدمات السيارات · ${String(values.car_specialty || "").trim()}`
+                  : delivery ? "توصيل طلبات ومشاوير"
+                    : values.specialty
+      ) || "").trim();
+      const area = String((
+        isClinic ? values.clinic_area
+          : isTeacher ? values.teacher_area
+            : isMerchant ? values.merchant_area
+              : nursing ? values.nursing_area
+                : car ? values.car_area
+                  : delivery ? values.delivery_area
+                    : values.area
+      ) || "").trim();
+      const tradePrice = nursing ? values.nursing_price : car ? values.car_price : delivery ? values.delivery_price : values.price;
       const teacherPrice = isTeacher ? Math.round(Number(values.teacher_price)) : null;
       if (isTeacher && (!Number.isFinite(teacherPrice) || teacherPrice === null || teacherPrice < 0 || teacherPrice > 100000)) {
         throw new Error("اكتب سعر الحصة.");
@@ -8420,7 +8461,8 @@ root.addEventListener("submit", async (event) => {
       if (displayName.length < 2 || specialty.length < 2 || area.length < 2) {
         throw new Error(isClinic
           ? "أكمل الاسم وتخصص العيادة ومنطقة العيادة."
-          : isTeacher ? "أكمل الاسم واللي بتدرّسه ومنطقة التدريس." : isMerchant ? "أكمل الاسم وقسم المحل ومنطقة المحل." : "أكمل الاسم والتخصص ومنطقة التغطية.");
+          : isTeacher ? "أكمل الاسم واللي بتدرّسه ومنطقة التدريس." : isMerchant ? "أكمل الاسم وقسم المحل ومنطقة المحل."
+          : nursing || car ? "أكمل الاسم والتخصص ومنطقة التغطية." : delivery ? "أكمل الاسم ومنطقة التغطية." : "أكمل الاسم والتخصص ومنطقة التغطية.");
       }
       // Read the week before the first render: the form element is replaced by render() below.
       const hours = isClinic || isTeacher ? clinicHoursPayload(form) : null;
@@ -8436,6 +8478,14 @@ root.addEventListener("submit", async (event) => {
           await dataApi.applyProviderTeacher({ display_name: displayName, teaches: specialty, area, hours, price: teacherPrice });
         } else if (isMerchant) {
           await dataApi.applyProviderMerchant({ display_name: displayName, specialty, area });
+        } else if (nursing || car || delivery) {
+          await dataApi.applyProviderTrade({
+            kind: delivery ? "courier" : "technician",
+            display_name: displayName,
+            specialty,
+            area,
+            price: String(tradePrice || "").trim()
+          });
         } else {
           await dataApi.applyProvider({
             display_name: displayName,
@@ -8451,6 +8501,9 @@ root.addEventListener("submit", async (event) => {
           ? "تم استلام طلب عيادتك. الحساب بانتظار اعتماد الإدارة."
           : isTeacher ? "تم استلام طلبك كمدرس. الحساب بانتظار اعتماد الإدارة."
           : isMerchant ? "تم استلام طلب محلّك. الحساب بانتظار اعتماد الإدارة قبل ما يظهر للعملاء."
+          : nursing ? "تم استلام طلب التمريض المنزلي. الحساب بانتظار اعتماد الإدارة."
+          : car ? "تم استلام طلب خدمات السيارات. الحساب بانتظار اعتماد الإدارة."
+          : delivery ? "تم استلام طلب التوصيل. الحساب بانتظار اعتماد الإدارة."
           : "تم استلام طلبك. الحساب بانتظار اعتماد الإدارة.", "success");
       } finally {
         state.providerInviteSaving = false;
@@ -9024,7 +9077,7 @@ root.addEventListener("change", async (event) => {
   // applicant already typed is lost.
   if (event.target.matches?.("[data-apply-trade]")) {
     const scope = event.target.closest("form") || event.target.closest(".join-gate") || root;
-    const trade = event.target.value === "clinic" ? "clinic" : event.target.value === "teacher" ? "teacher" : event.target.value === "merchant" ? "merchant" : "technician";
+    const trade = event.target.value === "clinic" ? "clinic" : event.target.value === "teacher" ? "teacher" : event.target.value === "merchant" ? "merchant" : event.target.value === "nursing" ? "nursing" : event.target.value === "car" ? "car" : event.target.value === "delivery" ? "delivery" : "technician";
     scope.querySelectorAll?.("[data-apply-group]").forEach((group) => {
       const active = group.dataset.applyGroup === trade;
       group.hidden = !active;
