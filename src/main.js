@@ -221,7 +221,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 227;
+export const BUILD_ID = 228;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1697,7 +1697,7 @@ function markClinicPhotos(scope) {
 const TICKET_TYPES = ["كشف", "استشارة", "متابعة"];
 function ticketDayOptions(selected) {
   const out = [];
-  const fmt = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "numeric", timeZone: "Africa/Cairo" });
+  const fmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "numeric", timeZone: "Africa/Cairo" });
   for (let i = 0; i < 8; i++) {
     const day = cairoDay(i);
     const label = i === 0 ? `النهاردة · ${fmt.format(new Date(Date.now()))}` : i === 1 ? `بكرة · ${fmt.format(new Date(Date.now() + 86400000))}` : fmt.format(new Date(Date.now() + i * 86400000));
