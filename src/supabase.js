@@ -2101,7 +2101,7 @@ export const dataApi = {
   // The approved, credential-checked providers behind those services: a visitor sees who is coming.
   async getPublicNursingProviders() {
     try {
-      return await request(`/rest/v1/public_nursing_providers?${new URLSearchParams({ select: "id,display_name,specialty,area,photo_url", order: "display_name.asc", limit: "30" })}`, { token: null });
+      return await request(`/rest/v1/public_nursing_providers?${new URLSearchParams({ select: "id,display_name,specialty,area,photo_url,services", order: "display_name.asc", limit: "30" })}`, { token: null });
     } catch { return []; }
   },
 

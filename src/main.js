@@ -204,7 +204,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 215;
+export const BUILD_ID = 216;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3508,19 +3508,28 @@ function nursingProviderCards() {
   const providers = Array.isArray(state.nursingProviders) ? state.nursingProviders : [];
   if (!providers.length) return "";
   const cards = providers.map((p) => {
-    const where = p.area ? escapeHTML(p.area) : "";
-    const what = p.specialty ? escapeHTML(p.specialty) : "";
-    const line = what && where ? `${what} · ${where}` : (what || where);
+    const services = Array.isArray(p.services) ? p.services.filter(Boolean) : [];
+    const chips = services.length
+      ? `<div class="npro-chips">${services.map((name) => `<span class="npro-chip">${escapeHTML(name)}</span>`).join("")}</div>`
+      : "";
+    const cover = p.photo_url
+      ? `<img src="${escapeHTML(p.photo_url)}" alt="${escapeHTML(p.display_name)}" loading="lazy">`
+      : icon(ICON_SVG.nursing);
     return `
-      <article class="doctor-card" data-nursing-provider-id="${escapeHTML(p.id)}">
-        <div class="doctor-avatar" aria-hidden="true">${p.photo_url ? `<img src="${escapeHTML(p.photo_url)}" alt="" width="56" height="56" loading="lazy">` : icon(ICON_SVG.user)}</div>
-        <div class="doctor-body">
-          <h3>${escapeHTML(p.display_name)}</h3>
-          ${line ? `<p class="doctor-spec">${line}</p>` : ""}
+      <article class="npro-card" data-nursing-provider-id="${escapeHTML(p.id)}">
+        <div class="npro-cover">${cover}</div>
+        <div class="npro-body">
+          <div class="npro-top">
+            <h3 class="npro-name">${escapeHTML(p.display_name)}</h3>
+            <span class="npro-badge">${icon(ICON_SVG.verified)}معتمد</span>
+          </div>
+          ${p.specialty ? `<p class="npro-spec">${escapeHTML(p.specialty)}</p>` : ""}
+          ${p.area ? `<p class="npro-area">${icon(ICON_SVG.pin)}<span>${escapeHTML(p.area)}</span></p>` : ""}
+          ${chips}
         </div>
       </article>`;
   }).join("");
-  return `<div class="section-heading"><div><span class="eyebrow">الفريق</span><h2>الممرضين المعتمدين</h2></div><span class="section-aside">${providers.length}</span></div><div class="doctor-list">${cards}</div>`;
+  return `<div class="section-heading"><div><span class="eyebrow">الفريق</span><h2>الممرضين المعتمدين</h2></div><span class="section-aside">${providers.length}</span></div><div class="npro-list">${cards}</div>`;
 }
 
 function nursingSection() {

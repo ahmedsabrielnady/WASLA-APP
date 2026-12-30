@@ -1569,6 +1569,34 @@ html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: 
 .doctor-card .btn-primary { background: var(--th); border-color: var(--th); }
 .doctor-card .btn[disabled] { background: #e6eae6; border-color: #e6eae6; color: var(--ds-muted); }
 .doctor-card .doctor-row .price { color: var(--ds-ink); }
+/* A provider card for the nursing section. The cover reads as a business banner, not a thumbnail, and
+   the name, the approval badge and the services he covers stack under it on a phone first. */
+.npro-list { display: grid; gap: 16px; margin-bottom: 22px; }
+.npro-card { background: #fff; border: 1px solid var(--ds-line); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--ds-shadow-s); }
+.npro-cover { position: relative; background: linear-gradient(135deg, #0f9b70, #10263b); display: grid; place-items: center; }
+.npro-cover img { display: block; width: 100%; height: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: center 35%; }
+.npro-cover svg { width: 44px; height: 44px; color: #fff; opacity: .92; }
+.npro-body { padding: 14px 16px 16px; }
+.npro-top { display: block; }
+.npro-name { display: inline; margin: 0; font-size: 19px; font-weight: 800; color: var(--ds-ink); line-height: 1.4; }
+.npro-badge { display: inline-flex; vertical-align: middle; margin-inline-start: 6px; margin-bottom: 2px; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--r-pill); background: var(--green-soft); color: var(--green-dark); font-size: 11.5px; font-weight: 800; border: 1px solid rgba(15, 155, 112, .22); white-space: nowrap; }
+.npro-badge svg { width: 12px; height: 12px; }
+.npro-spec { margin: 6px 0 0; font-size: 13.5px; font-weight: 700; color: var(--ds-ink); }
+.npro-area { margin: 4px 0 0; display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ds-muted); }
+.npro-area svg { width: 13px; height: 13px; flex: 0 0 13px; }
+.npro-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.npro-chip { font-size: 12px; font-weight: 700; color: #0d4f3a; background: #f0f7f3; border: 1px solid #dfeae3; padding: 4px 10px; border-radius: var(--r-pill); }
+@media (min-width: 760px) {
+  .npro-card { display: grid; grid-template-columns: 300px 1fr; align-items: stretch; }
+  .npro-cover img { aspect-ratio: auto; height: 100%; min-height: 210px; }
+  .npro-body { padding: 22px 24px; display: flex; flex-direction: column; justify-content: center; }
+  .npro-name { font-size: 23px; }
+  .npro-spec { font-size: 14.5px; }
+}
+html[data-theme=dark] .npro-card { background: #1c2622; border-color: #2b3a33; }
+html[data-theme=dark] .npro-name, html[data-theme=dark] .npro-spec { color: #e8efeb; }
+html[data-theme=dark] .npro-badge { background: rgba(15, 155, 112, .18); color: #7fe3bb; border-color: rgba(15, 155, 112, .32); }
+html[data-theme=dark] .npro-chip { background: #22302a; border-color: #2b3a33; color: #cfe6da; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .sector-back { margin: 4px 0 10px; }
 @media (max-width: 600px) { .page-panel { padding: 8px 0 40px; min-height: 0; } .sector-page { padding-top: 4px; } }

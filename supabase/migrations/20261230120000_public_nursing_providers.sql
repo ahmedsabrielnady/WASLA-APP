@@ -16,7 +16,13 @@ select
     )
   ) as specialty,
   nullif(btrim(p.area), '') as area,
-  p.photo_url
+  p.photo_url,
+  (
+    select array_agg(si.name order by si.id)
+    from public.provider_service_coverage c
+    join public.service_items si on si.id = c.service_item_id
+    where c.provider_id = p.id and c.active
+  ) as services
 from public.providers p
 where p.kind in ('doctor', 'technician')
   and p.approved

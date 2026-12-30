@@ -285,7 +285,8 @@ export const ICON_SVG = Object.freeze({
   delivery: svg('<path d="M3 6h11v10H3z"/><path d="M14 9.5h4l3 3.2V16h-7z"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/>'),
   user: svg('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.7-3.7 3.4-5.8 7-5.8s6.3 2.1 7 5.8"/>'),
   pin: svg('<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
-  spark: svg('<path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/>')
+  spark: svg('<path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/>'),
+  verified: svg('<circle cx="12" cy="12" r="8.4"/><path d="m8.2 12.3 2.6 2.6 5-5.2"/>')
 });
 export function sectorIconSvg(code) { return ICON_SVG[code] || ICON_SVG.spark; }
 
