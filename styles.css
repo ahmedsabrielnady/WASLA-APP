@@ -1569,6 +1569,45 @@ html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: 
 .doctor-card .btn-primary { background: var(--th); border-color: var(--th); }
 .doctor-card .btn[disabled] { background: #e6eae6; border-color: #e6eae6; color: var(--ds-muted); }
 .doctor-card .doctor-row .price { color: var(--ds-ink); }
+/* The clinic directory: a phone-book list, not a booking card. Two facts are said out loud rather than
+   left blank, so the card never promises a number or an hour we do not have. */
+.cdir-heading { flex-wrap: wrap; gap: 4px 12px; align-items: end; }
+.cdir-heading .eyebrow { margin-bottom: 2px; }
+.cdir-heading .section-aside { white-space: nowrap; }
+.cdir-heading > div { min-width: 0; }
+.cdir-heading h2 { line-height: 1.35; }
+.cdir-list { display: grid; gap: 12px; margin: 6px 0 22px; }
+@media (min-width: 900px) {
+  .cdir-filters .chip-filter { flex-wrap: wrap; overflow: visible; }
+  .cdir-list { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .cdir-row .btn { flex: 0 0 auto; min-width: 104px; }
+}
+.cdir-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--ds-line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--ds-shadow-s); }
+.cdir-name { margin: 0; font-size: 16.5px; font-weight: 800; color: var(--ds-ink); line-height: 1.4; }
+.cdir-spec { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--green-dark); }
+.cdir-addr { margin: 6px 0 0; display: flex; gap: 5px; align-items: flex-start; font-size: 12.5px; color: var(--ds-muted); }
+.cdir-addr svg { width: 13px; height: 13px; flex: 0 0 13px; margin-top: 3px; }
+.cdir-hours { margin: 6px 0 0; font-size: 12.5px; font-weight: 600; color: var(--ds-ink); }
+.cdir-hours.is-empty { color: var(--ds-muted); font-weight: 500; }
+.cdir-row { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; flex-wrap: wrap; }
+.cdir-row .btn { flex: 1 1 auto; text-align: center; }
+.cdir-nophone { font-size: 12.5px; color: var(--ds-muted); }
+.clinic-dir-page .cdir-hero { background: linear-gradient(135deg, #0f9b70, #10263b); color: #fff; border-radius: var(--r-lg); padding: 22px 18px; margin-bottom: 14px; }
+.cdir-hero-name { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.4; }
+.clinic-dir-page .cdir-hero-spec { margin: 6px 0 0; font-size: 13.5px; color: rgba(255,255,255,.9); }
+.clinic-dir-page .cdir-hero-name { color: #fff; }
+.cdir-facts { display: grid; gap: 10px; background: #fff; border: 1px solid var(--ds-line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--ds-shadow-s); }
+.cdir-fact { display: flex; gap: 8px; align-items: flex-start; }
+.cdir-fact svg { width: 15px; height: 15px; flex: 0 0 15px; margin-top: 3px; color: var(--green-dark); }
+.cdir-fact-label { display: block; font-size: 11.5px; color: var(--ds-muted); font-weight: 700; }
+.cdir-fact strong { font-size: 14px; color: var(--ds-ink); font-weight: 700; }
+.cdir-fact strong.is-muted { color: var(--ds-muted); font-weight: 500; }
+.cdir-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.cdir-actions .btn { flex: 1 1 160px; text-align: center; }
+.cdir-note { margin: 14px 0 0; font-size: 12.5px; color: var(--ds-muted); }
+html[data-theme=dark] .cdir-card, html[data-theme=dark] .cdir-facts { background: #1c2622; border-color: #2b3a33; }
+html[data-theme=dark] .cdir-name, html[data-theme=dark] .cdir-hours, html[data-theme=dark] .cdir-fact strong { color: #e8efeb; }
+html[data-theme=dark] .cdir-spec { color: #7fe3bb; }
 /* A provider card for the nursing section. The cover reads as a business banner, not a thumbnail, and
    the name, the approval badge and the services he covers stack under it on a phone first. */
 .npro-list { display: grid; gap: 16px; margin-bottom: 22px; }
@@ -3505,8 +3544,12 @@ html { scroll-padding-bottom: 200px; }
    The input stays in the DOM for the form and for keyboard users; the label is the visible button. */
 .intake-file-input {
   position: absolute;
+  inset-inline-start: 0;
+  top: 0;
   width: 1px;
+  max-width: 1px;
   height: 1px;
+  max-height: 1px;
   opacity: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);

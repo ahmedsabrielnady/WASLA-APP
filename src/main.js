@@ -106,6 +106,12 @@ const state = {
   doctorStartedAt: 0,
   calMonth: "",
   pickedSlot: "",
+  clinicDir: null,
+  clinicDirPage: null,
+  clinicDirSlug: "",
+  clinicDirLoading: false,
+  dirSpec: "",
+  dirArea: "",
   queueRows: null,
   queueClinic: null,
   queueLoading: false,
@@ -204,7 +210,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 216;
+export const BUILD_ID = 217;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1553,12 +1559,83 @@ function teacherCards() {
   return `<div class="section-heading"><div><h2>مدرسين شبين</h2></div><span class="section-aside">${teachers.length}</span></div><div class="doctor-list">${cards}</div>`;
 }
 
+// The directory is the phone book first: a clinic that has no account on Wasla is still a clinic people
+// look for. Everything here comes from public_clinic_directory, which only ever serves published rows.
+// Two facts are honest rather than blank: a number we could not confirm gets no call button, and a clinic
+// with no published hours says so instead of showing an empty line.
+function clinicDirectoryCards() {
+  const rows = Array.isArray(state.clinicDir) ? state.clinicDir : [];
+  if (!rows.length) return "";
+  const spec = String(state.dirSpec || "");
+  const area = String(state.dirArea || "");
+  const specs = [...new Set(rows.map((r) => String(r.specialty || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  const areas = [...new Set(rows.map((r) => String(r.area || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  const shown = rows.filter((r) => (!spec || String(r.specialty || "").trim() === spec) && (!area || String(r.area || "").trim() === area));
+  const chips = (label, list, active, action, allLabel) => list.length < 2 ? "" : `
+    <div class="chip-filter" role="group" aria-label="${escapeHTML(label)}">
+      <button class="chip ${active ? "" : "is-active"}" type="button" data-action="${action}" data-value="">${escapeHTML(allLabel)}</button>
+      ${list.map((v) => `<button class="chip ${active === v ? "is-active" : ""}" type="button" data-action="${action}" data-value="${escapeHTML(v)}">${escapeHTML(v)}</button>`).join("")}
+    </div>`;
+  const cards = shown.map((r) => {
+    const phone = String(r.phone || "").trim();
+    return `
+      <article class="cdir-card">
+        <div class="cdir-head">
+          <h3 class="cdir-name">${escapeHTML(r.name)}</h3>
+        </div>
+        <p class="cdir-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
+        ${r.address ? `<p class="cdir-addr">${icon(ICON_SVG.pin)}<span>${escapeHTML(r.address)}</span></p>` : ""}
+        <p class="cdir-hours${r.hours_text ? "" : " is-empty"}">${r.hours_text ? escapeHTML(r.hours_text) : "المواعيد غير متاحة"}</p>
+        <div class="cdir-row">
+          ${phone ? `<a class="btn btn-primary btn-small" href="tel:${escapeHTML(phone)}">اتصل</a>` : `<span class="cdir-nophone">الرقم مش متاح</span>`}
+          <button class="btn btn-outline btn-small" type="button" data-action="dir-open" data-slug="${escapeHTML(r.slug)}">التفاصيل</button>
+        </div>
+      </article>`;
+  }).join("");
+  return `<div class="section-heading cdir-heading"><div><span class="eyebrow">دليل</span><h2>دليل عيادات شبين</h2></div><span class="section-aside">${shown.length} من ${rows.length}</span></div>
+    <div class="cdir-filters">
+      ${chips("فلتر التخصص", specs, spec, "dir-spec", "كل التخصصات")}
+      ${chips("فلتر المنطقة", areas, area, "dir-area", "كل المناطق")}
+    </div>
+    <div class="cdir-list">${cards || '<div class="empty-state"><strong>مفيش عيادات بالفلتر ده</strong><p>جرّب تخصص أو منطقة تانية.</p></div>'}</div>`;
+}
+
+function clinicDirPage() {
+  const r = state.clinicDirPage;
+  if (!r) {
+    if (state.clinicDirLoading) return '<section class="pg clinic-dir-page"><div class="empty-state is-loading"><strong>بنجيب بيانات العيادة…</strong><p>ثانية واحدة.</p></div></section>';
+    return `<section class="pg clinic-dir-page"><div class="empty-state"><strong>العيادة دي مش موجودة</strong><p>اتأكد من اللينك اللي وصلك.</p><a class="btn btn-primary" href="/sector/clinic">كل العيادات</a></div></section>`;
+  }
+  const phone = String(r.phone || "").trim();
+  const mapUrl = Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng))
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.lat + "," + r.lng)}` : "";
+  return `
+    <section class="pg clinic-dir-page">
+      <a class="sector-back" href="/sector/clinic">› كل العيادات</a>
+      <header class="cdir-hero">
+        <h1 class="cdir-hero-name">${escapeHTML(r.name)}</h1>
+        <p class="cdir-hero-spec">${escapeHTML(r.specialty || "عيادة")}${r.area ? ` · ${escapeHTML(r.area)}` : ""}</p>
+      </header>
+      <div class="cdir-facts">
+        ${r.address ? `<div class="cdir-fact">${icon(ICON_SVG.pin)}<div><span class="cdir-fact-label">العنوان</span><strong>${escapeHTML(r.address)}</strong></div></div>` : ""}
+        <div class="cdir-fact"><div><span class="cdir-fact-label">المواعيد</span><strong class="${r.hours_text ? "" : "is-muted"}">${r.hours_text ? escapeHTML(r.hours_text) : "المواعيد غير متاحة"}</strong></div></div>
+        ${phone ? `<div class="cdir-fact"><div><span class="cdir-fact-label">التليفون</span><strong dir="ltr">${escapeHTML(phone)}</strong></div></div>` : ""}
+      </div>
+      <div class="cdir-actions">
+        ${phone ? `<a class="btn btn-primary" href="tel:${escapeHTML(phone)}">اتصل بالعيادة</a>` : '<p class="cdir-nophone">الرقم مش متاح دلوقتي، وبنأكده قبل ما ننشره.</p>'}
+        ${mapUrl ? `<a class="btn btn-outline" href="${escapeHTML(mapUrl)}" target="_blank" rel="noopener">افتح الموقع على الخريطة</a>` : ""}
+      </div>
+      <p class="cdir-note">دي عيادة مدرجة في دليل وصلة. الحجز أونلاين بيتفتح لما العيادة تنضم للوصلة.</p>
+    </section>`;
+}
+
 function clinicSection() {
   if (sectorComingSoon("clinic")) return comingSoonPanel("حجز العيادات", "clinic-booking-unavailable");
   if (!Array.isArray(state.doctors) || !state.doctors.length) {
     // The section is open and the list is empty: say so where the list would have been, and offer the
     // clinic signup, instead of drawing a blank page.
     return `<section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
+      ${clinicDirectoryCards()}
       <div class="empty-state"><strong>مفيش عيادات معتمدة لسه</strong>
       <p>أول ما نعتمد أول عيادة، هتلاقي هنا التخصص والمنطقة ومواعيد الأسبوع وتحجز ميعادك.</p>
       <button class="btn btn-primary" type="button" data-action="provider-apply">سجل عيادتك في وصلة</button></div>
@@ -1568,6 +1645,7 @@ function clinicSection() {
     // Booking itself stays closed on production until the reviewed booking function is applied, but the
     // section is open: it says what is happening instead of pretending the whole section is absent.
     return `<section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
+      ${clinicDirectoryCards()}
       <div class="empty-state"><strong>حجز العيادات بيتجهز</strong>
       <p>القسم مفتوح، وحجز الكشف هيفتح أول ما نعتمد أول عيادة. تقدر تشوف التحاليل والمستلزمات الصحية من هنا، ولو دكتور تقدر تسجل نفسك.</p>
       <button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button></div>
@@ -1580,6 +1658,7 @@ function clinicSection() {
   return `
     <section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
       ${clinicHero()}
+      ${clinicDirectoryCards()}
       ${doctorCards()}
       <div class="section-heading" id="clinic-form"><div><span class="eyebrow">العيادات</span><h2>احجز موعد كشف</h2></div></div>
       <p>اختر الطبيب واليوم ثم الموعد. الطبيب يؤكد الموعد، ومفيش أي دفع جوه وصلة. لا تكتب بيانات صحية حساسة في الملاحظات.</p>
@@ -4844,6 +4923,23 @@ function syncUrl() {
 }
 
 function applyRoute(route) {
+  if (route.view === "clinicDir") {
+    const slug = String(route.clinicDir || "");
+    state.view = "clinicDir";
+    state.clinicDirSlug = slug;
+    state.clinicDirPage = (Array.isArray(state.clinicDir) ? state.clinicDir : []).find((r) => r.slug === slug) || null;
+    state.clinicDirLoading = !state.clinicDirPage;
+    if (!state.clinicDirPage) {
+      dataApi.getPublicClinicBySlug(slug).then((row) => {
+        if (state.view !== "clinicDir" || state.clinicDirSlug !== slug) return;
+        state.clinicDirPage = row;
+        state.clinicDirLoading = false;
+        render();
+      }).catch(() => { state.clinicDirLoading = false; render(); });
+    }
+    render();
+    return;
+  }
   if (route.view === "sector") {
     state.view = "sector";
     state.activeSector = route.sector || "";
@@ -5046,6 +5142,7 @@ function render() {
     : state.view === "support" ? supportView()
     : state.view === "join" ? joinView()
     : state.view === "teacher" ? teacherPageView()
+    : state.view === "clinicDir" ? clinicDirPage()
     : state.view === "doctor" ? doctorPageView()
     : state.view === "queue" ? queueView()
     : state.view === "notfound" ? notFoundView()
@@ -5277,6 +5374,7 @@ async function ensureGuestSectorData(code) {
   };
   if (code === "clinic") {
     fill("doctors", () => dataApi.getPublicDoctors());
+    fill("clinicDir", () => dataApi.getPublicClinicDirectory());
     // Opening hours are public too: a visitor sees when the clinic works before he signs in.
     if (!Object.keys(state.doctorHours || {}).length) {
       jobs.push(dataApi.getClinicDoctorHours().then((rows) => {
@@ -6254,6 +6352,16 @@ root.addEventListener("click", async (event) => {
     if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
+    if (action === "dir-spec") { state.dirSpec = button.dataset.value || ""; render(); return; }
+    if (action === "dir-area") { state.dirArea = button.dataset.value || ""; render(); return; }
+    if (action === "dir-open") {
+      const slug = button.dataset.slug || "";
+      if (!slug) return;
+      applyRoute({ view: "clinicDir", clinicDir: slug });
+      syncUrl();
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
     if (action === "cal-day") {
       state.clinicDay = button.dataset.day || state.clinicDay;
       state.pickedSlot = "";
@@ -9410,6 +9518,8 @@ async function init() {
   // A teacher's link is opened from a WhatsApp status, not from inside the app: the boot has to load it,
   // the same way a store link is loaded, or the page would sit on «المدرس مش موجود» with the slug unread.
   if (initialRoute.view === "doctor" && initialRoute.doctor) applyRoute({ view: "doctor", doctor: initialRoute.doctor });
+  // A clinic's directory page is pasted into a WhatsApp status, so a cold open has to load it too.
+  if (initialRoute.view === "clinicDir" && initialRoute.clinicDir) applyRoute({ view: "clinicDir", clinicDir: initialRoute.clinicDir });
   if (initialRoute.view === "teacher" && initialRoute.teacher) applyRoute({ view: "teacher", teacher: initialRoute.teacher });
   else await replaySharedQuery();
 
