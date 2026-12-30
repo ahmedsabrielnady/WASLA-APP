@@ -15,6 +15,11 @@ export function routeForState(state) {
   if (state.view === "doctor" && state.doctorSlug) return "/c/" + encodeURIComponent(state.doctorSlug);
   // A directory clinic keeps its own address too: the link the clinic pastes in its WhatsApp status.
   if (state.view === "clinicDir" && state.clinicDirSlug) return "/clinic/" + encodeURIComponent(state.clinicDirSlug);
+  // The reception screen keeps the clinic and its key in the address, so a tablet can bookmark it once.
+  if (state.view === "clinicBoard" && state.clinicBoardSlug) {
+    const key = String(state.clinicBoardKey || "").trim();
+    return "/clinic/" + encodeURIComponent(state.clinicBoardSlug) + "/board" + (key ? "?key=" + encodeURIComponent(key) : "");
+  }
   if (state.view === "sector" && state.activeSector) {
     const base = "/sector/" + encodeURIComponent(state.activeSector);
     const term = String(state.search || "").trim();
@@ -42,6 +47,9 @@ export function parseRoute(pathname, search) {
       search: String(params.get("q") || "").slice(0, 80)
     };
   }
+  // The reception screen for one clinic: /clinic/<slug>/board?key=<board key>.
+  const clinicBoard = path.match(/^\/clinic\/([a-z0-9-]{4,60})\/board$/);
+  if (clinicBoard) return { view: "clinicBoard", clinicBoard: clinicBoard[1], key: String(params.get("key") || "").slice(0, 64) };
   // A clinic's page: one short link, opened by the doctor himself.
   const clinicDir = path.match(/^\/clinic\/([a-z0-9-]{4,60})$/);
   if (clinicDir) return { view: "clinicDir", clinicDir: clinicDir[1] };

@@ -2126,6 +2126,29 @@ export const dataApi = {
     } catch { return null; }
   },
 
+  async getClinicBoard({ slug, key, day }) {
+    const rows = await request(`/rest/v1/rpc/clinic_board`, {
+      token: null,
+      method: "POST",
+      body: { p_slug: slug, p_key: key, p_day: day }
+    });
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  },
+  async callNextClinicTicket({ slug, key, day }) {
+    return await request(`/rest/v1/rpc/clinic_board_call_next`, {
+      token: null,
+      method: "POST",
+      body: { p_slug: slug, p_key: key, p_day: day }
+    });
+  },
+  async setClinicTicketStatus({ slug, key, ticket, status }) {
+    return await request(`/rest/v1/rpc/clinic_board_set_status`, {
+      token: null,
+      method: "POST",
+      body: { p_slug: slug, p_key: key, p_ticket: ticket, p_status: status }
+    });
+  },
+
   async getPublicClinicBySlug(slug) {
     try {
       const cols = "id,name,specialty,area,address,phone,hours_text,slug,lat,lng,photo_url";

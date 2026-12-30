@@ -115,6 +115,13 @@ const state = {
   ticketType: "كشف",
   ticketDay: "",
   ticket: null,
+  clinicBoardSlug: "",
+  clinicBoardKey: "",
+  boardDay: "",
+  board: null,
+  boardLoading: false,
+  boardDenied: false,
+  boardBusy: false,
   dirArea: "",
   queueRows: null,
   queueClinic: null,
@@ -214,7 +221,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 226;
+export const BUILD_ID = 227;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1722,6 +1729,82 @@ function clinicTicketCard(row) {
     <button class="btn btn-primary btn-block" type="submit">خد رقمك</button>
     <p class="form-hint">الرقم بيستخدم لتأكيد دورك بس، ومش بيظهر للزوار.</p>
   </form>`;
+}
+
+// «شاشة الاستقبال»: the clinic's own screen for the day's queue. One clinic, one day, one key.
+function boardTicketRow(t) {
+  const status = String(t.status || "waiting");
+  const isCalled = status === "called";
+  return `<li class="board-row${isCalled ? " is-called" : ""}">
+    <span class="board-no" dir="ltr">${escapeHTML(String(t.no))}</span>
+    <div class="board-who"><strong>${escapeHTML(String(t.name || ""))}</strong><span>${escapeHTML(String(t.type || "كشف"))}${isCalled ? " · اتنده" : ""}</span></div>
+    <div class="board-row-actions">
+      <button class="board-mini" type="button" data-action="board-done" data-ticket="${escapeHTML(String(t.id))}">تم</button>
+      <button class="board-mini is-quiet" type="button" data-action="board-cancel" data-ticket="${escapeHTML(String(t.id))}">ملغي</button>
+    </div>
+  </li>`;
+}
+
+function clinicBoardPage() {
+  const slug = String(state.clinicBoardSlug || "");
+  const key = String(state.clinicBoardKey || "");
+  const head = `<header class="board-head"><span class="board-kicker">شاشة الاستقبال</span><h1>حجز الدور</h1></header>`;
+  if (!slug) {
+    return `<section class="pg board-page">${head}<div class="empty-state"><strong>اللينك ناقص</strong><p>افتح اللينك اللي وصلك من وصلة زي ما هو.</p></div></section>`;
+  }
+  if (!key) {
+    return `<section class="pg board-page">${head}<div class="empty-state"><strong>اللينك مش كامل</strong><p>لينك شاشة الاستقبال فيه كود خاص بعيادتك. اطلبه من وصلة، أو افتح اللينك اللي وصلك زي ما هو.</p></div></section>`;
+  }
+  if (state.boardDenied) {
+    return `<section class="pg board-page">${head}<div class="empty-state"><strong>اللينك ده مش شغال</strong><p>الكود اللي في اللينك مش بتاع العيادة دي. كل عيادة ليها كود خاص بيها من وصلة.</p><a class="btn btn-outline" href="/support">كلم وصلة</a></div></section>`;
+  }
+  if (!state.board) {
+    return `<section class="pg board-page">${head}<div class="empty-state is-loading"><strong>بنجيب دور النهاردة…</strong><p>ثانية واحدة.</p></div></section>`;
+  }
+  const b = state.board;
+  const serving = b.now_serving === null || b.now_serving === undefined ? "" : String(b.now_serving);
+  const tickets = Array.isArray(b.tickets) ? b.tickets : [];
+  const called = tickets.filter((t) => t.status === "called");
+  const waiting = tickets.filter((t) => t.status !== "called");
+  const dayLabel = state.boardDay === cairoDay(0) ? "النهاردة" : state.boardDay;
+  return `<section class="pg board-page">
+    ${head}
+    <div class="board-top">
+      <label class="board-day">اليوم<select data-board-day>${ticketDayOptions(state.boardDay)}</select></label>
+      <button class="board-mini" type="button" data-action="board-refresh">تحديث</button>
+    </div>
+    <div class="board-now">
+      <span class="board-now-label">الدور الحالي</span>
+      <strong class="board-now-no" dir="ltr">${serving ? escapeHTML(serving) : "—"}</strong>
+      <div class="board-stats">
+        <div><span>النهاردة</span><strong dir="ltr">${escapeHTML(String(b.today_total ?? 0))}</strong></div>
+        <div><span>مستني</span><strong dir="ltr">${escapeHTML(String(b.waiting_count ?? 0))}</strong></div>
+        <div><span>خلص</span><strong dir="ltr">${escapeHTML(String(b.done_count ?? 0))}</strong></div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block board-next" type="button" data-action="board-next" ${state.boardBusy ? "disabled" : ""}>النداء التالي</button>
+    ${called.length ? `<h2 class="board-h2">اتنده</h2><ul class="board-list">${called.map(boardTicketRow).join("")}</ul>` : ""}
+    <h2 class="board-h2">المستنيين <span dir="ltr">${escapeHTML(String(waiting.length))}</span></h2>
+    ${waiting.length ? `<ul class="board-list">${waiting.map(boardTicketRow).join("")}</ul>` : `<p class="board-empty">مفيش حد مستني ${escapeHTML(dayLabel === "النهاردة" ? "دلوقتي" : "في اليوم ده")}.</p>`}
+    <p class="board-foot">الشاشة دي بتتعرض على تابلت الاستقبال. سيبها مفتوحة، ودوس «تحديث» بعد كل مريض لو مش بتتحدث لوحدها.</p>
+  </section>`;
+}
+
+async function loadClinicBoard(slug, key, day) {
+  const d = String(day || state.boardDay || cairoDay(0));
+  state.boardLoading = true;
+  try {
+    const b = await dataApi.getClinicBoard({ slug, key, day: d });
+    if (state.clinicBoardSlug !== slug || state.clinicBoardKey !== key) return;
+    state.board = b || { now_serving: null, today_total: 0, waiting_count: 0, done_count: 0, tickets: [] };
+    state.boardDenied = false;
+  } catch {
+    if (state.clinicBoardSlug !== slug || state.clinicBoardKey !== key) return;
+    state.board = null;
+    state.boardDenied = true;
+  }
+  state.boardLoading = false;
+  if (state.view === "clinicBoard") render();
 }
 
 function clinicMapUrl(row) {
@@ -5066,6 +5149,21 @@ function syncUrl() {
 }
 
 function applyRoute(route) {
+  if (route.view === "clinicBoard") {
+    // The reception screen: /clinic/<slug>/board?key=<key>. The key is the only thing that lets it read
+    // today's queue, so a wrong or missing key is a screen of its own, never an empty list.
+    const slug = String(route.clinicBoard || "");
+    const key = String(route.key || "").trim();
+    const changed = state.clinicBoardSlug !== slug || state.clinicBoardKey !== key;
+    state.view = "clinicBoard";
+    state.clinicBoardSlug = slug;
+    state.clinicBoardKey = key;
+    if (changed) { state.board = null; state.boardDenied = false; state.boardDay = cairoDay(0); }
+    if (!state.boardDay) state.boardDay = cairoDay(0);
+    render();
+    if (key) loadClinicBoard(slug, key, state.boardDay);
+    return;
+  }
   if (route.view === "clinicDir") {
     const slug = String(route.clinicDir || "");
     state.view = "clinicDir";
@@ -5286,6 +5384,7 @@ function render() {
     : state.view === "join" ? joinView()
     : state.view === "teacher" ? teacherPageView()
     : state.view === "clinicDir" ? clinicDirPage()
+    : state.view === "clinicBoard" ? clinicBoardPage()
     : state.view === "doctor" ? doctorPageView()
     : state.view === "queue" ? queueView()
     : state.view === "notfound" ? notFoundView()
@@ -6498,6 +6597,28 @@ root.addEventListener("click", async (event) => {
     if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
     if (action === "ticket-type") { state.ticketType = button.dataset.value || "كشف"; render(); return; }
+    if (action === "board-refresh") { loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay); return; }
+    if (action === "board-next") {
+      if (state.boardBusy) return;
+      state.boardBusy = true;
+      render();
+      try {
+        const no = await dataApi.callNextClinicTicket({ slug: state.clinicBoardSlug, key: state.clinicBoardKey, day: state.boardDay });
+        showToast(no === null || no === undefined ? "مفيش حد مستني." : `اتنده رقم ${no}.`, no === null || no === undefined ? "info" : "success");
+      } catch { showToast("مقدرناش ننده. جرّب تاني.", "error"); }
+      state.boardBusy = false;
+      loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay);
+      return;
+    }
+    if (action === "board-done" || action === "board-cancel") {
+      const ticket = button.dataset.ticket || "";
+      if (!ticket) return;
+      try {
+        await dataApi.setClinicTicketStatus({ slug: state.clinicBoardSlug, key: state.clinicBoardKey, ticket, status: action === "board-done" ? "done" : "cancelled" });
+      } catch { showToast("مقدرناش نعدّل التذكرة. جرّب تاني.", "error"); }
+      loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay);
+      return;
+    }
     if (action === "dir-type") { state.dirType = button.dataset.value || ""; render(); return; }
     if (action === "dir-spec") { state.dirSpec = button.dataset.value || ""; render(); return; }
     if (action === "dir-area") { state.dirArea = button.dataset.value || ""; render(); return; }
@@ -9382,6 +9503,13 @@ root.addEventListener("input", (event) => {
 root.addEventListener("change", async (event) => {
   const typedForm = event.target?.closest?.("form[data-form]");
   if (typedForm) captureDraft(typedForm);
+  if (event.target.matches?.("[data-board-day]")) {
+    state.boardDay = String(event.target.value || cairoDay(0));
+    state.board = null;
+    render();
+    loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay);
+    return;
+  }
   // /join: «عيادة» swaps the technician fields for the clinic ones without re-rendering, so nothing the
   // applicant already typed is lost.
   if (event.target.matches?.("[data-apply-trade]")) {
@@ -9686,6 +9814,7 @@ async function init() {
   if (initialRoute.view === "doctor" && initialRoute.doctor) applyRoute({ view: "doctor", doctor: initialRoute.doctor });
   // A clinic's directory page is pasted into a WhatsApp status, so a cold open has to load it too.
   if (initialRoute.view === "clinicDir" && initialRoute.clinicDir) applyRoute({ view: "clinicDir", clinicDir: initialRoute.clinicDir });
+  if (initialRoute.view === "clinicBoard" && initialRoute.clinicBoard) applyRoute({ view: "clinicBoard", clinicBoard: initialRoute.clinicBoard, key: initialRoute.key });
   if (initialRoute.view === "teacher" && initialRoute.teacher) applyRoute({ view: "teacher", teacher: initialRoute.teacher });
   else await replaySharedQuery();
 
