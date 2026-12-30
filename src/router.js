@@ -18,7 +18,9 @@ export function routeForState(state) {
   // The reception screen keeps the clinic and its key in the address, so a tablet can bookmark it once.
   if (state.view === "clinicBoard" && state.clinicBoardSlug) {
     const key = String(state.clinicBoardKey || "").trim();
-    return "/b/" + encodeURIComponent(state.clinicBoardSlug) + (key ? "?key=" + encodeURIComponent(key) : "");
+    // The board rides on the clinic link the host already rewrites, so the address never depends on a
+    // deeper path being served.
+    return "/clinic/" + encodeURIComponent(state.clinicBoardSlug) + (key ? "?board=" + encodeURIComponent(key) : "?board");
   }
   if (state.view === "sector" && state.activeSector) {
     const base = "/sector/" + encodeURIComponent(state.activeSector);
@@ -52,6 +54,10 @@ export function parseRoute(pathname, search) {
   if (clinicBoard) return { view: "clinicBoard", clinicBoard: clinicBoard[1], key: String(params.get("key") || "").slice(0, 64) };
   // A clinic's page: one short link, opened by the doctor himself.
   const clinicDir = path.match(/^\/clinic\/([a-z0-9-]{4,60})$/);
+  // The clinic's reception board: the same link with ?board=<key>.
+  if (clinicDir && params.has("board")) {
+    return { view: "clinicBoard", clinicBoard: clinicDir[1], key: String(params.get("board") || "").slice(0, 64) };
+  }
   if (clinicDir) return { view: "clinicDir", clinicDir: clinicDir[1] };
   const doctor = path.match(/^\/c\/([a-z0-9-]{2,60})$/);
   if (doctor) return { view: "doctor", doctor: doctor[1] };
