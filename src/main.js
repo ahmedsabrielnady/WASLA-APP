@@ -204,7 +204,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 214;
+export const BUILD_ID = 215;
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -3501,6 +3501,28 @@ function storeLinkCard() {
   </section>`;
 }
 
+// Who is behind the service matters as much as the service: a home visit means a stranger in the house.
+// The list comes from public_nursing_providers, which already keeps it to approved, credential-checked,
+// non-test providers, so a card here is never a promise the desk has not checked.
+function nursingProviderCards() {
+  const providers = Array.isArray(state.nursingProviders) ? state.nursingProviders : [];
+  if (!providers.length) return "";
+  const cards = providers.map((p) => {
+    const where = p.area ? escapeHTML(p.area) : "";
+    const what = p.specialty ? escapeHTML(p.specialty) : "";
+    const line = what && where ? `${what} · ${where}` : (what || where);
+    return `
+      <article class="doctor-card" data-nursing-provider-id="${escapeHTML(p.id)}">
+        <div class="doctor-avatar" aria-hidden="true">${p.photo_url ? `<img src="${escapeHTML(p.photo_url)}" alt="" width="56" height="56" loading="lazy">` : icon(ICON_SVG.user)}</div>
+        <div class="doctor-body">
+          <h3>${escapeHTML(p.display_name)}</h3>
+          ${line ? `<p class="doctor-spec">${line}</p>` : ""}
+        </div>
+      </article>`;
+  }).join("");
+  return `<div class="section-heading"><div><span class="eyebrow">الفريق</span><h2>الممرضين المعتمدين</h2></div><span class="section-aside">${providers.length}</span></div><div class="doctor-list">${cards}</div>`;
+}
+
 function nursingSection() {
   if (!Array.isArray(state.nursingItems) || !state.nursingItems.length) return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
@@ -3508,6 +3530,7 @@ function nursingSection() {
   return `
     <section class="page-panel health-panel" id="nursing">
       <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>تمريض منزلي</h2></div></div>
+      ${nursingProviderCards()}
       <p class="deposit-note">الطلب بيراجعه فريق وصلة وبيتسند لممرض معتمد بس. المواعيد والإلغاء بنأكدها معاك على طول بعد التعيين. الدفع عند الزيارة.</p>
       ${state.nursingTimeRetry ? `<div class="deposit-note" role="alert"><strong>طلبك ${escapeHTML(state.nursingTimeRetry.ref || "")} اتسجل، لكن الموعد المقترح ما اتحفظش.</strong> متبعتش الطلب تاني. اختار الموعد من هنا، أو اتخطاه وفريق وصلة هيتواصل معاك.
         <form data-form="nursing-time-retry" novalidate><label>الموعد المقترح (مقترح فقط)<input type="datetime-local" name="preferred_at" required></label>
@@ -5254,7 +5277,10 @@ async function ensureGuestSectorData(code) {
       }).catch(() => { state.doctorHours = {}; }));
     }
   }
-  if (code === "nursing") fill("nursingItems", () => dataApi.getPublicNursingItems());
+  if (code === "nursing") {
+    fill("nursingItems", () => dataApi.getPublicNursingItems());
+    fill("nursingProviders", () => dataApi.getPublicNursingProviders());
+  }
   if (code === "education") {
     fill("courses", () => dataApi.getPublicCourses());
     fill("teachers", () => dataApi.getPublicTeachers());
