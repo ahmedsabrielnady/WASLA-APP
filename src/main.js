@@ -227,7 +227,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 235;
+export const BUILD_ID = 236;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -4024,6 +4024,22 @@ async function startNeedVoice() {
   }
 }
 
+// Silence is measured, not assumed: a decode that fails is never treated as proof of silence, because a
+// browser that cannot read its own recording back must not block a real need note.
+async function needVoiceIsSilent(blob) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || !blob || !blob.size) return true;
+    const ctx = new Ctx();
+    const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const data = buffer.getChannelData(0);
+    let peak = 0;
+    for (let i = 0; i < data.length; i += 16) peak = Math.max(peak, Math.abs(data[i]));
+    try { ctx.close(); } catch { /* already closed */ }
+    return peak < 0.01;
+  } catch { return false; }
+}
+
 async function stopNeedVoice() {
   const recorder = NEED_REC.recorder;
   if (!recorder) return;
@@ -4038,6 +4054,14 @@ async function stopNeedVoice() {
   const blob = new Blob(NEED_REC.chunks, { type: recorder.mimeType || "audio/webm" });
   NEED_REC.chunks = [];
   const typed = String(needTextNode()?.value || state.needText || "").trim();
+  // A silent take looks exactly like a working one: it uploads, the order is placed, and the provider opens
+  // a recording with nothing in it. The level is measured before anything leaves the phone.
+  if (await needVoiceIsSilent(blob)) {
+    state.needVoice = { recording: false, seconds: 0, state: "التسجيل مفيهوش صوت — جرّب تاني وقول احتياجك قريب من المايك.", audioPath: "", voiceOnly: false };
+    showToast("التسجيل مفيهوش صوت، جرّب تاني.", "error");
+    render();
+    return;
+  }
   state.needVoice = { recording: false, seconds: state.needVoice?.seconds || 0, state: "بنرفع التسجيل…", audioPath: "", voiceOnly: !typed };
   render();
   try {

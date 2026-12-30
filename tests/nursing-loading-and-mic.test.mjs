@@ -66,3 +66,20 @@ test("the account-wide prefetch waits behind the provider card on the nursing se
   assert.match(fn, /loadNursingSector\(\)\.then/);
   assert.match(fn, /start\.then\(\(\) => loadCustomerData\(\)\)/);
 });
+
+test("a silent recording is refused before it is uploaded", () => {
+  assert.match(main, /async function needVoiceIsSilent\(blob\)/);
+  assert.match(main, /if \(await needVoiceIsSilent\(blob\)\)/);
+  assert.match(main, /التسجيل مفيهوش صوت، جرّب تاني\./);
+  // A decode failure is not proof of silence.
+  assert.match(main, /catch \{ return false; \}/);
+});
+
+test("nursing orders join the round-robin assignment", () => {
+  const mig = readFileSync(new URL("../supabase/migrations/20261231030000_nursing_auto_assign.sql", import.meta.url), "utf8");
+  assert.match(mig, /new\.sector in \('maintenance','car','nursing'\)/);
+  assert.match(mig, /o\.sector not in \('maintenance','car','nursing'\)/);
+  assert.match(mig, /v_sector not in \('maintenance','car','nursing'\)/);
+  // Only a credential-checked provider takes a home visit.
+  assert.match(mig, /v_sector <> 'nursing' or p\.nursing_credential_verified/);
+});
