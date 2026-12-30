@@ -43,3 +43,10 @@ test("each microphone failure says what actually happened, and offers a retry", 
   assert.match(main, /Called straight from the tap, before any other await/);
   assert.match(main, /const stream = await navigator\.mediaDevices\.getUserMedia\(\{ audio: true \}\);/);
 });
+
+test("the account-wide prefetch waits behind the provider card on the nursing sector", () => {
+  const fn = main.slice(main.indexOf("function prefetchCustomerData()"), main.indexOf("async function refreshMyOrders()"));
+  assert.match(fn, /const nursingFirst = state\.view === "sector" && state\.activeSector === "nursing" && !Array\.isArray\(state\.nursingItems\)/);
+  assert.match(fn, /loadNursingSector\(\)\.then/);
+  assert.match(fn, /start\.then\(\(\) => loadCustomerData\(\)\)/);
+});

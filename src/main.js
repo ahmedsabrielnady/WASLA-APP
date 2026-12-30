@@ -226,7 +226,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 233;
+export const BUILD_ID = 234;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -6015,7 +6015,14 @@ function renderIfIdle() {
 function prefetchCustomerData() {
   if (!state.user?.id || !isCustomerLike()) return;
   if (state.customerDataAt && Date.now() - state.customerDataAt < CUSTOMER_DATA_TTL_MS) return;
-  loadCustomerData().then(renderIfIdle).catch(() => { /* the section open path reports errors */ });
+  // A signed-in visitor opens the nursing sector and this batch fires on boot: orders, other sectors'
+  // lists, loyalty. It used to take the connection ahead of the two reads behind the provider card.
+  // On that sector the card's reads go first, and the account-wide batch follows them.
+  const nursingFirst = state.view === "sector" && state.activeSector === "nursing" && !Array.isArray(state.nursingItems);
+  const start = nursingFirst
+    ? loadNursingSector().then(() => { if (state.view === "sector" && state.activeSector === "nursing") render(); })
+    : Promise.resolve();
+  start.then(() => loadCustomerData()).then(renderIfIdle).catch(() => { /* the section open path reports errors */ });
 }
 
 async function refreshMyOrders() {
