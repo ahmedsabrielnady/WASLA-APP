@@ -438,6 +438,17 @@ export function isNewCourse(course, now = Date.now()) {
   return Number.isFinite(t) && now - t >= 0 && now - t <= 14 * 86400000;
 }
 
+// A service with «من / إلى» reads as a range, never as one number. No range means the old labels apply.
+export function priceRangeLabel(item) {
+  const min = item?.price_min_egp, max = item?.price_max_egp;
+  const hasMin = min !== null && min !== undefined && Number.isFinite(Number(min));
+  const hasMax = max !== null && max !== undefined && Number.isFinite(Number(max));
+  if (hasMin && hasMax) return `من ${formatEGP(Number(min))} إلى ${formatEGP(Number(max))}`;
+  if (hasMin) return `من ${formatEGP(Number(min))}`;
+  if (hasMax) return `حتى ${formatEGP(Number(max))}`;
+  return coursePriceLabel(item?.price_egp);
+}
+
 // One label for course/session prices. Empty (null) is "by agreement", never "free". Only an explicit 0 is free.
 export function coursePriceLabel(price) {
   if (price === null || price === undefined || price === "") return "السعر يتحدد بالاتفاق";

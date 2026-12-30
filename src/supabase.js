@@ -2093,9 +2093,16 @@ export const dataApi = {
   },
 
   async getPublicNursingItems() {
+    const base = { order: "id.asc", limit: "30" };
     try {
-      return await request(`/rest/v1/public_nursing_items?${new URLSearchParams({ select: "id,name,price_egp", order: "id.asc", limit: "30" })}`, { token: null });
-    } catch { return []; }
+      // The range and the description arrived with the «محتاج إيه» batch; a backend that has not been
+      // migrated yet still answers the plain three columns, so the section keeps working.
+      return await request(`/rest/v1/public_nursing_items?${new URLSearchParams({ select: "id,name,price_egp,price_min_egp,price_max_egp,description", ...base })}`, { token: null });
+    } catch {
+      try {
+        return await request(`/rest/v1/public_nursing_items?${new URLSearchParams({ select: "id,name,price_egp", ...base })}`, { token: null });
+      } catch { return []; }
+    }
   },
 
   // The clinic directory: places we list before they have an account. Public read, published only.
@@ -2164,9 +2171,9 @@ export const dataApi = {
 
   // The approved, credential-checked providers behind those services: a visitor sees who is coming.
   async getPublicNursingProviders() {
-    try {
-      return await request(`/rest/v1/public_nursing_providers?${new URLSearchParams({ select: "id,display_name,specialty,area,photo_url,services", order: "display_name.asc", limit: "30" })}`, { token: null });
-    } catch { return []; }
+    // No silent empty list: a read that failed has to be told apart from "nobody is approved yet",
+    // otherwise the section drops the provider card and still offers the order form.
+    return await request(`/rest/v1/public_nursing_providers?${new URLSearchParams({ select: "id,display_name,specialty,area,photo_url,services", order: "display_name.asc", limit: "30" })}`, { token: null });
   },
 
   // A teacher's card is public: name, what he teaches, the area and his week, all readable before signing in.
@@ -2868,7 +2875,48 @@ export const dataApi = {
   },
 
   // Health-data consent is separate from terms and privacy. It is asked at the nursing form, never silently.
-  async requestNursingVisit({ itemId, address, notes, consent, terms, preferredAt }) {
+  // «محتاج إيه»: the voice note goes to a private bucket under the customer's own folder, and the order
+  // carries its path. The text is what the provider reads; the recording is what he can hear.
+  async uploadOrderNeedAudio(blob) {
+    assertLiveWritesAllowed("تسجيل الاحتياج");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    if (!blob || !blob.size) throw new Error("التسجيل فاضي، جرّب تاني.");
+    if (blob.size > 4 * 1024 * 1024) throw new Error("التسجيل طويل أوي. جرّب تسجيل أقصر.");
+    const type = String(blob.type || "audio/webm");
+    const ext = /mp4|m4a|aac/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
+    const path = `${session.user.id}/${crypto.randomUUID()}.${ext}`;
+    const up = await fetch(`${API_ROOT}/storage/v1/object/order-needs/${path}`, {
+      method: "POST",
+      headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}`, "Content-Type": type },
+      body: blob
+    });
+    if (!up.ok) throw new Error("تعذر رفع التسجيل. جرّب تاني.");
+    return path;
+  },
+
+  async getOrderNeedAudioUrl(path) {
+    if (!/^[0-9a-f-]{36}\/[A-Za-z0-9-]{8,60}\.(webm|ogg|m4a)$/.test(String(path || ""))) throw new Error("مسار التسجيل غير صالح.");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل دخولك الأول.");
+    const response = await fetch(`${API_ROOT}/storage/v1/object/authenticated/order-needs/${path}`, {
+      headers: { apikey: CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}` }, cache: "no-store"
+    });
+    if (!response.ok) throw new Error("تعذر فتح التسجيل.");
+    return URL.createObjectURL(await response.blob());
+  },
+
+  // The provider (or staff) names the final price; the server refuses anything outside the service's range.
+  async quoteServiceOrder({ orderId, price }) {
+    assertLiveWritesAllowed("عرض السعر");
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
+    const n = Number(price);
+    if (!Number.isFinite(n) || n < 0) throw new Error("اكتب سعر صحيح.");
+    return await request("/rest/v1/rpc/quote_order_v4", { method: "POST", token: session.access_token, body: { p_order: orderId, p_price: Math.round(n) } });
+  },
+
+  async requestNursingVisit({ itemId, address, notes, consent, terms, preferredAt, needText, needAudioPath, needVoiceOnly }) {
     assertLiveWritesAllowed("طلب زيارة تمريض");
     if (!Number.isInteger(Number(itemId))) throw new Error("اختر الخدمة.");
     const a = String(address || "").trim();
@@ -2881,9 +2929,15 @@ export const dataApi = {
     if (!session?.access_token) throw new Error("سجل الدخول أولًا.");
     await this.acceptRequiredConsents();
     await request("/rest/v1/rpc/accept_consent", { method: "POST", token: session.access_token, body: { p_kind: "health_data", p_version: HEALTH_CONSENT_VERSION } });
-    const rows = await request("/rest/v1/rpc/request_nursing_visit", {
+    const need = String(needText || "").trim().slice(0, 500);
+    const rows = await request("/rest/v1/rpc/request_nursing_visit_v2", {
       method: "POST", token: session.access_token,
-      body: { p_item: Number(itemId), p_address: a, p_notes: String(notes || "").trim().slice(0, 300) || null, p_idempotency_key: crypto.randomUUID() }
+      body: {
+        p_item: Number(itemId), p_address: a, p_notes: String(notes || "").trim().slice(0, 300) || null,
+        p_idempotency_key: crypto.randomUUID(),
+        p_need_text: need || null, p_need_audio_path: String(needAudioPath || "").trim() || null,
+        p_need_voice_only: Boolean(needVoiceOnly) && !need
+      }
     });
     if (!Array.isArray(rows) || rows.length !== 1) throw new Error("لم يتم إرسال الطلب.");
     // The preferred time is only a proposal. A failure here must not lose the order that was already created.

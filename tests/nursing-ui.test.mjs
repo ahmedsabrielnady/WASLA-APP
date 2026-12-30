@@ -27,7 +27,7 @@ test("requestNursingVisit records consent first, then calls only the nursing RPC
   const calls = mockFetch();
   await dataApi.requestNursingVisit(good);
   const urls = calls.map((c) => c.url.replace(/^.*\/rest\/v1\//, ""));
-  assert.deepEqual(urls, ["rpc/accept_consent", "rpc/accept_consent", "rpc/accept_consent", "rpc/request_nursing_visit"]);
+  assert.deepEqual(urls, ["rpc/accept_consent", "rpc/accept_consent", "rpc/accept_consent", "rpc/request_nursing_visit_v2"]);
   assert.equal(calls[2].body.p_kind, "health_data");
   assert.equal(calls[3].body.p_item, 15);
   assert.ok(calls[3].body.p_idempotency_key);

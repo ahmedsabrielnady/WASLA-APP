@@ -61,6 +61,7 @@ test("a bad or too-soon time is refused before any order is created", () => {
 test("time-only retry exists and the request form is hidden while an order awaits its time", () => {
   assert.match(main, /data-form="nursing-time-retry"/);
   assert.match(main, /state\.nursingTimeRetry = \{ orderId: sent\.out_order_id/);
-  assert.match(main, /<form data-form="nursing-request" novalidate \$\{state\.nursingTimeRetry \? 'hidden/);
+  // The form is also held back until the provider card is known, so a customer never orders from nobody.
+  assert.match(main, /<form data-form="nursing-request" novalidate \$\{state\.nursingTimeRetry \|\| !Array\.isArray\(state\.nursingProviders\)/);
   assert.match(main, /nursing-time-skip/);
 });

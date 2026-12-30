@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import { googleDisplayName, isPhoneAliasSignupReady, resolveAuthIdentifier, shouldAdoptGoogleName, shouldShowGoogleButton, shouldShowLinkGoogle } from "./auth-utils.js";
-import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, sectionPhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, homeSectorTiles, tickerSeconds, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel } from "./domain.js";
+import { SECTORS, stripPictographs, pageSlice, FILE_PAGE_SIZE, ORDERS_PAGE_SIZE, sectorIconSvg, sectorPhoto, aislePhoto, sectionPhoto, ICON_SVG, sectorEntryPlan, canRequestService, filterOrderableServices, splitServices, escapeHTML, formatDate, formatEGP, isEgyptianPhone, isValidAddress, isValidCoordinates, runWithBusyState, sectorLabel, homeSectorTiles, tickerSeconds, statusLabel, validateRoadmapUpdate, filterCourses, isNewCourse, coursePriceLabel, priceRangeLabel } from "./domain.js";
 import { setAnonymousView, authApi, dataApi } from "./supabase.js";
 import { customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { rxModal, rxDraft, resetRxDraft, addRxLine, removeRxLine, addPresetLines, openRxSheet, closeRxSheet } from "./prescription.js";
@@ -112,6 +112,10 @@ const state = {
   clinicDirLoading: false,
   dirSpec: "",
   dirType: "",
+  nursingProvidersError: "",
+  needText: "",
+  needVoice: null,
+  nursingSelectedItem: "",
   ticketType: "كشف",
   ticketDay: "",
   ticket: null,
@@ -221,7 +225,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 230;
+export const BUILD_ID = 232;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -3809,6 +3813,32 @@ function storeLinkCard() {
 // Who is behind the service matters as much as the service: a home visit means a stranger in the house.
 // The list comes from public_nursing_providers, which already keeps it to approved, credential-checked,
 // non-test providers, so a card here is never a promise the desk has not checked.
+async function loadNursingProviders() {
+  // A failed read is not "no providers": the section has to say it could not load them, because the
+  // card is the only thing telling a customer who is coming into his house.
+  try {
+    state.nursingProviders = await dataApi.getPublicNursingProviders();
+    state.nursingProvidersError = "";
+  } catch {
+    state.nursingProviders = null;
+    state.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي.";
+  }
+  if (state.view === "sector" && state.activeSector === "nursing") render(); else renderIfIdle();
+}
+
+function nursingProvidersPanel() {
+  if (state.nursingProvidersError) {
+    return `<div class="npro-state" role="status"><strong>${escapeHTML(state.nursingProvidersError)}</strong><p>مش بنعرض طلب قبل ما تعرف مين هيخدمك.</p><button class="btn btn-outline btn-small" type="button" data-action="nursing-providers-retry">جرّب تاني</button></div>`;
+  }
+  if (!Array.isArray(state.nursingProviders)) {
+    return `<div class="npro-state is-loading" role="status"><strong>بنجيب مقدمي الخدمة المعتمدين…</strong><p>ثانية واحدة.</p></div>`;
+  }
+  if (!state.nursingProviders.length) {
+    return `<div class="npro-state" role="status"><strong>مفيش مقدم خدمة معتمد ظاهر دلوقتي.</strong><p>أول ما نعتمد مقدم خدمة في منطقتك هيظهر هنا بالاسم والخدمات.</p><button class="btn btn-outline btn-small" type="button" data-action="nursing-providers-retry">تحديث</button></div>`;
+  }
+  return nursingProviderCards();
+}
+
 function nursingProviderCards() {
   const providers = Array.isArray(state.nursingProviders) ? state.nursingProviders : [];
   if (!providers.length) return "";
@@ -3837,20 +3867,124 @@ function nursingProviderCards() {
   return `<div class="section-heading"><div><span class="eyebrow">الفريق</span><h2>الممرضين المعتمدين</h2></div><span class="section-aside">${providers.length}</span></div><div class="npro-list">${cards}</div>`;
 }
 
+// «محتاج إيه»: the customer says what the visit really needs before anybody prices it, in writing or by
+// voice. The recording is kept either way; the text is what the provider reads first.
+function nursingNeedFields() {
+  const v = state.needVoice || {};
+  const text = String(state.needText || "");
+  return `<div class="need-block">
+    <label>محتاج إيه بالظبط؟<textarea name="need" rows="3" maxlength="500" placeholder="مثال: حقنة عضل ومحلول، والممرض يجيب معاه الحقنة. عندي والد مسن في الدور التالت.">${escapeHTML(text)}</textarea></label>
+    <div class="need-voice-row">
+      ${v.recording
+        ? `<button class="btn btn-outline btn-small need-rec is-on" type="button" data-action="need-voice-stop"><span class="need-dot" aria-hidden="true"></span>خلصت التسجيل (${escapeHTML(String(v.seconds || 0))} ث)</button>`
+        : `<button class="btn btn-outline btn-small" type="button" data-action="need-voice-start">سجّل احتياجك بصوتك</button>`}
+      <span class="need-voice-state" data-need-state>${escapeHTML(String(v.state || ""))}</span>
+    </div>
+    ${v.audioPath && !v.recording ? `<p class="need-voice-done">التسجيل اتحفظ${v.voiceOnly ? "" : " والنص اللي فوق اتكتب منه"}.</p>` : ""}
+    ${v.voiceOnly ? `<p class="need-voice-only" role="status"><strong>اللي بعته صوت بس.</strong> العيادة هتسمع التسجيل، ومفيش نص مكتوب منه على التليفون ده. لو تقدر، اكتب سطر كمان.</p>` : ""}
+  </div>`;
+}
+
+const NEED_REC = { recorder: null, chunks: [], speech: null, timer: null };
+
+function needTextNode() {
+  return root.querySelector('textarea[name="need"]');
+}
+
+function appendNeedText(chunk) {
+  const node = needTextNode();
+  if (!node) return;
+  const add = String(chunk || "").trim();
+  if (!add) return;
+  const joined = (node.value ? node.value.trim() + " " : "") + add;
+  node.value = joined.slice(0, 500);
+  state.needText = node.value;
+}
+
+async function startNeedVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === "undefined") {
+    showToast("المتصفح ده مش بيدعم التسجيل. اكتب احتياجك في الخانة.", "error");
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const recorder = new MediaRecorder(stream);
+    NEED_REC.recorder = recorder;
+    NEED_REC.chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) NEED_REC.chunks.push(e.data); };
+    recorder.start();
+    state.needVoice = { recording: true, seconds: 0, state: SR ? "بنسجل وبنجهّز النص…" : "بنسجل بس — المتصفح ده مش بيحوّل الكلام لنص.", audioPath: "", voiceOnly: false };
+    if (SR) {
+      try {
+        const sr = new SR();
+        sr.lang = "ar-EG"; sr.continuous = true; sr.interimResults = true;
+        sr.onresult = (ev) => {
+          let add = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i += 1) if (ev.results[i].isFinal) add += ev.results[i][0].transcript + " ";
+          if (add) appendNeedText(add);
+        };
+        sr.onerror = () => {};
+        sr.start();
+        NEED_REC.speech = sr;
+      } catch { NEED_REC.speech = null; }
+    }
+    NEED_REC.timer = setInterval(() => {
+      if (!state.needVoice?.recording) return;
+      state.needVoice = { ...state.needVoice, seconds: (state.needVoice.seconds || 0) + 1 };
+      const node = root.querySelector("[data-need-state]");
+      const btn = root.querySelector('[data-action="need-voice-stop"]');
+      if (btn) btn.textContent = `خلصت التسجيل (${state.needVoice.seconds} ث)`;
+      if (node && !SR) node.textContent = "بنسجل بس — المتصفح ده مش بيحوّل الكلام لنص.";
+    }, 1000);
+    render();
+  } catch {
+    showToast("مقدرناش نوصل للمايك. اسمح للمتصفح بالتسجيل وجرّب تاني.", "error");
+  }
+}
+
+async function stopNeedVoice() {
+  const recorder = NEED_REC.recorder;
+  if (!recorder) return;
+  const stopped = new Promise((resolve) => { recorder.onstop = () => resolve(); });
+  try { recorder.stop(); } catch { /* already stopped */ }
+  if (NEED_REC.speech) { try { NEED_REC.speech.stop(); } catch { /* best effort */ } }
+  if (NEED_REC.timer) { clearInterval(NEED_REC.timer); NEED_REC.timer = null; }
+  await stopped;
+  try { recorder.stream.getTracks().forEach((t) => t.stop()); } catch { /* stream already closed */ }
+  NEED_REC.recorder = null;
+  NEED_REC.speech = null;
+  const blob = new Blob(NEED_REC.chunks, { type: recorder.mimeType || "audio/webm" });
+  NEED_REC.chunks = [];
+  const typed = String(needTextNode()?.value || state.needText || "").trim();
+  state.needVoice = { recording: false, seconds: state.needVoice?.seconds || 0, state: "بنرفع التسجيل…", audioPath: "", voiceOnly: !typed };
+  render();
+  try {
+    const path = await dataApi.uploadOrderNeedAudio(blob);
+    state.needVoice = { recording: false, seconds: state.needVoice?.seconds || 0, state: "التسجيل اتحفظ.", audioPath: path, voiceOnly: !String(needTextNode()?.value || state.needText || "").trim() };
+    showToast("التسجيل اتحفظ.", "success");
+  } catch (error) {
+    state.needVoice = { recording: false, seconds: state.needVoice?.seconds || 0, state: "التسجيل ما اترفعش. جرّب تاني أو اكتب احتياجك.", audioPath: "", voiceOnly: false };
+    showToast(error.message || "التسجيل ما اترفعش.", "error");
+  }
+  render();
+}
+
 function nursingSection() {
   if (!Array.isArray(state.nursingItems) || !state.nursingItems.length) return "";
   const disabled = state.busy || CONFIG.isPublicPreview ? "disabled" : "";
-  const options = state.nursingItems.map((i) => `<option value="${escapeHTML(i.id)}">${escapeHTML(i.name)} - ${escapeHTML(formatEGP(i.price_egp))}</option>`).join("");
+  const options = state.nursingItems.map((i) => `<option value="${escapeHTML(i.id)}">${escapeHTML(i.name)} - ${escapeHTML(priceRangeLabel(i))}</option>`).join("");
   return `
     <section class="page-panel health-panel" id="nursing">
       <div class="section-heading"><div><span class="eyebrow">الصحة</span><h2>تمريض منزلي</h2></div></div>
-      ${nursingProviderCards()}
+      ${nursingProvidersPanel()}
       <p class="deposit-note">الطلب بيراجعه فريق وصلة وبيتسند لممرض معتمد بس. المواعيد والإلغاء بنأكدها معاك على طول بعد التعيين. الدفع عند الزيارة.</p>
       ${state.nursingTimeRetry ? `<div class="deposit-note" role="alert"><strong>طلبك ${escapeHTML(state.nursingTimeRetry.ref || "")} اتسجل، لكن الموعد المقترح ما اتحفظش.</strong> متبعتش الطلب تاني. اختار الموعد من هنا، أو اتخطاه وفريق وصلة هيتواصل معاك.
         <form data-form="nursing-time-retry" novalidate><label>الموعد المقترح (مقترح فقط)<input type="datetime-local" name="preferred_at" required></label>
         <button class="btn btn-primary" type="submit" ${disabled}>احفظ الموعد المقترح</button> <button class="btn btn-outline" type="button" data-action="nursing-time-skip">تخطي</button></form></div>` : ""}
-      <form data-form="nursing-request" novalidate ${state.nursingTimeRetry ? 'hidden aria-hidden="true" style="display:none"' : ""}>
+      <form data-form="nursing-request" novalidate ${state.nursingTimeRetry || !Array.isArray(state.nursingProviders) || !state.nursingProviders.length ? 'hidden aria-hidden="true" style="display:none"' : ""}>
         <label>الخدمة<select name="item" required>${options}</select></label>
+        ${nursingNeedFields()}
         <label>عنوان الزيارة<input name="address" maxlength="300" required minlength="8" value="${escapeHTML(state.pendingAddress || "")}">${addrNoteHtml()}</label>
         ${locationFields("مكان الزيارة", "الممرض")}
         <label>ملاحظات (اختياري)<input name="notes" maxlength="300"></label>
@@ -5630,7 +5764,7 @@ async function ensureGuestSectorData(code) {
   }
   if (code === "nursing") {
     fill("nursingItems", () => dataApi.getPublicNursingItems());
-    fill("nursingProviders", () => dataApi.getPublicNursingProviders());
+    fill("nursingProviders", () => loadNursingProviders().then(() => state.nursingProviders || []));
   }
   if (code === "education") {
     fill("courses", () => dataApi.getPublicCourses());
@@ -6596,6 +6730,9 @@ root.addEventListener("click", async (event) => {
     if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
+    if (action === "nursing-providers-retry") { state.nursingProviders = null; state.nursingProvidersError = ""; render(); await loadNursingProviders(); return; }
+    if (action === "need-voice-start") { await startNeedVoice(); return; }
+    if (action === "need-voice-stop") { await stopNeedVoice(); return; }
     if (action === "ticket-type") { state.ticketType = button.dataset.value || "كشف"; render(); return; }
     if (action === "board-refresh") { loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay); return; }
     if (action === "board-next") {
@@ -7811,6 +7948,16 @@ root.addEventListener("click", async (event) => {
         state.crmSaving = false;
         render();
       }
+    } else if (action === "ops-need-audio") {
+      // The recording is private: it is read with the staff session and handed to the browser as a blob.
+      if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بالاستماع للتسجيل.");
+      const path = button.dataset.path || "";
+      if (!path) return;
+      try {
+        const url = await dataApi.getOrderNeedAudioUrl(path);
+        const audio = new Audio(url);
+        audio.play().catch(() => { window.open(url, "_blank", "noopener"); });
+      } catch (error) { showToast(error.message || "تعذر فتح التسجيل.", "error"); }
     } else if (action === "ops-resolve-change") {
       if (CONFIG.isPublicPreview) throw new Error("التعديل متوقف في نسخة المعاينة.");
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح.");
@@ -8497,7 +8644,13 @@ root.addEventListener("submit", async (event) => {
       const data = new FormData(form);
       await runWithBusyState(state, async () => {
         render();
-        const sent = await dataApi.requestNursingVisit({ itemId: data.get("item"), address: data.get("address"), notes: data.get("notes"), consent: data.get("consent") === "yes", terms: data.get("terms") === "yes", preferredAt: data.get("preferred_at") || null });
+        const needText = String(data.get("need") || "").trim();
+        const needAudio = String(state.needVoice?.audioPath || "");
+        const itemId = Number(data.get("item"));
+        const item = (state.nursingItems || []).find((i) => Number(i.id) === itemId);
+        const needsPrice = item && ((item.price_min_egp !== null && item.price_min_egp !== undefined) || (item.price_max_egp !== null && item.price_max_egp !== undefined) || item.price_after_quote);
+        if (needsPrice && !needText && !needAudio) throw new Error("اكتب احتياجك أو سجّله بصوت قبل ما تبعت الطلب، عشان العيادة تحدد السعر.");
+        const sent = await dataApi.requestNursingVisit({ itemId: data.get("item"), address: data.get("address"), notes: data.get("notes"), consent: data.get("consent") === "yes", terms: data.get("terms") === "yes", preferredAt: data.get("preferred_at") || null, needText, needAudioPath: needAudio, needVoiceOnly: Boolean(state.needVoice?.voiceOnly) });
         let nurseGeoFailed = false;
         const nLoc = state.pendingLocation;
         if (nLoc && sent?.out_order_id) {
@@ -8505,6 +8658,7 @@ root.addEventListener("submit", async (event) => {
           else { try { await dataApi.saveOrderLocation(sent.out_order_id, { lat: nLoc.lat, lng: nLoc.lng, accuracy: nLoc.accuracy || null, landmark: state.geoForm.landmark, contactPhone: state.geoForm.phone, consent: true }); } catch { nurseGeoFailed = true; } }
         }
         state.pendingLocation = null; state.pendingAddress = ""; state.addrAuto = ""; state.addrNote = ""; state.geoForm = { ...state.geoForm, landmark: "", consent: false };
+        state.needText = ""; state.needVoice = null;
         if (nurseGeoFailed) showToast("اتبعت الطلب، لكن الموقع ما اتحفظش. اكتب العنوان للممرض لو سألك.", "info");
         state.myOrders = await dataApi.getMyOrders(state.user?.id);
         if (sent && sent.preferredTimeSaved === false) {
@@ -9285,7 +9439,8 @@ root.addEventListener("submit", async (event) => {
       state.operationsSaving = true;
       render();
       try {
-        await dataApi.quoteOrder(form.dataset.orderId, values.price);
+        // quote_order_v4 refuses a price outside the service's declared range, and says which end it hit.
+        await dataApi.quoteServiceOrder({ orderId: form.dataset.orderId, price: values.price });
         showToast("تم إرسال عرض السعر للعميل. لن يتأكد الطلب إلا بعد موافقته.", "success");
         await refreshOperations();
       } finally {
@@ -9503,6 +9658,12 @@ root.addEventListener("input", (event) => {
 root.addEventListener("change", async (event) => {
   const typedForm = event.target?.closest?.("form[data-form]");
   if (typedForm) captureDraft(typedForm);
+  if (event.target.matches?.('select[name="item"]') && event.target.closest?.('form[data-form="nursing-request"]')) {
+    state.nursingSelectedItem = String(event.target.value || "");
+  }
+  if (event.target.matches?.('textarea[name="need"]')) {
+    state.needText = String(event.target.value || "").slice(0, 500);
+  }
   if (event.target.matches?.("[data-board-day]")) {
     state.boardDay = String(event.target.value || cairoDay(0));
     state.board = null;

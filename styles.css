@@ -3673,3 +3673,21 @@ body.rx-print-open #rx-print { display: block; position: fixed; inset: 0; z-inde
   .rx-table tr { page-break-inside: avoid; }
   @page { size: A4; margin: 12mm; }
 }
+/* «محتاج إيه»: what the customer actually needs, written or spoken, before the visit is priced. */
+.need-block { margin-top: 12px; }
+.need-block textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 12px; font: inherit; line-height: 1.6; background: #fff; resize: vertical; }
+.need-voice-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.need-voice-state { font-size: 12px; color: var(--ds-muted); }
+.need-rec.is-on { border-color: #c0392b; color: #c0392b; }
+.need-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c0392b; margin-inline-end: 6px; animation: needPulse 1.1s infinite; }
+@keyframes needPulse { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+.need-voice-done { margin: 8px 0 0; font-size: 12.5px; color: #0f7a4a; }
+.need-voice-only { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff6e5; border: 1px solid #f0d9a8; font-size: 12.5px; color: #6b4b12; }
+.ops-need { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 12px; background: #f7faf9; }
+.ops-need p { margin: 4px 0 8px; font-size: 13px; color: var(--ds-ink); }
+html[data-theme=dark] .need-block textarea { background: #1c2622; border-color: #2b3a33; color: #e8efeb; }
+/* A missing provider card is never silent: the section says why, and the order form waits for it. */
+.npro-state { padding: 16px; border: 1px dashed var(--ds-line); border-radius: var(--r-lg); background: #fbfdfc; text-align: center; margin-bottom: 14px; }
+.npro-state strong { display: block; font-size: 15px; color: var(--ds-ink); }
+.npro-state p { margin: 4px 0 10px; font-size: 12.5px; color: var(--ds-muted); }
+.npro-state.is-loading { border-style: solid; }

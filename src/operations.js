@@ -177,11 +177,23 @@ function renderOrderCard(order, providers, canWrite) {
       <button class="btn btn-outline btn-small" type="submit" ${canWrite ? "" : "disabled"}>تحديد الموعد المؤكد</button>
     </form>` : "";
 
+  // «محتاج إيه»: what the customer wrote (or recorded) is what the price is set against, so it sits right
+  // above the price box. A service with a range shows its ends and the server refuses anything outside them.
+  const needBox = order.need_text || order.need_audio_path ? `
+    <div class="ops-need">
+      <strong>العميل محتاج:</strong>
+      ${order.need_text ? `<p>${escapeHTML(String(order.need_text))}</p>` : '<p class="ops-muted">بعَت تسجيل صوتي بس، من غير نص.</p>'}
+      ${order.need_audio_path ? `<button class="btn btn-outline btn-small" type="button" data-action="ops-need-audio" data-path="${escapeHTML(String(order.need_audio_path))}">اسمع التسجيل</button>` : ""}
+    </div>` : "";
+  const range = order.price_min_egp != null || order.price_max_egp != null
+    ? `نطاق الخدمة: ${order.price_min_egp != null ? escapeHTML(formatEGP(order.price_min_egp)) : "—"} إلى ${order.price_max_egp != null ? escapeHTML(formatEGP(order.price_max_egp)) : "—"}`
+    : "";
   const quote = ["new", "quoted"].includes(order.status) ? `
+    ${needBox}
     ${order.status === "quoted" && order.quote_price_egp != null ? `<p class="ops-muted">عرض السعر المرسل: ${escapeHTML(Number(order.quote_price_egp))} ج.م. بانتظار موافقة العميل.</p>` : ""}
     <form class="ops-action-form" data-form="operations-quote" data-order-id="${escapeHTML(order.id)}">
-      <label>عرض السعر بالجنيه
-        <input name="price" type="number" min="0" max="10000000" step="1"
+      <label>عرض السعر بالجنيه ${range ? `<span class="ops-muted">(${range})</span>` : ""}
+        <input name="price" type="number" min="${order.price_min_egp != null ? Number(order.price_min_egp) : 0}" max="${order.price_max_egp != null ? Number(order.price_max_egp) : 10000000}" step="1"
           value="${order.status === "quoted" && order.quote_price_egp != null ? Number(order.quote_price_egp) : (order.price_egp === null ? "" : Number(order.price_egp))}" required>
       </label>
       <button class="btn btn-outline btn-small" type="submit" ${canWrite ? "" : "disabled"}>إرسال عرض السعر</button>
