@@ -1571,6 +1571,9 @@ html[data-theme=dark] .doctor-preview-note { background: #1c2622; border-color: 
 .doctor-card .doctor-row .price { color: var(--ds-ink); }
 /* The clinic directory: a phone-book list, not a booking card. Two facts are said out loud rather than
    left blank, so the card never promises a number or an hour we do not have. */
+/* The sector page hides the first heading of a panel because the cover already carries the title, but the
+   directory heading carries the count as well, so it stays. */
+.sector-page.has-sh ~ .page-panel > .section-heading.cdir-heading { display: flex; }
 .cdir-heading { flex-wrap: wrap; gap: 4px 12px; align-items: end; }
 .cdir-heading .eyebrow { margin-bottom: 2px; }
 .cdir-heading .section-aside { white-space: nowrap; }
