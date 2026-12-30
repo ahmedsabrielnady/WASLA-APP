@@ -2110,6 +2110,22 @@ export const dataApi = {
     }
   },
 
+  // A queue number without an account: the function validates the facility, the day, the name and the phone,
+  // and returns the same ticket when the same phone asks twice on the same day.
+  async takeClinicTicket({ slug, day, visitType, name, phone }) {
+    return await request(`/rest/v1/rpc/clinic_take_ticket`, {
+      token: null,
+      method: "POST",
+      body: { p_slug: slug, p_day: day, p_visit_type: visitType, p_name: name, p_phone: phone }
+    });
+  },
+  async getClinicTicket(id) {
+    try {
+      const rows = await request(`/rest/v1/rpc/clinic_ticket_view`, { token: null, method: "POST", body: { p_ticket: id } });
+      return Array.isArray(rows) && rows.length ? rows[0] : null;
+    } catch { return null; }
+  },
+
   async getPublicClinicBySlug(slug) {
     try {
       const cols = "id,name,specialty,area,address,phone,hours_text,slug,lat,lng,photo_url";

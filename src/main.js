@@ -112,6 +112,9 @@ const state = {
   clinicDirLoading: false,
   dirSpec: "",
   dirType: "",
+  ticketType: "كشف",
+  ticketDay: "",
+  ticket: null,
   dirArea: "",
   queueRows: null,
   queueClinic: null,
@@ -211,7 +214,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 225;
+export const BUILD_ID = 226;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1683,6 +1686,44 @@ function markClinicPhotos(scope) {
   });
 }
 
+// «خد رقمك»: a patient leaves a name and a number, and walks in with a turn. No account, no payment.
+const TICKET_TYPES = ["كشف", "استشارة", "متابعة"];
+function ticketDayOptions(selected) {
+  const out = [];
+  const fmt = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "numeric", timeZone: "Africa/Cairo" });
+  for (let i = 0; i < 8; i++) {
+    const day = cairoDay(i);
+    const label = i === 0 ? `النهاردة · ${fmt.format(new Date(Date.now()))}` : i === 1 ? `بكرة · ${fmt.format(new Date(Date.now() + 86400000))}` : fmt.format(new Date(Date.now() + i * 86400000));
+    out.push(`<option value="${escapeHTML(day)}" ${day === selected ? "selected" : ""}>${escapeHTML(label)}</option>`);
+  }
+  return out.join("");
+}
+
+function clinicTicketCard(row) {
+  const t = state.ticket;
+  if (t && t.ticket_no) {
+    return `<div class="ticket-card" role="status">
+      <span class="ticket-kicker">رقمك في ${escapeHTML(t.facility_name || "")}</span>
+      <strong class="ticket-no">${escapeHTML(String(t.ticket_no))}</strong>
+      <p class="ticket-line">${t.now_serving ? `الدور الحالي ${escapeHTML(String(t.now_serving))}` : "لسه محدش اتنده"} · قدامك ${escapeHTML(String(t.ahead))} · مستني ${escapeHTML(String(t.waiting))}</p>
+      <p class="ticket-note">${escapeHTML(t.day || "")} · ${escapeHTML(t.visit_type || "كشف")} · الدفع في المكان</p>
+      <p class="ticket-foot">صوّر الشاشة دي، وورّيها للاستقبال. الرقم ده خاص بيك النهاردة.</p>
+    </div>`;
+  }
+  return `<form class="ticket-form" data-form="clinic-ticket" novalidate>
+    <input type="hidden" name="slug" value="${escapeHTML(row.slug)}">
+    <div class="ticket-head"><strong>خد رقمك قبل ما تروح</strong><span>من غير حساب، والدفع في المكان</span></div>
+    <div class="chip-filter" role="group" aria-label="نوع الزيارة">
+      ${TICKET_TYPES.map((v) => `<button class="chip ${state.ticketType === v ? "is-active" : ""}" type="button" data-action="ticket-type" data-value="${escapeHTML(v)}">${escapeHTML(v)}</button>`).join("")}
+    </div>
+    <label>اليوم<select name="day">${ticketDayOptions(state.ticketDay || cairoDay(0))}</select></label>
+    <label>اسمك<input name="name" required minlength="2" maxlength="60" autocomplete="name" placeholder="الاسم اللي هيتنده بيه"></label>
+    <label>رقم موبايلك<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></label>
+    <button class="btn btn-primary btn-block" type="submit">خد رقمك</button>
+    <p class="form-hint">الرقم بيستخدم لتأكيد دورك بس، ومش بيظهر للزوار.</p>
+  </form>`;
+}
+
 function clinicMapUrl(row) {
   const lat = Number(row && row.lat), lng = Number(row && row.lng);
   return Number.isFinite(lat) && Number.isFinite(lng) && row.lat !== null && row.lng !== null
@@ -1716,6 +1757,7 @@ function clinicDirPage() {
         ${phone ? `<a class="btn btn-primary" href="tel:${escapeHTML(phone)}">اتصل بالعيادة</a>` : '<p class="cdir-nophone">الرقم مش متاح دلوقتي، وبنأكده قبل ما ننشره.</p>'}
         ${mapUrl ? `<a class="btn btn-outline" href="${escapeHTML(mapUrl)}" target="_blank" rel="noopener">افتح الموقع على الخريطة</a>` : ""}
       </div>
+      ${clinicTicketCard(r)}
       <p class="cdir-note">دي عيادة مدرجة في دليل وصلة. الحجز أونلاين بيتفتح لما العيادة تنضم للوصلة.</p>
       <p class="cdir-remove">صاحب العيادة ومش عايزها تظهر؟ <a href="/support">شيل عيادتي</a> · بنشيلها في نفس اليوم اللي توصلك فيه.</p>
     </section>`;
@@ -6455,6 +6497,7 @@ root.addEventListener("click", async (event) => {
     if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
+    if (action === "ticket-type") { state.ticketType = button.dataset.value || "كشف"; render(); return; }
     if (action === "dir-type") { state.dirType = button.dataset.value || ""; render(); return; }
     if (action === "dir-spec") { state.dirSpec = button.dataset.value || ""; render(); return; }
     if (action === "dir-area") { state.dirArea = button.dataset.value || ""; render(); return; }
@@ -8100,6 +8143,25 @@ root.addEventListener("submit", async (event) => {
         showToast(!contactSaved ? "تم استلام طلب التوصيل، لكن تعذر حفظ رقم التواصل." : pinsSaved ? "تم استلام طلب التوصيل." : "تم استلام طلب التوصيل، لكن تعذر حفظ الموقع على الخريطة.", pinsSaved && contactSaved ? "success" : "info");
       });
       render();
+    }
+    if (form.dataset.form === "clinic-ticket") {
+      const data = new FormData(form);
+      const slug = String(data.get("slug") || "");
+      const name = String(data.get("name") || "").trim();
+      const phone = String(data.get("phone") || "").trim();
+      if (name.length < 2) throw new Error("اكتب اسمك زي ما تحب يتنده بيه.");
+      if (!/^01[0-9]{9}$/.test(phone.replace(/\D/g, ""))) throw new Error("اكتب رقم موبايل مصري صح، مثل 01012345678.");
+      await runWithBusyState(state, async () => {
+        render();
+        const rows = await dataApi.takeClinicTicket({ slug, day: String(data.get("day") || ""), visitType: state.ticketType, name, phone });
+        const first = Array.isArray(rows) ? rows[0] : rows;
+        if (!first) throw new Error("مقدرناش نطلعلك رقم دلوقتي. جرّب تاني.");
+        const view = await dataApi.getClinicTicket(first.ticket_id);
+        state.ticket = view || { ticket_no: first.ticket_no, ahead: first.ahead, waiting: first.waiting, day: first.day, visit_type: state.ticketType };
+        showToast(`رقمك ${first.ticket_no}.`, "success");
+      });
+      render();
+      return;
     }
     if (form.dataset.form === "clinic-book" && !CONFIG.clinicBookingEnabled) { showToast("حجز العيادات غير متاح دلوقتي.", "error"); return; }
     if (form.dataset.form === "clinic-book") {
