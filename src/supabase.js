@@ -708,7 +708,7 @@ export const dataApi = {
     // Optional columns exist only after the draft migrations (quote acceptance, product category
     // snapshot). Older schemas drop them one at a time and keep the base columns.
     // A cart is one order now, so an order carries its lines: order_items comes with the order itself.
-    const optional = { quote: true, category: true, preferred: true, name: true, items: true };
+    const optional = { quote: true, category: true, preferred: true, name: true, items: true, need: true };
     const itemsSelect = "order_items(product_name,quantity,unit_price_egp,line_total_egp,weight_g)";
     const withItems = (rows) => {
       (Array.isArray(rows) ? rows : []).forEach((order) => {
@@ -717,12 +717,13 @@ export const dataApi = {
       return rows;
     };
     for (let attempt = 0; attempt < 6; attempt += 1) {
-      const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : "", optional.name ? "product_name" : "", optional.items ? itemsSelect : ""].filter(Boolean).join(",");
+      const select = [base, optional.quote ? "quote_price_egp,quote_version" : "", optional.category ? "product_category" : "", optional.preferred ? "preferred_at" : "", optional.name ? "product_name" : "", optional.need ? "need_text,need_audio_path,need_voice_only" : "", optional.items ? itemsSelect : ""].filter(Boolean).join(",");
       try {
         return await attachVehicleDetails(await attachProductNames(withItems(await loadAll(select)), session.access_token), session.access_token);
       } catch (error) {
         const message = String(error?.message);
         if (optional.preferred && /preferred_at/.test(message)) optional.preferred = false;
+        else if (optional.need && /need_text|need_audio_path|need_voice_only/.test(message)) optional.need = false;
         else if (optional.name && /product_name/.test(message)) optional.name = false;
         else if (optional.items && /order_items|product_name|unit_price_egp|line_total_egp|weight_g/.test(message)) optional.items = false;
         else if (optional.category && /product_category/.test(message)) optional.category = false;
@@ -1056,7 +1057,7 @@ export const dataApi = {
       return { provider, orders: [] };
     }
 
-    const providerSelect = "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,priority_newborn,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable,walkin_name";
+    const providerSelect = "id,ref,sector,status,price_egp,deposit_egp,created_at,updated_at,scheduled_at,address,notes,priority_newborn,quantity,product_id,product_category,delivery_fee_egp,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable,walkin_name,need_text,need_audio_path,need_voice_only";
     const fetchProviderOrders = (select) => request(`/rest/v1/orders?${new URLSearchParams({
       select,
       provider_id: `eq.${provider.id}`,
@@ -1066,7 +1067,11 @@ export const dataApi = {
     // One order carries several lines now; the merchant reads them under the order, never as separate orders.
     let orders;
     try { orders = await fetchProviderOrders(providerSelect + ",order_items(product_name,quantity,unit_price_egp,line_total_egp,weight_g)"); }
-    catch { orders = await fetchProviderOrders(providerSelect); }
+    catch {
+      try { orders = await fetchProviderOrders(providerSelect); }
+      // A backend without the «محتاج إيه» columns still shows the assigned orders, just without them.
+      catch { orders = await fetchProviderOrders(providerSelect.replace(",need_text,need_audio_path,need_voice_only", "")); }
+    }
     const list = Array.isArray(orders) ? orders : [];
     list.forEach((order) => { if (Array.isArray(order.order_items)) { order.items = order.order_items; delete order.order_items; } });
     const ids = [...new Set(list.map((o) => o.product_id).filter((id) => id != null).map(Number).filter(Number.isInteger))];
@@ -2174,6 +2179,23 @@ export const dataApi = {
     // No silent empty list: a read that failed has to be told apart from "nobody is approved yet",
     // otherwise the section drops the provider card and still offers the order form.
     return await request(`/rest/v1/public_nursing_providers?${new URLSearchParams({ select: "id,display_name,specialty,area,photo_url,services", order: "display_name.asc", limit: "30" })}`, { token: null });
+  },
+
+  // The sector's two reads in one request. A backend without the function still answers through the
+  // two views, so the section keeps working while a migration is on its way.
+  async getNursingSector() {
+    try {
+      const row = await request("/rest/v1/rpc/nursing_sector_public", { method: "POST", token: null, body: {} });
+      const data = Array.isArray(row) ? row[0] : row;
+      if (data && Array.isArray(data.items) && Array.isArray(data.providers)) {
+        return { items: data.items, providers: data.providers, single: true };
+      }
+    } catch { /* no function yet: fall through to the two views */ }
+    const [items, providers] = await Promise.all([
+      dataApi.getPublicNursingItems(),
+      dataApi.getPublicNursingProviders()
+    ]);
+    return { items, providers, single: false };
   },
 
   // A teacher's card is public: name, what he teaches, the area and his week, all readable before signing in.

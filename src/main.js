@@ -114,6 +114,7 @@ const state = {
   dirType: "",
   nursingProvidersError: "",
   nursingItemsError: "",
+  nursingFromCache: false,
   needText: "",
   needVoice: null,
   nursingSelectedItem: "",
@@ -226,7 +227,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 234;
+export const BUILD_ID = 235;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1319,6 +1320,7 @@ function orderCard(order) {
       ${paymentLine(order)}
       ${order.sector === "store" && Number(order.delivery_fee_egp) > 0 ? `<p class="order-detail"><b>التوصيل:</b> ${escapeHTML(formatEGP(order.delivery_fee_egp))} نقدًا للمندوب عند الاستلام</p>` : ""}
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
+      ${order.need_text || order.need_audio_path ? `<div class="order-need"><b>اللي طلبته:</b> ${order.need_text ? escapeHTML(String(order.need_text).slice(0, 300)) : "بعَت تسجيل صوتي بس، من غير نص."}${order.need_audio_path ? ` <button class="btn btn-outline btn-small" data-action="need-audio-play" data-path="${escapeHTML(String(order.need_audio_path))}">اسمع التسجيل</button>` : ""}</div>` : ""}
       ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
       ${order.vehicle_make ? `<p class="order-detail"><b>السيارة:</b> ${escapeHTML(order.vehicle_make)} ${escapeHTML(order.vehicle_model || "")}${order.vehicle_year ? ` · موديل ${escapeHTML(String(order.vehicle_year))}` : ""}${order.vehicle_plate ? ` · ${escapeHTML(order.vehicle_plate)}` : ""}</p>` : ""}
       ${order.vehicle_fault ? `<p class="order-detail"><b>وصف العطل:</b> ${escapeHTML(String(order.vehicle_fault).slice(0, 200))}</p>` : ""}
@@ -3840,12 +3842,39 @@ function nursingCacheWrite() {
   } catch { /* storage blocked or full: the cache is an optimisation, never a requirement */ }
 }
 async function loadNursingSector() {
-  const [items, providers] = await Promise.allSettled([dataApi.getPublicNursingItems(), dataApi.getPublicNursingProviders()]);
-  if (items.status === "fulfilled") { state.nursingItems = Array.isArray(items.value) ? items.value : []; state.nursingItemsError = ""; }
-  else { state.nursingItems = null; state.nursingItemsError = "مقدرناش نجيب خدمات التمريض دلوقتي."; }
-  if (providers.status === "fulfilled") { state.nursingProviders = Array.isArray(providers.value) ? providers.value : []; state.nursingProvidersError = ""; }
-  else { state.nursingProviders = null; state.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي."; }
-  nursingCacheWrite();
+  // One request now, not two: the services and the providers behind them come back together.
+  let fresh = null;
+  try { fresh = await dataApi.getNursingSector(); } catch { fresh = null; }
+  if (fresh && (Array.isArray(fresh.items) || Array.isArray(fresh.providers))) {
+    if (Array.isArray(fresh.items)) { state.nursingItems = fresh.items; state.nursingItemsError = ""; }
+    else { state.nursingItems = null; state.nursingItemsError = "مقدرناش نجيب خدمات التمريض دلوقتي."; }
+    if (Array.isArray(fresh.providers)) { state.nursingProviders = fresh.providers; state.nursingProvidersError = ""; }
+    else { state.nursingProviders = null; state.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي."; }
+    state.nursingFromCache = false;
+    nursingCacheWrite();
+    return;
+  }
+  // A refresh that failed must never leave a provider on the screen: the desk may have suspended him a
+  // minute ago. The cached cards come off, and the section says it could not load instead.
+  state.nursingProviders = null;
+  state.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي.";
+  state.nursingFromCache = false;
+  if (!Array.isArray(state.nursingItems)) state.nursingItemsError = "مقدرناش نجيب خدمات التمريض دلوقتي.";
+}
+
+// The nursing sector paints from the copy this device kept last time, then asks the server for the truth.
+// The cached cards carry «بنتأكد من أحدث نسخة», and a refresh that fails takes them off the screen.
+function openNursingSector() {
+  const cached = nursingCacheRead();
+  if (cached && !Array.isArray(state.nursingItems)) {
+    state.nursingItems = cached.items;
+    state.nursingProviders = cached.providers;
+    state.nursingFromCache = true;
+  }
+  render();
+  loadNursingSector().then(() => {
+    if (state.view === "sector" && state.activeSector === "nursing") render();
+  }).finally(() => { prefetchCustomerData(); });
 }
 
 async function loadNursingProviders() {
@@ -3871,7 +3900,7 @@ function nursingProvidersPanel() {
   if (!state.nursingProviders.length) {
     return `<div class="npro-state" role="status"><strong>مفيش مقدم خدمة معتمد ظاهر دلوقتي.</strong><p>أول ما نعتمد مقدم خدمة في منطقتك هيظهر هنا بالاسم والخدمات.</p><button class="btn btn-outline btn-small" type="button" data-action="nursing-providers-retry">تحديث</button></div>`;
   }
-  return nursingProviderCards();
+  return (state.nursingFromCache ? `<p class="npro-refreshing" role="status">بنتأكد من أحدث نسخة…</p>` : "") + nursingProviderCards();
 }
 
 function nursingProviderCards() {
@@ -5379,17 +5408,8 @@ function applyRoute(route) {
     state.view = "sector";
     state.activeSector = route.sector || "";
     state.search = route.search || "";
-    prefetchCustomerData();
-  } else if (route.view === "sector" && route.sector === "nursing") {
-    const cached = nursingCacheRead();
-    if (cached && !Array.isArray(state.nursingItems)) { state.nursingItems = cached.items; state.nursingProviders = cached.providers; }
-    state.view = "sector";
-    state.activeSector = "nursing";
-    state.search = route.search || "";
-    // The two reads this screen needs go first. The account-wide prefetch (orders, other sectors' lists)
-    // used to start in the same breath and take the connection, which is what made the card arrive late.
-    if (Array.isArray(state.nursingItems)) prefetchCustomerData();
-    else loadNursingSector().then(() => { if (state.view === "sector" && state.activeSector === "nursing") render(); prefetchCustomerData(); });
+    if (state.activeSector === "nursing") openNursingSector();
+    else prefetchCustomerData();
   } else if (route.view === "doctor") {
     const slug = String(route.doctor || "");
     // A clinic link is opened from outside the app, and boot applies it twice: once from the address and
@@ -8024,6 +8044,15 @@ root.addEventListener("click", async (event) => {
         state.crmSaving = false;
         render();
       }
+    } else if (action === "need-audio-play") {
+      // The customer who recorded it, and the provider it was assigned to, hear the same private file.
+      const path = button.dataset.path || "";
+      if (!path) return;
+      try {
+        const url = await dataApi.getOrderNeedAudioUrl(path);
+        const audio = new Audio(url);
+        audio.play().catch(() => { window.open(url, "_blank", "noopener"); });
+      } catch (error) { showToast(error.message || "تعذر فتح التسجيل.", "error"); }
     } else if (action === "ops-need-audio") {
       // The recording is private: it is read with the staff session and handed to the browser as a blob.
       if (!["staff", "admin"].includes(state.profile?.role)) throw new Error("غير مصرح بالاستماع للتسجيل.");

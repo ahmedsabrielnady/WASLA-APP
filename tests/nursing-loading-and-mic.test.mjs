@@ -19,17 +19,33 @@ test("a section still loading is never announced as empty", () => {
   assert.match(main, /state\.sectorLoading \|\| !sectorDataSettled\(sector\.code\) \? '<div class="skeleton-list"/);
 });
 
-test("nursing reads run together, and a settled answer is cached for the next visit", () => {
-  assert.match(main, /Promise\.allSettled\(\[dataApi\.getPublicNursingItems\(\), dataApi\.getPublicNursingProviders\(\)\]\)/);
+test("the nursing sector is one read now, and a settled answer is cached for the next visit", () => {
+  const supa = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+  // One request: the services and the providers behind them come back together.
+  assert.match(supa, /async getNursingSector\(\)/);
+  assert.match(supa, /rpc\/nursing_sector_public/);
+  assert.match(supa, /dataApi\.getPublicNursingItems\(\),/);
+  assert.match(supa, /dataApi\.getPublicNursingProviders\(\)/);
   assert.match(main, /const NURSING_CACHE_KEY = "wasla:nursing:v1"/);
-  assert.match(main, /nursingCacheRead\(\)/);
-  assert.match(main, /if \(cached && !Array\.isArray\(state\.nursingItems\)\)/);
+  // The saved copy paints first, and it says so while the server answer is on its way.
+  assert.match(main, /function openNursingSector\(\)/);
+  assert.match(main, /state\.nursingFromCache = true/);
+  assert.match(main, /بنتأكد من أحدث نسخة/);
 });
 
-test("a failed read is a failure, never an empty list", () => {
+test("a failed refresh takes the cached providers off the screen", () => {
   const fn = main.slice(main.indexOf("async function loadNursingSector()"), main.indexOf("async function loadNursingProviders()"));
-  assert.match(fn, /state\.nursingProviders = null; state\.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي\."/);
-  assert.match(fn, /state\.nursingItems = null; state\.nursingItemsError/);
+  assert.match(fn, /state\.nursingProviders = null;/);
+  assert.match(fn, /state\.nursingProvidersError = "مقدرناش نجيب مقدمي الخدمة دلوقتي\."/);
+  assert.match(fn, /state\.nursingFromCache = false;/);
+});
+
+test("the voice note is reachable from the customer's order and the provider's card", () => {
+  const provider = readFileSync(new URL("../src/provider.js", import.meta.url), "utf8");
+  assert.match(main, /data-action="need-audio-play"/);
+  assert.match(main, /action === "need-audio-play"/);
+  assert.match(provider, /data-action="need-audio-play"/);
+  assert.match(provider, /order\.need_audio_path/);
 });
 
 test("each microphone failure says what actually happened, and offers a retry", () => {
