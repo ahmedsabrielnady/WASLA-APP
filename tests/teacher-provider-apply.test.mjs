@@ -12,7 +12,7 @@ const sql = readFileSync(new URL("../supabase/migrations/20261212160000_teacher_
 
 test("the signup offers a teacher path with the three kinds he named, the area and the week", () => {
   const fields = main.slice(main.indexOf("function providerApplyFields()"), main.indexOf("function providerApplyFields()") + 5200);
-  assert.match(fields, /<option value="teacher">مدرس<\/option>/);
+  assert.match(fields, /<option value="teacher">مدرس \/ مدرب \(تعليم قيادة\)<\/option>/);
   assert.match(fields, /data-apply-group="teacher" hidden/);
   assert.match(fields, /<select name="teacher_kind" data-teacher-kind disabled>/);
   // Ahmed: «عاوزك تعمل لكله» — school lessons, courses, Quran, picked inside the one path.
@@ -75,7 +75,7 @@ test("a visitor reads the teacher card from a public view, and education opens w
 
 test("the education section lists teachers and says so honestly when there are none", () => {
   assert.match(main, /function teacherCards\(\)/);
-  assert.match(main, /مدرسين شبين/);
+  assert.match(main, /مدرسين ومدربين/);
   assert.match(main, /مفيش مدرسين معتمدين لسه/);
   assert.match(main, /data-action="provider-apply">سجل كمدرس في وصلة/);
   assert.match(main, /fill\("teachers", \(\) => dataApi\.getPublicTeachers\(\)\)/);

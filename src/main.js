@@ -1570,7 +1570,7 @@ function teacherCards() {
         </div>
       </article>`;
   }).join("");
-  return `<div class="section-heading"><div><h2>مدرسين شبين</h2></div><span class="section-aside">${teachers.length}</span></div><div class="doctor-list">${cards}</div>`;
+  return `<div class="section-heading"><div><h2>مدرسين ومدربين</h2></div><span class="section-aside">${teachers.length}</span></div><div class="doctor-list">${cards}</div>`;
 }
 
 // The directory is the phone book first: a clinic that has no account on Wasla is still a clinic people
@@ -4512,7 +4512,7 @@ function providerApplyFields() {
             <option value="nursing">تمريض منزلي</option>
             <option value="car">خدمات السيارات</option>
             <option value="delivery">توصيل</option>
-            <option value="teacher">مدرس</option>
+            <option value="teacher">مدرس / مدرب (تعليم قيادة)</option>
             <option value="merchant">تاجر (محل)</option>
           </select></label>
           <div data-apply-group="technician">
