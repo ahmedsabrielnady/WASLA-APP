@@ -47,3 +47,6 @@ begin
  end;
  return null;
 end $$;
+
+-- A trigger function: the trigger fires it, nobody calls it.
+revoke all on function public.notify_telegram_alert() from public, anon, authenticated;
