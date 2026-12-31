@@ -1083,7 +1083,12 @@ export const dataApi = {
       } catch { /* the order list still works without product names */ }
     }
     await attachVehicleDetails(list, session.access_token);
-    return { provider, orders: list };
+    // A provider who was asleep for the five minutes loses the order without a trace: it moves to the next
+    // man and the card just disappears from his list. The assignment he lost stays readable for half a day,
+    // so the screen can say «فاتك طلب» once instead of leaving him to think the platform stopped working.
+    let missed = [];
+    try { missed = await request("/rest/v1/rpc/provider_missed_orders", { method: "POST", token: session.access_token, body: {} }); } catch { missed = []; }
+    return { provider, orders: list, missed: Array.isArray(missed) ? missed : [] };
   },
 
   async providerSetOrderStatus(orderId, status, note = null) {

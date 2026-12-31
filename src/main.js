@@ -199,6 +199,7 @@ const state = {
   crmSaving: false,
   providerRecord: null,
   providerOrders: [],
+  providerMissed: [],
   walkinOpen: false,
   cancelAskId: "",
   doctorProcedures: null,
@@ -227,7 +228,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 237;
+export const BUILD_ID = 238;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -4631,6 +4632,7 @@ function providerView() {
     profile: state.profile,
     provider: state.providerRecord,
     orders: state.providerOrders,
+    missed: state.providerMissed,
     products: state.merchantProducts,
     statement: state.commissionStatement,
     telegram: { linked: state.telegramLinked, link: state.telegramLink },
@@ -6178,6 +6180,7 @@ async function refreshProvider() {
     const result = await dataApi.getProviderWorkspace();
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
+    state.providerMissed = Array.isArray(result.missed) ? result.missed : [];
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }
     await loadClinicDraft();
@@ -10076,10 +10079,11 @@ async function init() {
   } else if (state.view === "provider" && ["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) {
     const result = await dataApi.getProviderWorkspace().catch((error) => {
       state.providerError = error.message || "تعذر تحميل مساحة مقدم الخدمة.";
-      return { provider: null, orders: [] };
+      return { provider: null, orders: [], missed: [] };
     });
     state.providerRecord = result.provider || null;
     state.providerOrders = Array.isArray(result.orders) ? result.orders : [];
+    state.providerMissed = Array.isArray(result.missed) ? result.missed : [];
     if (state.profile?.role === "doctor") prefetchClinicIntake();
     try { state.notifications = await dataApi.getMyNotifications(); } catch { state.notifications = []; } noteNotifications(state.notifications);
     if (CONFIG.returnsEnabled && state.profile?.role === "merchant") { try { state.returns = await dataApi.listReturns(); } catch { state.returns = []; } }

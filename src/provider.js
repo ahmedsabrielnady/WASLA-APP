@@ -194,6 +194,7 @@ export function renderProviderView(options = {}) {
   const saving = Boolean(options.saving);
   const error = String(options.error || "");
   const geoCards = options.geoCards || {};
+  const missed = Array.isArray(options.missed) ? options.missed : [];
 
   if (!PROVIDER_ROLES.has(profile?.role)) {
     return '<section class="page-panel"><h1>مساحة مقدم الخدمة</h1><div class="empty-state"><strong>غير مصرح</strong><p>هذه المساحة مخصصة لحسابات مقدمي الخدمة المسجلة.</p></div></section>';
@@ -213,6 +214,12 @@ export function renderProviderView(options = {}) {
   if (!provider.approved || !provider.active) {
     return pendingOnboarding(provider, options.telegram || {}, preview || saving);
   }
+
+  // He was asleep for five minutes and the order moved on. Saying so costs one line; saying nothing makes a
+  // working platform look dead. The list itself is only the orders that are still his.
+  const missedNote = missed.length
+    ? '<div class="missed-note" id="missed-note">' + missed.slice(0, 3).map((m) => '<p><strong>فاتك طلب</strong> — كان عندك ٥ دقايق' + (m && m.ref ? ' · ' + e(String(m.ref)) : '') + '</p>').join("") + '<span>الطلب اتحوّل لمقدم خدمة تاني. متاح لك باقي الطلبات اللي جاية.</span></div>'
+    : "";
 
   const assigned = orders.filter((order) => !["done", "cancelled"].includes(order.status)).length;
   const completed = orders.filter((order) => order.status === "done").length;
@@ -284,7 +291,7 @@ export function renderProviderView(options = {}) {
     '<div class="stat-card"><span>الطلبات المسندة النشطة</span><strong>' + assigned + '</strong></div>' +
     '<div class="stat-card"><span>الطلبات المكتملة</span><strong>' + completed + '</strong></div>' +
     offeredStat +
-    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) : "") + commissionSection(options.statement) + telegramSection(options.telegram || {}, preview || saving) + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
+    '</div>' + (provider.kind === "doctor" ? todaySection(orders, preview || saving, options.now) : "") + (provider.kind === "merchant" ? salesSection(orders) : "") + commissionSection(options.statement) + telegramSection(options.telegram || {}, preview || saving) + missedNote + '<section class="ops-section"><div class="section-heading"><div><span class="eyebrow">قائمة العمل</span><h2>طلباتي المسندة</h2></div></div>' +
     providerFilterBar(filterKey, orders) + (shownOrders.length ? '<div class="provider-order-list">' + cards + '</div>' : '<div class="empty-state"><strong>' + (orders.length ? 'مفيش طلبات بالتصفية دي' : 'لا توجد طلبات مسندة إليك حاليًا') + '</strong><p>ستظهر الطلبات هنا بعد إسنادها من فريق وصلة.</p></div>') +
     '</section></section>';
 }
