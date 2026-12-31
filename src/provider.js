@@ -148,8 +148,13 @@ function telegramSection(tg, disabled) {
 // until the link is real. The button jumps straight to the تليجرام tab.
 export function telegramBanner(tg) {
   if (tg.linked === true) return "";
+  // He opened the link and came back still unlinked: the code is good for 15 minutes and then it is dead.
+  // Without this line the banner looks identical before and after, and he waits on a screen that says nothing.
+  const stale = tg.stale === true
+    ? '<p class="tg-stale">الربط ما تمّش لسه. الكود صالح ربع ساعة بس — لو عدّت، دوس «اربط تيليجرام» وهات كود جديد.</p>'
+    : "";
   return '<div class="tg-banner" role="status">' +
-    '<p>مفيش تيليجرام مربوط: الطلبات مش هتتسند لك لحد ما تربط.</p>' +
+    '<p>مفيش تيليجرام مربوط: الطلبات مش هتتسند لك لحد ما تربط.</p>' + stale +
     '<button class="btn btn-primary btn-small" type="button" data-action="tg-open">اربط تيليجرام</button></div>';
 }
 

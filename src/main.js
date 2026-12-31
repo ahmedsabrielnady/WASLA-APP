@@ -171,6 +171,7 @@ const state = {
   telegramLinked: false,
   providerPhone: "",
   telegramLink: "",
+  telegramLinkStale: false,
   activeOffer: null,
   operationsSaving: false,
   latestInviteCode: "",
@@ -228,7 +229,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 238;
+export const BUILD_ID = 239;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -4627,7 +4628,7 @@ function merchantOrderBoard() {
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked }) : "") + (state.providerRecord?.approved && !state.providerPhone ? merchantPhoneBanner() : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked, stale: state.telegramLinkStale }) : "") + (state.providerRecord?.approved && !state.providerPhone ? merchantPhoneBanner() : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -7313,6 +7314,7 @@ root.addEventListener("click", async (event) => {
       window.open(url, "_blank", "noopener");
     }
     else if (action === "link-telegram") {
+      state.telegramLinkStale = false;
       const code = String(await dataApi.telegramLinkCode() || "").replace(/^"|"$/g, "").trim();
       if (!code) throw new Error("تعذر إنشاء رابط الربط. جرّب تاني.");
       state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
@@ -7320,6 +7322,7 @@ root.addEventListener("click", async (event) => {
       showToast("الرابط جاهز. افتحه من موبايلك واضغط «ابدأ» في تليجرام.", "success");
     }
     else if (action === "link-telegram-open") {
+      state.telegramLinkStale = false;
       const code = String(await dataApi.telegramLinkCode() || "").replace(/^"|"$/g, "").trim();
       if (!code) throw new Error("تعذر إنشاء رابط الربط. جرّب تاني.");
       state.telegramLink = "https://t.me/WASLAA_BOT?start=" + encodeURIComponent(code);
@@ -9772,8 +9775,12 @@ document.addEventListener("visibilitychange", async () => {
   if (!state.telegramLink || state.telegramLinked) return;
   try {
     if ((await dataApi.telegramStatus()) === true) {
-      state.telegramLinked = true; state.telegramLink = ""; render();
+      state.telegramLinked = true; state.telegramLink = ""; state.telegramLinkStale = false; render();
       showToast("تم ربط تليجرام. هتوصلك تنبيهات الطلبات الجديدة هنا.", "success");
+    } else {
+      // He came back without linking. The code lives 15 minutes; a banner that still says «مفيش مربوط»
+      // with no reason is the silent screen that leaves him waiting. Say it, once, on the banner.
+      state.telegramLinkStale = true; render();
     }
   } catch { /* the next load picks it up */ }
 });

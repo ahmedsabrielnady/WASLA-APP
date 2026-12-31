@@ -30,6 +30,16 @@ Deno.serve(async (req) => {
     // provider_telegram_link_code(). Kept separate from the 24-hex customer bind token above, so
     // neither path can swallow the other's message. Everything else still goes to
     // telegram_handle_update exactly as before.
+    // A provider who found the bot by name and pressed Start sends "/start" with no code. That used to fall
+    // through to the customer intake and answer him with a customer welcome, which tells him nothing about
+    // the link he was trying to make. He gets the instruction instead; the customer line stays one line.
+    if (/^\/start\s*$/.test(text) && chat) {
+      await rpc("telegram_send_to", {
+        p_chat: String(chat),
+        p_text: "لو انت مقدم خدمة على وصلة: اربط حسابك من لوحة مقدم الخدمة — الزرار اسمه «فعّل إشعارات الطلب»، وهو اللي بيعمل كود الربط.\nولو بتدور على خدمة، اكتب اللي محتاجه هنا وهنساعدك.",
+      });
+      return Response.json({ ok: true, res: "provider-hint" });
+    }
     const merchant = text.match(/^(?:\/start\s+)?([A-Z0-9]{8})$/);
     if (merchant && chat) {
       const linked = await rpc("telegram_link_chat", { p_code: merchant[1], p_chat: chat });
