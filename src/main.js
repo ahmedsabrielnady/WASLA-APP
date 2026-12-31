@@ -227,7 +227,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 236;
+export const BUILD_ID = 237;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1320,7 +1320,7 @@ function orderCard(order) {
       ${paymentLine(order)}
       ${order.sector === "store" && Number(order.delivery_fee_egp) > 0 ? `<p class="order-detail"><b>التوصيل:</b> ${escapeHTML(formatEGP(order.delivery_fee_egp))} نقدًا للمندوب عند الاستلام</p>` : ""}
       ${order.address && order.sector !== "clinic" ? `<p class="order-detail"><b>العنوان:</b> ${escapeHTML(String(order.address).slice(0, 140))}</p>` : ""}
-      ${order.need_text || order.need_audio_path ? `<div class="order-need"><b>اللي طلبته:</b> ${order.need_text ? escapeHTML(String(order.need_text).slice(0, 300)) : "بعَت تسجيل صوتي بس، من غير نص."}${order.need_audio_path ? ` <button class="btn btn-outline btn-small" data-action="need-audio-play" data-path="${escapeHTML(String(order.need_audio_path))}">اسمع التسجيل</button>` : ""}</div>` : ""}
+      ${order.need_text || order.need_audio_path ? `<div class="order-need"><b>اللي طلبته:</b><span class="need-text">${order.need_text ? escapeHTML(String(order.need_text).slice(0, 300)) : "بعَت تسجيل صوتي بس، من غير نص."}</span>${order.need_audio_path ? `<button class="btn btn-outline btn-small btn-block" data-action="need-audio-play" data-path="${escapeHTML(String(order.need_audio_path))}">اسمع التسجيل</button>` : ""}</div>` : ""}
       ${order.notes ? `<p class="order-detail"><b>ملاحظتك:</b> ${escapeHTML(String(order.notes).slice(0, 160))}</p>` : ""}
       ${order.vehicle_make ? `<p class="order-detail"><b>السيارة:</b> ${escapeHTML(order.vehicle_make)} ${escapeHTML(order.vehicle_model || "")}${order.vehicle_year ? ` · موديل ${escapeHTML(String(order.vehicle_year))}` : ""}${order.vehicle_plate ? ` · ${escapeHTML(order.vehicle_plate)}` : ""}</p>` : ""}
       ${order.vehicle_fault ? `<p class="order-detail"><b>وصف العطل:</b> ${escapeHTML(String(order.vehicle_fault).slice(0, 200))}</p>` : ""}

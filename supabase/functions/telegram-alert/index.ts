@@ -11,6 +11,12 @@ async function rpc(name: string, body: Record<string, unknown>) {
   if (!r.ok) throw new Error(`${name} ${r.status}`);
   return r.json();
 }
+async function row(path: string) {
+  const r = await fetch(`${SB}/rest/v1/${path}`, { headers: { apikey: KEY, authorization: `Bearer ${KEY}` } });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) ? rows[0] ?? null : null;
+}
 function same(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
 Deno.serve(async (req) => {
@@ -23,7 +29,13 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f-]{36}$/i.test(String(notification_id))) return new Response("bad id", { status: 400 });
     const chat = await rpc("telegram_chat_for_alert", { p_notification: notification_id });
     if (!chat) return new Response("no chat", { status: 200 });
-    const text = "طلب جديد اتسند لك على وصلة. افتح لوحة مقدم الخدمة." + (SITE ? `\n${SITE}` : "");
+    // A voice note is the one thing the provider should know before he opens the app: he has to listen,
+    // not read. Only a yes/no leaves here; the recording itself never touches Telegram.
+    const note = await row(`notifications?id=eq.${notification_id}&select=ref_id`);
+    const order = note?.ref_id ? await row(`orders?id=eq.${note.ref_id}&select=need_audio_path`) : null;
+    const text = "طلب جديد اتسند لك على وصلة. افتح لوحة مقدم الخدمة."
+      + (order?.need_audio_path ? "\nالعميل سجّل احتياجه بصوته." : "")
+      + (SITE ? `\n${SITE}` : "");
     const r = await fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }) });
     return new Response(r.ok ? "sent" : `telegram ${r.status}`, { status: r.ok ? 200 : 502 });
   } catch (e) {
