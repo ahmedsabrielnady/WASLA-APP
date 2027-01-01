@@ -3501,6 +3501,8 @@ html[data-theme=dark] .mo-no-channel p { color: #f9cc85; }
 /* Stat cards: a card keeps a card's width instead of stretching across the screen, and the number
    is the hero (Ahmed, 8 Dec). An odd last card keeps its own column too. */
 .stats-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 260px)); justify-content: start; gap: 12px; margin: 14px 0 16px; }
+/* Six cards: auto-fit packs four, then orphans two on the left. Three and three reads as a grid. */
+@media (min-width: 1024px) { .stats-grid.stats-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .stats-grid .stat-card { padding: 14px 16px; gap: 4px; }
 .stats-grid .stat-card span { font-size: 13px; }
 .stats-grid .stat-card strong { font-size: 32px; line-height: 1.15; }
