@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+
+// The clinic action handlers moved to their own module; the wiring still has to exist somewhere.
+const clinicActions = readFileSync(new URL("../src/views/clinic-actions.js", import.meta.url), "utf8");
+const app = main + clinicActions;
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
 test("the home page shows the picked-for-you row above the sectors", () => {
@@ -14,8 +18,8 @@ test("the home page shows the picked-for-you row above the sectors", () => {
 
 test("a guest's views stay on the device and never reach the server", () => {
   // Local history is written for everyone; the server call is signed-in only.
-  assert.match(main, /recordProductView\(product\.id\);\n\s*if \(state\.user\?\.id\) \{ try \{ dataApi\.recordView\("product"/);
-  assert.match(main, /if \(pid\) \{ recordProductView\(pid\); if \(state\.user\?\.id\) dataApi\.recordView\("product"/);
+  assert.match(app, /recordProductView\(product\.id\);\n\s*if \(state\.user\?\.id\) \{ try \{ dataApi\.recordView\("product"/);
+  assert.match(app, /if \(pid\) \{ recordProductView\(pid\); if \(state\.user\?\.id\) dataApi\.recordView\("product"/);
   assert.match(main, /if \(button\.dataset\.sellerId && state\.user\?\.id\) dataApi\.recordView\("seller"/);
   assert.match(main, /const VIEW_STORAGE_PREFIX = "wasla\.views\.v1:"/);
 });

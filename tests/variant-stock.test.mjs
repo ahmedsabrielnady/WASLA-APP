@@ -50,7 +50,8 @@ test("draft SQL: choice stock is checked and deducted inside place_cart_order, s
 });
 
 test("customer sheet disables sold-out choices and merchant form derives stock", () => {
-  const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  // The product sheet actions moved to the clinic action module; check the whole app.
+  const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8") + readFileSync(new URL("../src/views/clinic-actions.js", import.meta.url), "utf8");
   assert.match(src, /choiceSoldOut\(c\)/);
   assert.match(src, /selectedChoiceStock\(product, sh\.opts\)/);
   assert.match(src, /hasVariantStock\(p\)/);

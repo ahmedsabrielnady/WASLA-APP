@@ -250,7 +250,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 247;
+export const BUILD_ID = 248;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -270,6 +270,7 @@ function firstNameOf(raw) {
 // "Preview as customer": the founder sees the app exactly as a first-time visitor does, in the same browser,
 // without signing out. The real session stays saved and untouched; requests go out as a visitor while the mode is on.
 // The visitor cart keys are saved on entry and put back on exit, so nothing the founder does here leaks into the account.
+const CLINIC_ACTION_NAMES = new Set(["auth", "board-cancel", "board-done", "board-next", "board-refresh", "cal-day", "cal-next", "cal-prev", "clear-newborn", "clinic-choose", "clinic-spec", "delivery-map", "dir-area", "dir-open", "dir-spec", "dir-type", "geo-open", "get-location", "goto-intake", "goto-merchant-products", "menu", "need-voice-start", "need-voice-stop", "nursing-providers-retry", "open-intake", "pat-arrive", "pat-cancel-ask", "pat-cancel-no", "pat-cancel-yes", "pick-on-map", "pick-slot", "provider-contact", "provider-filter", "ps-add", "ps-close", "ps-open", "ps-opt", "ps-q", "ps-w", "q-arrive", "q-call", "q-clear-priority", "q-done", "retry-doctor-page", "slot-hour", "string", "ticket-type", "walkin-cancel", "walkin-open"]);
 const CART_GUEST_KEYS = () => CART_CATEGORIES.map((c) => `${CART_STORAGE_PREFIX}guest:${c}`);
 function enterGuestPreview() {
   if (state.previewGuest || state.profile?.role !== "admin") return;
@@ -6905,293 +6906,13 @@ root.addEventListener("click", async (event) => {
     if (action === "edu-view") { state.edu = { ...state.edu, view: button.dataset.view === "list" ? "list" : "grid" }; render(); return; }
     if (action === "edu-jump") { event.preventDefault(); root.querySelector(button.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (action === "home-sectors") { event.preventDefault(); root.querySelector("#sectors")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    if (action === "clinic-spec") { state.clinicSpec = button.dataset.spec || ""; render(); return; }
-    if (action === "nursing-providers-retry") { state.nursingProviders = null; state.nursingProvidersError = ""; render(); await loadNursingProviders(); return; }
-    if (action === "need-voice-start") { await startNeedVoice(); return; }
-    if (action === "need-voice-stop") { await stopNeedVoice(); return; }
-    if (action === "ticket-type") { state.ticketType = button.dataset.value || "كشف"; render(); return; }
-    if (action === "board-refresh") { loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay); return; }
-    if (action === "board-next") {
-      if (state.boardBusy) return;
-      state.boardBusy = true;
-      render();
-      try {
-        const no = await dataApi.callNextClinicTicket({ slug: state.clinicBoardSlug, key: state.clinicBoardKey, day: state.boardDay });
-        showToast(no === null || no === undefined ? "مفيش حد مستني." : `اتنده رقم ${no}.`, no === null || no === undefined ? "info" : "success");
-      } catch { showToast("مقدرناش ننده. جرّب تاني.", "error"); }
-      state.boardBusy = false;
-      loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay);
-      return;
-    }
-    if (action === "board-done" || action === "board-cancel") {
-      const ticket = button.dataset.ticket || "";
-      if (!ticket) return;
-      try {
-        await dataApi.setClinicTicketStatus({ slug: state.clinicBoardSlug, key: state.clinicBoardKey, ticket, status: action === "board-done" ? "done" : "cancelled" });
-      } catch { showToast("مقدرناش نعدّل التذكرة. جرّب تاني.", "error"); }
-      loadClinicBoard(state.clinicBoardSlug, state.clinicBoardKey, state.boardDay);
-      return;
-    }
-    if (action === "dir-type") { state.dirType = button.dataset.value || ""; render(); return; }
-    if (action === "dir-spec") { state.dirSpec = button.dataset.value || ""; render(); return; }
-    if (action === "dir-area") { state.dirArea = button.dataset.value || ""; render(); return; }
-    if (action === "dir-open") {
-      const slug = button.dataset.slug || "";
-      if (!slug) return;
-      applyRoute({ view: "clinicDir", clinicDir: slug });
-      syncUrl();
-      window.scrollTo({ top: 0, behavior: "auto" });
-      return;
-    }
-    if (action === "cal-day") {
-      state.clinicDay = button.dataset.day || state.clinicDay;
-      state.pickedSlot = "";
-      await loadClinicSlots();
-      render();
-      return;
-    }
-    if (action === "cal-prev" || action === "cal-next") {
-      const today = cairoDay(0);
-      const month = /^\d{4}-\d{2}$/.test(state.calMonth) ? state.calMonth : today.slice(0, 7);
-      const [y, m] = month.split("-").map(Number);
-      const next = new Date(Date.UTC(y, m - 1 + (action === "cal-next" ? 1 : -1), 1));
-      const label = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
-      if (label < today.slice(0, 7)) return;
-      state.calMonth = label;
-      render();
-      return;
-    }
-    if (action === "slot-hour") {
-      const hour = Number(button.dataset.hour);
-      state.openHour = state.openHour === hour ? -1 : hour;
-      render();
-      return;
-    }
-    if (action === "pat-cancel-ask") {
-      state.cancelAskId = button.dataset.orderId || "";
-      render();
-      return;
-    }
-    if (action === "pat-cancel-no") {
-      state.cancelAskId = "";
-      render();
-      return;
-    }
-    if (action === "pat-cancel-yes") {
-      const orderId = button.dataset.orderId || "";
-      if (!orderId) throw new Error("الموعد مش محدد.");
-      await runWithBusyState(state, async () => {
-        await dataApi.clinicPatientCancelAppointment(orderId, "مش هقدر أجي");
-        selfActionedRefs.add(String(orderId));
-        state.cancelAskId = "";
-        state.orderTracking = await loadOrderTracking(orderId);
-        showToast("الميعاد رجع للعيادة، وبلغناها.", "success");
-      });
-      render();
-      return;
-    }
-    if (action === "pat-arrive") {
-      const orderId = button.dataset.orderId || "";
-      if (!orderId) throw new Error("الزيارة مش محددة.");
-      await runWithBusyState(state, async () => {
-        await dataApi.clinicPatientArrive(orderId);
-        state.orderTracking = await loadOrderTracking(orderId);
-        showToast("سجلنا وصولك — السكرتيرة شايفاك.", "success");
-      });
-      render();
-      return;
-    }
-    if (action === "retry-doctor-page") {
-      state.doctorRetried = false;
-      state.doctorTries = 0;
-      state.doctorTriesFor = "";
-      applyRoute({ view: "doctor", doctor: state.doctorSlug });
-      render();
-      return;
-    }
-    if (action === "q-call") {
-      await runWithBusyState(state, async () => {
-        const called = await dataApi.clinicStaffCallNext();
-        await loadClinicQueue();
-        const name = Array.isArray(called) ? called[0]?.patient_name : called?.patient_name;
-        showToast(name ? `بينادي: ${name}` : "بينادي اللي عليه الدور.", "success");
-      });
-      render();
-      return;
-    }
-    if (action === "q-arrive") {
-      const orderId = button.dataset.orderId || "";
-      if (!orderId) throw new Error("الزيارة مش محددة.");
-      await runWithBusyState(state, async () => {
-        await dataApi.clinicStaffArrive(orderId);
-        await loadClinicQueue();
-      });
-      render();
-      return;
-    }
-    if (action === "q-done") {
-      const orderId = button.dataset.orderId || "";
-      if (!orderId) throw new Error("الزيارة مش محددة.");
-      await runWithBusyState(state, async () => {
-        await dataApi.clinicStaffSetStatus(orderId, "done");
-        await loadClinicQueue();
-      });
-      render();
-      return;
-    }
-    if (action === "walkin-open") {
-      state.walkinOpen = true;
-      render();
-      return;
-    }
-    if (action === "walkin-cancel") {
-      state.walkinOpen = false;
-      render();
-      return;
-    }
-    if (action === "q-clear-priority") {
-      const orderId = button.dataset.orderId || "";
-      await runWithBusyState(state, async () => {
-        await dataApi.clinicStaffClearPriority(orderId);
-        await loadClinicQueue();
-      });
-      render();
-      return;
-    }
-    if (action === "clear-newborn") {
-      const orderId = button.dataset.orderId || "";
-      if (!orderId) throw new Error("الزيارة مش محددة.");
-      await runWithBusyState(state, async () => {
-        await dataApi.clinicSetNewborn(orderId, false);
-        await refreshProvider();
-        showToast("اتشالت الأولوية.", "success");
-      });
-      render();
-      return;
-    }
-    if (action === "pick-slot") {
-      // No full repaint here: a repaint would wipe the consent boxes the patient just ticked.
-      state.pickedSlot = button.dataset.slot || "";
-      root.querySelectorAll(".slot").forEach((el) => el.classList.toggle("is-active", el.dataset.slot === state.pickedSlot));
-      const slotField = root.querySelector('form[data-form="clinic-book"] input[name="slot"]');
-      if (slotField) { slotField.value = state.pickedSlot; slotField.dispatchEvent(new Event("change", { bubbles: true })); }
-      return;
-    }
-    if (action === "clinic-choose") { state.clinicDoctorId = button.dataset.doctorId || ""; await loadClinicSlots(); render(); document.getElementById("clinic-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    if (action === "provider-filter") { state.providerFilter = button.dataset.filter || ""; state.listLimits = { ...(state.listLimits || {}), providerOrders: ORDERS_PAGE_SIZE }; render(); return; }
-    if (typeof action === "string" && action.startsWith("ps-")) {
-      try {
-        if (action === "ps-open") {
-          if (CONFIG.isPublicPreview) throw new Error("الطلب متوقف في نسخة المعاينة.");
-          // The product page is public: a visitor who is not signed in can read it and put it in the
-          // cart. Sign-in is asked for at checkout, not at the product.
-          const product = (state.products || []).find((p) => String(p.id) === String(button.dataset.product));
-          if (!product) throw new Error("المنتج مش متاح.");
-          state.psheet = { id: product.id, category: button.dataset.category, weightG: Number(product.weight_step_g) || 250, qty: 1, opts: {}, note: "" };
-          recordProductView(product.id);
-          if (state.user?.id) { try { dataApi.recordView("product", product.id, visitorKey()); } catch { /* a view count is cosmetic */ } }
-          render();
-          return;
-        }
-        const sh = state.psheet;
-        if (!sh) return;
-        const product = (state.products || []).find((p) => String(p.id) === String(sh.id));
-        sh.note = root.querySelector("[data-ps-note]")?.value ?? sh.note;
-        if (action === "ps-close" || !product) { state.psheet = null; render(); return; }
-        if (action === "ps-opt") {
-          const g = button.dataset.group, c = button.dataset.choice;
-          const def = (product.options || []).find((x) => x.label === g);
-          if ((def?.choices || []).some((x) => x.label === c && choiceSoldOut(x))) return;
-          if (sh.opts[g] === c) { if (!def?.required) delete sh.opts[g]; } else sh.opts[g] = c;
-          const vs = selectedChoiceStock(product, sh.opts);
-          if (vs !== null) sh.qty = Math.max(1, Math.min(sh.qty, vs));
-        } else if (action === "ps-w") {
-          const step = Number(product.weight_step_g) || 250;
-          const cap = Math.min(MAX_WEIGHT_G, Math.floor(Number(product.stock) / step) * step);
-          sh.weightG = Math.max(step, Math.min(cap, sh.weightG + (Number(button.dataset.delta) < 0 ? -step : step)));
-        } else if (action === "ps-q") {
-          const vs = selectedChoiceStock(product, sh.opts);
-          sh.qty = Math.max(1, Math.min(20, Number(product.stock) || 1, vs === null ? 20 : vs, sh.qty + (Number(button.dataset.delta) < 0 ? -1 : 1)));
-        } else if (action === "ps-add") {
-          const miss = missingRequired(product, sh.opts);
-          if (miss) throw new Error(`اختار ${miss} الأول.`);
-          const category = sh.category;
-          if (!CART_CATEGORIES.includes(category)) throw new Error("قسم السلة غير صالح.");
-          const lines = state.carts[category] || [];
-          const fresh = { id: product.id, qty: sh.qty, weightG: isWeightProduct(product) ? sh.weightG : undefined, opts: { ...sh.opts }, note: String(sh.note || "").trim().slice(0, 60) };
-          const existing = lines.find((line) => lineKey(line) === lineKey(fresh));
-          if (isWeightProduct(product)) {
-            const w = (existing?.weightG || 0) + fresh.weightG;
-            if (w > MAX_WEIGHT_G) throw new Error("الحد الأقصى 20 كجم للصنف.");
-            if (w > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + formatWeight(product.stock) + ".");
-            fresh.weightG = w; fresh.qty = 1;
-          } else {
-            const q = (existing?.qty || 0) + fresh.qty;
-            if (q > 20) throw new Error("الحد الأقصى 20 من نفس الصنف.");
-            if (q > Number(product.stock)) throw new Error("الكمية المطلوبة مش متوفرة. المتوفر " + product.stock + ".");
-            const vs = selectedChoiceStock(product, sh.opts);
-            if (vs !== null && q > vs) throw new Error("المقاس ده المتوفر منه " + vs + " بس.");
-            fresh.qty = q;
-          }
-          if (!existing && lines.length >= 10) throw new Error("السلة تتسع لـ 10 أصناف.");
-          state.carts[category] = existing ? lines.map((line) => (line === existing ? fresh : line)) : [...lines, fresh];
-          persistCart(category);
-          trackEvent("cart", product.id);
-          state.psheet = null;
-          const ids = cartLines(category).map((line) => line.merchant).filter((id) => id && !state.merchantNames[id]);
-          if (ids.length) state.merchantNames = { ...state.merchantNames, ...(await dataApi.getMerchantNames(ids)) };
-          showToast("اتضاف للسلة");
-        }
-        render();
-      } catch (error) { showToast(error.message || "تعذر التعديل.", "error"); }
-      return;
-    }
-    if (action === "menu") { state.menuOpen = !state.menuOpen; render(); return; }
-    if (state.menuOpen) state.menuOpen = false;
-    if (action === "auth") openAuth("login");
-    else if (action === "goto-merchant-products") {
-      await refreshProvider();
-      setTimeout(() => document.getElementById("merchant-products")?.scrollIntoView({ block: "start" }), 250);
-    }
-    else if (action === "goto-intake") {
-      const tab = Array.from(root.querySelectorAll(".page-tab")).find((b) => b.textContent.includes("شكاوى"));
-      tab?.click();
-      setTimeout(() => root.querySelector(".intake-panel")?.scrollIntoView({ block: "start" }), 150);
-    }
-    else if (action === "open-intake") {
-      const id = button.dataset.orderId;
-      try {
-        const v = await dataApi.getVisitIntake(id);
-        state.intakeView = { ...(state.intakeView || {}), [id]: v ? { complaint: v.complaint, patient_name: v.patient_name || "", urls: await Promise.all((v.image_paths || []).map((x) => dataApi.getIntakeImageUrl(x).catch(() => null))).then((a) => a.filter(Boolean)) } : null };
-      } catch (error) { showToast(error.message || "تعذر فتح الشكوى.", "error"); }
-      render();
-    }
-    else if (action === "get-location") {
-      const currentAddress = root.querySelector('input[name="address"]')?.value ?? state.pendingAddress;
-      state.pendingAddress = currentAddress;
-      await captureDeviceLocation();
-    }
-    else if (action === "pick-on-map") {
-      syncGeoForm();
-      state.pendingAddress = root.querySelector('input[name="address"]')?.value ?? state.pendingAddress;
-      if (!state.pendingLocation) state.pendingLocation = { lat: DEFAULT_CENTER.lat, lng: DEFAULT_CENTER.lng, accuracy: 0 };
-      render();
-    }
-    else if (action === "geo-open") await loadProviderGeo(button.dataset.orderId);
-    else if (action === "provider-contact") await loadCustomerProviderContact(button.dataset.orderId);
-    else if (action === "delivery-map") {
-      const id = button.dataset.requestId;
-      try {
-        const row = await dataApi.getDeliveryLocations(id);
-        state.deliveryRoutes[id] = row && isValidPoint(row.out_pickup_lat, row.out_pickup_lng)
-          ? { pickup: { lat: row.out_pickup_lat, lng: row.out_pickup_lng }, dropoff: { lat: row.out_dropoff_lat, lng: row.out_dropoff_lng } }
-          : { none: true };
-      } catch (error) {
-        state.deliveryRoutes[id] = { error: error.message || "تعذر تحميل الخريطة." };
-      }
-      render();
-    }
-    else if (action === "clinic-use-gps") {
+  // Clinic and queue actions live in their own module: they load on the first tap, not on the first paint.
+  if (CLINIC_ACTION_NAMES.has(action)) {
+    const clinicActions = await import("./views/clinic-actions.js");
+    await clinicActions.run(action, event, button);
+    return;
+  }
+    if (action === "clinic-use-gps") {
       if (!navigator.geolocation) throw new Error("المتصفح لا يدعم تحديد الموقع. حرّك الدبوس على الخريطة.");
       const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error("تعذر تحديد موقعك. اسمح بالوصول للموقع أو حرّك الدبوس يدويًا.")), { enableHighAccuracy: true, timeout: 12000 }));
       state.clinicDraft = { ...state.clinicDraft, lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -10238,3 +9959,6 @@ async function init() {
 }
 
 init();
+
+// The clinic action module reads these; it is imported after this file has run.
+export { CART_CATEGORIES, applyRoute, cairoDay, captureDeviceLocation, cartLines, loadClinicBoard, loadClinicQueue, loadClinicSlots, loadCustomerProviderContact, loadNursingProviders, loadOrderTracking, loadProviderGeo, openAuth, persistCart, recordProductView, refreshProvider, render, root, selfActionedRefs, showToast, startNeedVoice, state, stopNeedVoice, syncGeoForm, syncUrl, trackEvent, visitorKey };

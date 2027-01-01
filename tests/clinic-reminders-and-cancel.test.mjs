@@ -4,6 +4,10 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../supabase/migrations/20261229113000_clinic_reminders_and_cancel.sql", import.meta.url), "utf8");
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+
+// The clinic action handlers moved to their own module; the wiring still has to exist somewhere.
+const clinicActions = readFileSync(new URL("../src/views/clinic-actions.js", import.meta.url), "utf8");
+const app = main + clinicActions;
 const api = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
 
 test("the two reminder times are written from the appointment, not from a fixed hour", () => {
@@ -36,7 +40,7 @@ test("the patient is asked before the appointment is given up", () => {
   assert.match(main, /data-action="pat-cancel-ask"/);
   assert.match(main, /data-action="pat-cancel-yes"/);
   assert.match(main, /data-action="pat-cancel-no"/);
-  const yes = main.slice(main.indexOf('if (action === "pat-cancel-yes")'), main.indexOf('if (action === "pat-arrive")'));
+  const yes = app.slice(app.indexOf('if (action === "pat-cancel-yes")'), main.indexOf('if (action === "pat-arrive")'));
   assert.match(yes, /clinicPatientCancelAppointment/);
   assert.match(api, /rpc\/clinic_patient_cancel_appointment/);
 });
