@@ -4,6 +4,9 @@
 -- read «sent» while nothing left the building. It is not a failure either: nothing was attempted.
 -- So it gets its own terminal state, recorded once, and its own counter next to the send counter.
 --
+-- The sender reads the first column as reminder_id, so the return column keeps that name:
+-- renaming it to id silently broke every mark_sent call (undefined id, nothing updated).
+--
 -- The reminder text also gains the clinic/provider name. That is not medical content, and a patient
 -- can have appointments in two places.
 
@@ -17,7 +20,7 @@ begin
 end $do$;
 
 create or replace function public.clinic_reminder_claim(p_limit integer default 20)
-returns table (id bigint, order_id uuid, kind text, customer_id uuid, ref text, scheduled_at timestamptz, provider_name text, endpoints jsonb)
+returns table (reminder_id bigint, order_id uuid, kind text, customer_id uuid, ref text, scheduled_at timestamptz, provider_name text, endpoints jsonb)
 language sql security definer set search_path to ''
 as $f$
   with exhausted as (
