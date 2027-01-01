@@ -763,7 +763,7 @@ function renderChannelHealth(health, canWrite) {
     <p class="ops-muted">${checked ? `آخر فحص: ${escapeHTML(checked)}` : "لسه ما اتعملش فحص."}</p>
     ${purgeLine}
     ${ownerAlert}
-    <div class="stats-grid">
+    <div class="stats-grid stats-grid-3">
       <div class="stat-card"><span>رسايل خرجت (٢٤ ساعة)</span><strong>${Number(h?.sends_24h || 0)}</strong></div>
       <div class="stat-card"><span>تليجرام رفض (٢٤ ساعة)</span><strong>${Number(h?.refused_24h || 0)}</strong></div>
       <div class="stat-card"><span>فشل إرسال مسجل</span><strong>${Number(h?.failures_24h || 0)}</strong></div>
