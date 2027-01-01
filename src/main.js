@@ -11,11 +11,8 @@ import { rankItems, normalizeArabic } from "./search.js";
 import { answer as assistantAnswer } from "./assistant.js";
 import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
-import { renderOperationsView } from "./operations.js";
-import { renderCrmView } from "./crm.js";
 import { renderProviderView, telegramBanner, merchantPhoneBanner } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
-import { customerReturnPanel, merchantReturnsSection, staffReturnsSection } from "./returns.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, rowsFromPaste, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
 import { noteNotifications, soundEnabled, setSoundEnabled, vibrationEnabled, setVibrationEnabled, buzz, primeNotificationSound } from "./sound.js";
@@ -23,6 +20,33 @@ import { watchNotifications } from "./live.js";
 import { DEFAULT_CENTER, directionsLinks, isValidEgyptPhone, isValidPoint, mountMap, mountRouteMap, telHref, validateVehicle } from "./geo.js";
 import { captureDraft, clearDraft, gateConsent, restoreDrafts, showFormError, validateForm } from "./formguard.js";
 import { getLang, setLang, translateDOM, arabicLeft } from "./i18n.js";
+
+// Staff and merchant screens are heavy and no customer sees them on the first paint,
+// so their modules are fetched when the screen opens instead of on every visit.
+const LAZY_MODULES = Object.create(null);
+function lazyModule(key, importer) {
+  let entry = LAZY_MODULES[key];
+  if (!entry) entry = LAZY_MODULES[key] = { mod: null, loading: false, failed: false };
+  if (!entry.mod && !entry.loading && !entry.failed) {
+    entry.loading = true;
+    importer().then(
+      (mod) => { entry.mod = mod; entry.loading = false; render(); },
+      () => { entry.loading = false; entry.failed = true; render(); }
+    );
+  }
+  return entry;
+}
+// A lazy screen must say something while it loads, and must stop saying it if the load fails.
+function lazyScreen(entry) {
+  if (entry.failed) return '<section class="page-panel"><div class="empty-state" role="alert"><strong>مش قادرين نحمّل الشاشة</strong><p>النت ضعيف أو مقطوع. جرّب تحديث الصفحة.</p></div></section>';
+  return '<section class="page-panel"><div class="skeleton-list" role="status" aria-label="بنجهّز الشاشة"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div></section>';
+}
+// A returns panel is additive: while its module loads the card renders without it.
+function returnsPart(name, ...args) {
+  const entry = lazyModule("returns", () => import("./returns.js"));
+  const fn = entry.mod && entry.mod[name];
+  return typeof fn === "function" ? fn(...args) : "";
+}
 
 const root = document.querySelector("#app");
 const PENDING_ORDER_SERVICE_KEY = "wasla.pending-order-service.v1";
@@ -229,7 +253,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 245;
+export const BUILD_ID = 246;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -1357,7 +1381,7 @@ function orderCard(order) {
       ${ratingRow(order)}
       ${changeRequestPanel(order)}
       ${order.status === "done" && CONFIG.receiptConfirmEnabled ? (state.confirmedOrderIds.includes(order.id) ? '<p class="recv-ok">تم تأكيد الاستلام</p>' : `<button class="btn btn-primary btn-small" data-action="confirm-receipt" data-order-id="${escapeHTML(order.id)}">${order.sector === "clinic" ? "أكد إن الكشف تم" : "أكد إنك استلمت الطلب"}</button>`) : ""}
-      ${CONFIG.returnsEnabled ? customerReturnPanel(order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
+      ${CONFIG.returnsEnabled ? returnsPart("customerReturnPanel", order, state.returns, state.busy || CONFIG.isPublicPreview) : ""}
       <div class="order-card-actions">
         <button class="btn btn-outline btn-small" data-action="track-order" data-order-id="${escapeHTML(order.id)}" ${state.trackingLoadingId === order.id ? "disabled" : ""}>${state.trackingOrderId === order.id ? "إخفاء التفاصيل" : "متابعة الطلب"}</button>
         ${order.status === "new" ? `<button class="btn btn-outline btn-small" data-action="customer-cancel-order" data-order-id="${escapeHTML(order.id)}" ${state.busy || CONFIG.isPublicPreview ? "disabled" : ""}>إلغاء الطلب قبل التأكيد</button>` : ""}
@@ -4519,7 +4543,9 @@ function deliveryQueueSection(role) {
 }
 
 function operationsView() {
-  return renderOperationsView({
+  const ops = lazyModule("operations", () => import("./operations.js"));
+  if (!ops.mod) return lazyScreen(ops);
+  return ops.mod.renderOperationsView({
     profile: state.profile,
     orders: state.operationsOrders,
     providers: state.operationsProviders,
@@ -4540,11 +4566,13 @@ function operationsView() {
     customRequests: state.customQueue,
     orderFilter: state.opsFilter,
     ordersLimit: (state.listLimits && state.listLimits.opsOrders) || ORDERS_PAGE_SIZE
-  }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? staffReturnsSection(state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview, (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test)) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
+  }) + staffProductImportSection() + notificationsSection() + (CONFIG.returnsEnabled ? returnsPart("staffReturnsSection", state.returns, state.busy || state.operationsSaving || CONFIG.isPublicPreview, (state.operationsProviders || []).filter((p) => p.kind === "courier" && p.approved && p.active && !p.is_test)) : "") + deliveryQueueSection("staff") + staffDeliveryTools();
 }
 
 function crmView() {
-  return renderCrmView({
+  const crm = lazyModule("crm", () => import("./crm.js"));
+  if (!crm.mod) return lazyScreen(crm);
+  return crm.mod.renderCrmView({
     profile: state.profile,
     metrics: state.crmMetrics,
     providers: state.crmProviders,
@@ -4650,7 +4678,7 @@ function merchantOrderBoard() {
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked, stale: state.telegramLinkStale }) : "") + (state.providerRecord?.approved && !state.providerPhone ? merchantPhoneBanner() : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? merchantReturnsSection(state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked, stale: state.telegramLinkStale }) : "") + (state.providerRecord?.approved && !state.providerPhone ? merchantPhoneBanner() : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? returnsPart("merchantReturnsSection", state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,

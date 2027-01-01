@@ -133,9 +133,9 @@ test("wiring: returns exist only on the test backend and the policy limits are i
   const cfg = readFileSync(new URL("../src/config.js", import.meta.url), "utf8");
   assert.match(cfg, /returnsEnabled: ON_TEST_ALIAS/);
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.match(main, /CONFIG\.returnsEnabled \? customerReturnPanel/);
-  assert.match(main, /CONFIG\.returnsEnabled && state\.profile\?\.role === "merchant" \? merchantReturnsSection/);
-  assert.match(main, /CONFIG\.returnsEnabled \? staffReturnsSection/);
+  assert.match(main, /CONFIG\.returnsEnabled \? returnsPart\("customerReturnPanel"/);
+  assert.match(main, /CONFIG\.returnsEnabled && state\.profile\?\.role === "merchant" \? returnsPart\("merchantReturnsSection"/);
+  assert.match(main, /CONFIG\.returnsEnabled \? returnsPart\("staffReturnsSection"/);
   assert.match(main, /return_update:/);
   const sql = readFileSync(new URL("../supabase/drafts/20261130000500_returns.sql", import.meta.url), "utf8");
   assert.match(sql, /wasla-test ONLY/);

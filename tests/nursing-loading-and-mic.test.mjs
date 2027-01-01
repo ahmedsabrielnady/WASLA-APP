@@ -16,7 +16,9 @@ test("a section still loading is never announced as empty", () => {
   assert.match(main, /if \(code !== "nursing"\) return true;/);
   assert.match(main, /return Array\.isArray\(state\.nursingItems\) && \(Array\.isArray\(state\.nursingProviders\) \|\| Boolean\(state\.nursingProvidersError\)\)/);
   // The empty panel is only reachable once the data has settled.
-  assert.match(main, /state\.sectorLoading \|\| !sectorDataSettled\(sector\.code\) \? '<div class="skeleton-list"/);
+  assert.match(main, /const waiting = Boolean\(state\.sectorLoading\) \|\| !sectorDataSettled\(sector\.code\);/);
+  assert.match(main, /const stillWaiting = waiting && !sectorSkeletonCapped;/);
+  assert.match(main, /stillWaiting \? '<div class="skeleton-list"/);
 });
 
 test("the nursing sector is one read now, and a settled answer is cached for the next visit", () => {
