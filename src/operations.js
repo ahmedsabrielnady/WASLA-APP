@@ -743,14 +743,23 @@ function renderChannelHealth(health, canWrite) {
     : h.owner_alert.ready
       ? `<p class="ops-muted">تنبيه المالك: شغال${h.owner_alert.last_success_at ? ` — آخر إرسال ${escapeHTML(formatCairoTime(h.owner_alert.last_success_at))}` : ""}</p>`
       : `<p class="ops-muted">تنبيه المالك: <span class="ops-chip-warn">متوقف</span> — السبب: ${escapeHTML(String(h.owner_alert.last_failure_reason || "مفيش اعتماد"))}</p>`;
-  const state = !h?.last_check_at
+  const level = !h?.last_check_at ? "unknown" : String(h.level || (h.ok === true ? "ok" : "failed"));
+  const state = level === "unknown"
     ? '<span class="ops-chip-warn">لسه ما اتفحصتش</span>'
-    : h.ok === true
+    : level === "ok"
       ? '<span class="ops-chip-ok">القناة سليمة</span>'
-      : '<span class="ops-chip-warn">القناة واقعة</span>';
+      : level === "idle"
+        ? '<span class="ops-chip-idle">مفيش مقدمين شغالين</span>'
+        : level === "warn"
+          ? '<span class="ops-chip-warn">مفيش قناة تنبيه لمقدم معتمد</span>'
+          : '<span class="ops-chip-danger">القناة واقعة</span>';
+  const levelNote = level === "warn"
+    ? '<p class="ops-muted">المقدم محتاج يفعّل إشعارات الطلب.</p>'
+    : "";
   return `<section class="ops-section" id="channel-health">
     <div class="section-heading"><div><span class="eyebrow">شبكة الأمان</span><h2>صحة التنبيهات</h2></div>${state}</div>
     <p class="ops-muted">${escapeHTML(String(h?.detail || "مفيش فحص لسه. اضغط «افحص القناة دلوقتي»."))}</p>
+    ${levelNote}
     <p class="ops-muted">${checked ? `آخر فحص: ${escapeHTML(checked)}` : "لسه ما اتعملش فحص."}</p>
     ${purgeLine}
     ${ownerAlert}
@@ -760,6 +769,7 @@ function renderChannelHealth(health, canWrite) {
       <div class="stat-card"><span>فشل إرسال مسجل</span><strong>${Number(h?.failures_24h || 0)}</strong></div>
       <div class="stat-card"><span>طلبات من غير محل</span><strong>${Number(h?.unassigned_new || 0)}</strong></div>
     </div>
+    ${Number(h?.test_excluded_24h || 0) > 0 ? `<p class="ops-muted">مستبعد من العدّ: ${Number(h.test_excluded_24h)} إرسال ترافيك اختبار</p>` : ""}
     ${h?.last_failure_at ? `<p class="ops-muted">آخر فشل مسجل: ${escapeHTML(formatCairoTime(h.last_failure_at))} — ${escapeHTML(String(h.last_failure_reason || ""))}</p>` : ""}
     <button class="btn btn-outline btn-small" data-action="run-channel-health"${canWrite ? "" : " disabled"}>افحص القناة دلوقتي</button>
   </section>`;
