@@ -229,7 +229,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 244;
+export const BUILD_ID = 245;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -582,6 +582,13 @@ function searchSuggestionsHtml(term) {
 }
 
 let suggestTimer = null;
+
+// A skeleton is a promise that something is coming. If the read never lands, the promise has to expire:
+// after this long the section shows what it already has and offers a retry, instead of shimmering forever.
+const SECTOR_SKELETON_CAP_MS = 12000;
+let sectorWaitSince = 0;
+let sectorWaitTimer = 0;
+let sectorSkeletonCapped = false;
 function updateSuggestions(target) {
   const isHome = target.matches?.('[data-form="home-search"] input[name="q"]');
   const isStore = target.matches?.("[data-store-q]");
@@ -617,6 +624,9 @@ function updateSuggestions(target) {
 
 function serviceCards(onlySector = null) {
   if (!state.catalogLoaded) {
+    if (sectorSkeletonCapped) {
+      return '<div class="empty-state" role="alert"><strong>الخدمات لسه بتوصل</strong><p>النت بطيء دلوقتي. جرّب تحديث الصفحة بعد شوية.</p><button class="btn btn-primary" type="button" data-action="reload">حدّث الصفحة</button></div>';
+    }
     return '<div class="skeleton-list" role="status" aria-label="بنجهّز الخدمات"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
   }
 
@@ -993,10 +1003,22 @@ function sectorDataSettled(code) {
 function sectorView() {
   const sector = SECTORS.find((entry) => entry.code === state.activeSector);
   if (!sector) return notFoundView();
+  // The skeleton is bounded. A read that never lands must not leave three cards shimmering for ever:
+  // at the cap the section renders whatever it has, with a retry, which is a fact the customer can act on.
+  const waiting = Boolean(state.sectorLoading) || !sectorDataSettled(sector.code);
+  if (waiting && !sectorWaitSince) {
+    sectorWaitSince = Date.now();
+    sectorWaitTimer = setTimeout(() => { if (state.sectorLoading) render(); }, SECTOR_SKELETON_CAP_MS + 50);
+  } else if (!waiting) {
+    sectorWaitSince = 0;
+    if (sectorWaitTimer) { clearTimeout(sectorWaitTimer); sectorWaitTimer = 0; }
+  }
+  sectorSkeletonCapped = Boolean(waiting && sectorWaitSince && (Date.now() - sectorWaitSince >= SECTOR_SKELETON_CAP_MS));
+  const stillWaiting = waiting && !sectorSkeletonCapped;
   const comingSoon = sectorComingSoon(sector.code);
   const body = comingSoon ? soonSectorBody(sector) : sector.mode === "order"
     ? `<label class="search-box"><span aria-hidden="true">⌕</span><input data-search type="search" value="${escapeHTML(state.search)}" placeholder="ابحث عن خدمة..." autocomplete="off"></label><div class="search-suggest" data-suggest role="listbox" aria-label="اقتراحات البحث" hidden></div><div class="service-grid">${serviceCards(sector.code)}</div>`
-    : (state.sectorLoading || !sectorDataSettled(sector.code) ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (state.sectorLoading || !sectorDataSettled(sector.code) ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : emptySectorPanel(sector));
+    : (stillWaiting ? '<div class="skeleton-list" role="status" aria-label="بنجهّز المحتوى"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : sectorPanels(sector.code).trim()) || (stillWaiting ? '' : state.sectorError ? `<div class="empty-state" role="alert"><strong>مش قادرين نحمّل القسم</strong><p>الاتصال ضعيف أو مقطوع. اتأكد من النت وجرّب تاني.</p><button class="btn btn-primary" type="button" data-action="sector" data-sector="${escapeHTML(sector.code)}">جرّب تاني</button></div>` : emptySectorPanel(sector));
   const offerBanner = state.activeOffer && state.activeOffer.sector === sector.code
     ? `<div class="sector-offer" role="note"><span class="eyebrow">عرض</span><strong>${escapeHTML(stripPictographs(state.activeOffer.text))}</strong></div>`
     : "";
