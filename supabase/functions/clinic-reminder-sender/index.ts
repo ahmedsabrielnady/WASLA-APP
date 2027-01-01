@@ -66,10 +66,14 @@ async function vapidAuth(endpoint: string, keys: { public: string; private: stri
   return `vapid t=${signingInput}.${bytesToB64url(sig)}, k=${keys.public}`;
 }
 
-// «عندك موعد الساعة ٨:٠٠ م» — the time in Cairo, nothing about why he is coming.
-function reminderText(scheduledAt: string): string {
+// «عندك موعد في عيادة د. فلان الساعة ٨:٠٠ م» — where and when, nothing about why he is coming.
+// The place is not medical content: a patient can have appointments in two places.
+function reminderText(scheduledAt: string, place?: string): string {
   const time = new Date(scheduledAt).toLocaleTimeString("ar-EG", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
-  return `عندك موعد في العيادة الساعة ${time}. لو مش هتقدر تيجي، بلّغنا من «طلباتي».`;
+  const where = String(place ?? "").trim();
+  return where
+    ? `عندك موعد في ${where} الساعة ${time}. لو مش هتقدر تيجي، بلّغنا من «طلباتي».`
+    : `عندك موعد في العيادة الساعة ${time}. لو مش هتقدر تيجي، بلّغنا من «طلباتي».`;
 }
 
 Deno.serve(async (req) => {
@@ -86,11 +90,13 @@ Deno.serve(async (req) => {
   for (const row of claimed ?? []) {
     const endpoints = Array.isArray(row.endpoints) ? row.endpoints : [];
     if (!endpoints.length) {
-      await admin.rpc("clinic_reminder_mark_sent", { p_id: row.reminder_id });
-      report.push({ reminder: row.reminder_id, result: "no-subscription" });
+      // Nothing to send to: not sent, and not a delivery failure either. Its own terminal
+      // state, counted apart, so «اتبعت» and «مفيش قناة» never read as the same number.
+      await admin.rpc("clinic_reminder_mark_skipped", { p_id: row.reminder_id });
+      report.push({ reminder: row.reminder_id, result: "skipped-no-channel" });
       continue;
     }
-    const payload = enc.encode(JSON.stringify({ title: "وصلة", body: reminderText(row.scheduled_at), url: "/?view=orders", tag: `rem-${row.reminder_id}` }));
+    const payload = enc.encode(JSON.stringify({ title: "وصلة", body: reminderText(row.scheduled_at, row.provider_name), url: "/?view=orders", tag: `rem-${row.reminder_id}` }));
     let delivered = 0;
     for (const sub of endpoints) {
       try {

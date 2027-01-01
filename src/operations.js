@@ -768,6 +768,8 @@ function renderChannelHealth(health, canWrite) {
       <div class="stat-card"><span>تليجرام رفض (٢٤ ساعة)</span><strong>${Number(h?.refused_24h || 0)}</strong></div>
       <div class="stat-card"><span>فشل إرسال مسجل</span><strong>${Number(h?.failures_24h || 0)}</strong></div>
       <div class="stat-card"><span>طلبات من غير محل</span><strong>${Number(h?.unassigned_new || 0)}</strong></div>
+      <div class="stat-card"><span>تذكير اتبعت (٢٤ ساعة)</span><strong>${Number(h?.reminders_sent_24h || 0)}</strong></div>
+      <div class="stat-card"><span>تذكير بلا قناة (٢٤ ساعة)</span><strong>${Number(h?.reminders_skipped_24h || 0)}</strong></div>
     </div>
     ${Number(h?.test_excluded_24h || 0) > 0 ? `<p class="ops-muted">مستبعد من العدّ: ${Number(h.test_excluded_24h)} إرسال ترافيك اختبار</p>` : ""}
     ${h?.last_failure_at ? `<p class="ops-muted">آخر فشل مسجل: ${escapeHTML(formatCairoTime(h.last_failure_at))} — ${escapeHTML(String(h.last_failure_reason || ""))}</p>` : ""}
