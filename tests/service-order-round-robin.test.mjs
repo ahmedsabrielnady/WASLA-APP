@@ -59,7 +59,7 @@ test("the technician accepts or apologises from his own page, and the order move
 });
 
 test("the technician sees the Telegram link bar, so the order alert has somewhere to land", () => {
-  assert.match(main, /\["merchant", "technician"\]\.includes\(state\.profile\?\.role\) \? telegramBanner/);
+  assert.match(main, /\["merchant", "technician"\]\.includes\(state\.profile\?\.role\) \? prov\.mod\.telegramBanner/);
 });
 
 test("one order raises one alert: the generic unassigned line steps aside for the round-robin", () => {

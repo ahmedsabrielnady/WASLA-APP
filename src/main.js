@@ -5,13 +5,10 @@ import { setAnonymousView, authApi, dataApi } from "./supabase.js";
 import { customRequestModal, customRequestTracker, customDraft, addCustomPhotos, customPhotos, photoStateLabel } from "./custom.js";
 import { rxModal, rxDraft, resetRxDraft, addRxLine, removeRxLine, addPresetLines, openRxSheet, closeRxSheet } from "./prescription.js";
 import { pushConfigured, pushSupported, enablePush, disablePush } from "./push.js";
-import { renderRoadmapHome, renderRoadmapPage } from "./roadmap.js";
 import { SUPPORT_CASES, buildSupportCase, TICKET_STATUS_LABEL, categoryLabel, ageText } from "./support.js";
 import { rankItems, normalizeArabic } from "./search.js";
-import { answer as assistantAnswer } from "./assistant.js";
 import { routeForState, parseRoute } from "./router.js";
 import { applySectionTabs } from "./tabs.js";
-import { renderProviderView, telegramBanner, merchantPhoneBanner } from "./provider.js";
 import { aisleArt, foodArt, searchArt } from "./art.js";
 import { WEIGHT_STEPS, MAX_WEIGHT_G, isWeightProduct, needsSheet, parseOptionsText, optionsToText, hasVariantStock, choiceSoldOut, selectedChoiceStock, unitPrice, lineTotal, missingRequired, validSelection, formatWeight, lineKey, optionsSummary, toRpcLine } from "./saleopts.js";
 import { PRODUCT_AISLES, STORE_SECTORS, groupOfAisle, storeGroup, sectorAisles, aisleLabel, rowsFromCsv, rowsFromPaste, roundPrices, templateCsv, chunkRows, mergeImportResults, marketCartTitle } from "./product-import.js";
@@ -253,7 +250,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 246;
+export const BUILD_ID = 247;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -4677,8 +4674,10 @@ function merchantOrderBoard() {
 
 function providerView() {
   if (!["doctor", "technician", "teacher", "courier", "merchant"].includes(state.profile?.role)) return providerGuestView();
+  const prov = lazyModule("provider", () => import("./provider.js"));
+  if (!prov.mod) return lazyScreen(prov);
   const pTheme = ({ doctor: "clinic", teacher: "education", merchant: "market", courier: "delivery", technician: "maintenance" })[state.providerRecord?.kind] || "maintenance";
-  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? telegramBanner({ linked: state.telegramLinked, stale: state.telegramLinkStale }) : "") + (state.providerRecord?.approved && !state.providerPhone ? merchantPhoneBanner() : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? returnsPart("merchantReturnsSection", state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + renderProviderView({
+  return `<div class="prov-wrap" data-theme="${pTheme}">` + (["merchant", "technician"].includes(state.profile?.role) ? prov.mod.telegramBanner({ linked: state.telegramLinked, stale: state.telegramLinkStale }) : "") + (state.providerRecord?.approved && !state.providerPhone ? prov.mod.merchantPhoneBanner() : "") + merchantOrderBoard() + (CONFIG.returnsEnabled && state.profile?.role === "merchant" ? returnsPart("merchantReturnsSection", state.returns, state.providerSaving || state.busy || CONFIG.isPublicPreview) : "") + intakeJumpCard() + prov.mod.renderProviderView({
     art: SEC_ART[pTheme] || "",
     profile: state.profile,
     provider: state.providerRecord,
@@ -4698,7 +4697,9 @@ function providerView() {
 }
 
 function roadmapView() {
-  return renderRoadmapPage({
+  const rm = lazyModule("roadmap", () => import("./roadmap.js"));
+  if (!rm.mod) return lazyScreen(rm);
+  return rm.mod.renderRoadmapPage({
     items: state.roadmapItems,
     profile: state.profile,
     preview: CONFIG.isPublicPreview,
@@ -5418,6 +5419,7 @@ async function runAssistant(text) {
   if (!(state.deliveryAreas || []).length) {
     try { state.deliveryAreas = await dataApi.getDeliveryAreas(); } catch { /* the answer says the list is missing */ }
   }
+  const { answer: assistantAnswer } = await import("./assistant.js");
   const result = assistantAnswer(question, {
     areas: Array.isArray(state.deliveryAreas) ? state.deliveryAreas : [],
     products: Array.isArray(state.products) ? state.products : [],
