@@ -762,7 +762,9 @@ export const dataApi = {
     const session = await getValidSession();
     if (!session?.access_token) throw new Error("سجل الدخول لعرض لوحة التشغيل.");
 
-    const build = (select) => new URLSearchParams({ select, order: "created_at.desc", limit: "50" });
+    // Test orders never reach the operations board: they are seeded rows, and counting them inflates the
+    // "orders shown" tile and the list with work nobody can act on. The filter runs on the server.
+    const build = (select) => new URLSearchParams({ select, order: "created_at.desc", limit: "50", is_test: "eq.false" });
     const base = "id,ref,sector,status,price_egp,deposit_egp,deposit_paid,created_at,updated_at,scheduled_at,address,provider_id,item_id,product_id,quantity,payment_due_egp,payment_status,payment_collected_egp,payment_auto,payment_note,cancelled_by,customer_reachable,is_test";
     try {
       try {
