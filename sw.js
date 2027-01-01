@@ -1,8 +1,11 @@
-const CACHE_NAME = "wasla-shell-v248";
+const CACHE_NAME = "wasla-shell-v249";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
+  "./styles-critical.css",
+  "./styles-rest.css",
+  "./styles-rest-loader.js",
   "./theme.js",
   "./manifest.webmanifest",
   "./assets/brand/icon-192.png",
