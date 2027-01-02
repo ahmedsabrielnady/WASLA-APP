@@ -137,6 +137,30 @@ export async function run(action, event, button) {
       render();
       return true;
     }
+    // Cancelling a patient's ticket is a two-tap action: the secretary sees the name and has to
+    // confirm. The public board has no cancel at all; only this screen, behind a session, does.
+    if (action === "q-cancel-ask") {
+      state.qCancelAsk = button.dataset.orderId || "";
+      render();
+      return true;
+    }
+    if (action === "q-cancel-no") {
+      state.qCancelAsk = "";
+      render();
+      return true;
+    }
+    if (action === "q-cancel-yes") {
+      const orderId = button.dataset.orderId || "";
+      if (!orderId) throw new Error("الزيارة مش محددة.");
+      await runWithBusyState(state, async () => {
+        await dataApi.clinicStaffSetStatus(orderId, "cancelled");
+        state.qCancelAsk = "";
+        await loadClinicQueue();
+      });
+      showToast("التذكرة اتلغت.", "success");
+      render();
+      return true;
+    }
     if (action === "walkin-open") {
       state.walkinOpen = true;
       render();
