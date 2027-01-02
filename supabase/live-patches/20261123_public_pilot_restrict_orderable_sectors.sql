@@ -4,21 +4,13 @@
 --
 -- This archive preserves the live database change. It is not a full baseline.
 
-create or replace function public.place_order_v2(
-  p_sector text,
-  p_item_id integer,
-  p_address text,
-  p_notes text default null,
-  p_source text default 'web',
-  p_idempotency_key text default null,
-  p_lat double precision default null,
-  p_lng double precision default null
-)
-returns table(out_order_id uuid, out_ref text, out_deposit_egp integer, out_price_egp integer)
-language plpgsql
-security definer
-set search_path = ''
-as $function$
+-- Function body below is copied verbatim from PROD (pg_get_functiondef) on 2 Jan 2027.
+CREATE OR REPLACE FUNCTION public.place_order_v2(p_sector text, p_item_id integer, p_address text, p_notes text DEFAULT NULL::text, p_source text DEFAULT 'web'::text, p_idempotency_key text DEFAULT NULL::text, p_lat double precision DEFAULT NULL::double precision, p_lng double precision DEFAULT NULL::double precision)
+ RETURNS TABLE(out_order_id uuid, out_ref text, out_deposit_egp integer, out_price_egp integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
 declare
  v_uid uuid := (select auth.uid());
  v_item public.service_items%rowtype;
@@ -75,13 +67,14 @@ begin
 
  select * into v_item
  from public.service_items
- where id=p_item_id
-   and sector=p_sector
-   and active=true
-   and public_orderable=true
+ where id=p_item_id and sector=p_sector and active=true and public_orderable=true
  for share;
  if not found then
-   raise exception 'الخدمة دي مش متاحة' using errcode='22023';
+   raise exception 'الخدمة دي مش متاحة للطلب حاليًا' using errcode='22023';
+ end if;
+
+ if v_item.price_egp is null and not coalesce(v_item.price_after_quote, false) then
+   raise exception 'السعر مش متحدد للخدمة دي، محتاج كشف الأول' using errcode='22023';
  end if;
 
  v_price := v_item.price_egp;
@@ -98,7 +91,9 @@ begin
  returning * into v_order;
 
  insert into public.order_events(order_id,actor_id,from_status,to_status,note)
- values(v_order.id,v_uid,null,'new','تم استلام الطلب');
+ values(v_order.id,v_uid,null,'new',
+   case when v_order.price_egp is null then 'تم استلام الطلب — السعر يتحدد بعد الكشف'
+        else 'تم استلام الطلب' end);
 
  return query select v_order.id,v_order.ref,v_order.deposit_egp,v_order.price_egp;
 
@@ -113,8 +108,7 @@ exception when unique_violation then
  end if;
  raise;
 end;
-$function$;
-
+$function$
 revoke all on function public.place_order_v2(text,integer,text,text,text,text,double precision,double precision) from public, anon;
 grant execute on function public.place_order_v2(text,integer,text,text,text,text,double precision,double precision) to authenticated;
 comment on function public.place_order_v2(text,integer,text,text,text,text,double precision,double precision) is
