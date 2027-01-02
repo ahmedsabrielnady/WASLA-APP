@@ -250,11 +250,17 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 256;
+export const BUILD_ID = 257;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
-const CLINIC_DIRECTORY_ONLY = true;
+// The clinic section is a directory by default. It turns into a booking section only when the
+// database says there is a clinic that can actually be booked: public_doctors already filters on
+// approved, active, not test, not preview-only and at least one active weekly schedule. Anything
+// else — including the 99 facilities scraped into the directory — stays a phone number and an address.
+function clinicBookableDoctors() {
+  return Array.isArray(state.doctors) ? state.doctors : [];
+}
 
 // The account chip shows the first name, for every role, not a single letter. A name that is only an email shows
 // the part before the @. A long first name is cut with an ellipsis so the header never wraps.
@@ -1052,7 +1058,7 @@ function sectorView() {
     market: ["بقالة وخضار", "الدفع عند الاستلام", "توصيل لبابك"],
     shop: ["أدوات ومنوعات", "الدفع عند الاستلام", "توصيل لبابك"],
     food: ["أكل ومطاعم", "الدفع عند الاستلام", "توصيل لبابك"],
-    clinic: CLINIC_DIRECTORY_ONLY ? ["دليل الصحة", "اتصل بالمنشأة", "بياناتك محمية"] : ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"],
+    clinic: clinicBookableDoctors().length ? ["كشف ومتابعة", "حجز بموعد", "بياناتك محمية"] : ["دليل الصحة", "اتصل بالمنشأة", "بياناتك محمية"],
     education: ["مدرسين قريبين", "حصص أونلاين وحضوري", "الدفع للمدرس"]
   }[sector.code];
   // The cover follows the shopper: inside فاكهة it shows fruit, inside the ألبان shelf it shows dairy.
@@ -1535,7 +1541,7 @@ function appointmentAlert() {
 function clinicHero() {
   // While the section is a directory it must not promise online booking: a patient who reads «احجز موعد»
   // and finds no working booking is a promise the clinics and the patients both remember.
-  if (CLINIC_DIRECTORY_ONLY) return `
+  if (!clinicBookableDoctors().length) return `
     <div class="sector-hero" data-theme="clinic">
       <span class="hero-kicker">وصلة · العيادات</span>
       <h2>دليل الصحة في شبين القناطر</h2>
@@ -1927,7 +1933,7 @@ function clinicSection() {
       <button class="btn btn-primary" type="button" data-action="provider-apply">سجل كمقدم خدمة</button></div>
     </section>`;
   }
-  if (CLINIC_DIRECTORY_ONLY) {
+  if (!clinicBookableDoctors().length) {
     return `<section class="page-panel clinic-panel" id="clinic" data-theme="clinic">
       ${clinicHero()}
       ${clinicDirectoryCards()}

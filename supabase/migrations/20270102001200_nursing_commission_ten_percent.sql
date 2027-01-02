@@ -18,3 +18,5 @@ drop trigger if exists providers_nursing_commission_default on public.providers;
 create trigger providers_nursing_commission_default
   before insert on public.providers
   for each row execute function public.providers_nursing_commission_default();
+
+revoke execute on function public.providers_nursing_commission_default() from public, anon, authenticated;
