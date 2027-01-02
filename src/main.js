@@ -270,7 +270,7 @@ function firstNameOf(raw) {
 // "Preview as customer": the founder sees the app exactly as a first-time visitor does, in the same browser,
 // without signing out. The real session stays saved and untouched; requests go out as a visitor while the mode is on.
 // The visitor cart keys are saved on entry and put back on exit, so nothing the founder does here leaks into the account.
-const CLINIC_ACTION_NAMES = new Set(["auth", "board-cancel", "board-done", "board-next", "board-refresh", "cal-day", "cal-next", "cal-prev", "clear-newborn", "clinic-choose", "clinic-spec", "delivery-map", "dir-area", "dir-open", "dir-spec", "dir-type", "geo-open", "get-location", "goto-intake", "goto-merchant-products", "menu", "need-voice-start", "need-voice-stop", "nursing-providers-retry", "open-intake", "pat-arrive", "pat-cancel-ask", "pat-cancel-no", "pat-cancel-yes", "pick-on-map", "pick-slot", "provider-contact", "provider-filter", "ps-add", "ps-close", "ps-open", "ps-opt", "ps-q", "ps-w", "q-arrive", "q-call", "q-clear-priority", "q-done", "retry-doctor-page", "slot-hour", "string", "ticket-type", "walkin-cancel", "walkin-open"]);
+const CLINIC_ACTION_NAMES = new Set(["auth", "board-cancel", "board-done", "board-next", "board-refresh", "cal-day", "cal-next", "cal-prev", "clear-newborn", "clinic-choose", "clinic-spec", "delivery-map", "dir-area", "dir-open", "dir-spec", "dir-type", "geo-open", "get-location", "goto-intake", "goto-merchant-products", "menu", "need-voice-start", "need-voice-stop", "nursing-providers-retry", "open-intake", "pat-arrive", "pat-cancel-ask", "pat-cancel-no", "pat-cancel-yes", "pick-on-map", "pick-slot", "provider-contact", "provider-filter", "ps-add", "ps-close", "ps-open", "ps-opt", "ps-q", "ps-w", "q-arrive", "q-call", "q-cancel-ask", "q-cancel-no", "q-cancel-yes", "q-clear-priority", "q-done", "retry-doctor-page", "slot-hour", "string", "ticket-type", "walkin-cancel", "walkin-open"]);
 const CART_GUEST_KEYS = () => CART_CATEGORIES.map((c) => `${CART_STORAGE_PREFIX}guest:${c}`);
 function enterGuestPreview() {
   if (state.previewGuest || state.profile?.role !== "admin") return;
@@ -1845,7 +1845,7 @@ function clinicBoardPage() {
     ${called.length ? `<h2 class="board-h2">اتنده</h2><ul class="board-list">${called.map(boardTicketRow).join("")}</ul>` : ""}
     <h2 class="board-h2">المستنيين <span dir="ltr">${escapeHTML(String(waiting.length))}</span></h2>
     ${waiting.length ? `<ul class="board-list">${waiting.map(boardTicketRow).join("")}</ul>` : `<p class="board-empty">مفيش حد مستني ${escapeHTML(dayLabel === "النهاردة" ? "دلوقتي" : "في اليوم ده")}.</p>`}
-    <p class="board-foot">الشاشة دي بتتعرض على تابلت الاستقبال. سيبها مفتوحة، ودوس «تحديث» بعد كل مريض لو مش بتتحدث لوحدها.</p>
+    <p class="board-foot">شاشة عرض للمرضى — التحكم من شاشة العيادة على حسابك.</p>
   </section>`;
 }
 
@@ -2070,6 +2070,10 @@ function queueView() {
       <div class="q-actions">
         ${r.status === "in_progress" ? `<button class="btn btn-primary btn-small" type="button" data-action="q-done" data-order-id="${escapeHTML(r.order_id)}">خلص</button>` : ""}
         ${r.priority_newborn ? `<button class="btn btn-outline btn-small" type="button" data-action="q-clear-priority" data-order-id="${escapeHTML(r.order_id)}">شيل الأولوية</button>` : ""}
+        ${state.qCancelAsk === r.order_id
+          ? `<button class="btn btn-outline btn-small" type="button" data-action="q-cancel-yes" data-order-id="${escapeHTML(r.order_id)}">أيوه، ألغي التذكرة</button>
+             <button class="btn btn-outline btn-small" type="button" data-action="q-cancel-no">لأ، سيبها</button>`
+          : `<button class="btn btn-outline btn-small" type="button" data-action="q-cancel-ask" data-order-id="${escapeHTML(r.order_id)}">ملغي</button>`}
       </div>
     </article>`).join("");
 
