@@ -1,4 +1,4 @@
-const CACHE_NAME = "wasla-shell-v252";
+const CACHE_NAME = "wasla-shell-v253";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -22,19 +22,22 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  // The new shell is fetched into its own cache and then waits. It never takes over a page that is
+  // already open: taking over mid-session is what made the app reload under the person using it.
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
 });
 
 self.addEventListener("activate", (event) => {
+  // Only other versions are dropped, and this one is complete before we get here.
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
   );
+});
+
+// The page asks for the switch only when the person taps «حدّث» on the update line.
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -45,20 +48,37 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.includes("/rest/") || url.pathname.includes("/auth/")) return;
 
+  // The document is network-first, so a deploy is visible on the next visit.
+  if (request.mode === "navigate" || String(request.headers.get("accept") || "").includes("text/html")) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) || (await caches.match("./index.html")) || Response.error())
+    );
+    return;
+  }
+
+  // Everything else comes from the cache at once and is refreshed in the background: a returning
+  // visitor pays no network wait, and the build that lands in the cache is the one the next visit uses.
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(async () => {
-        const cached = await caches.match(request);
-        if (cached) return cached;
-        throw new Error("WASLA app shell resource unavailable offline");
-      })
+    caches.match(request).then((cached) => {
+      const network = fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => cached);
+      return cached || network;
+    })
   );
 });
 

@@ -73,10 +73,12 @@ test("the cart bar does not stack body padding on top of the footer's own reserv
   assert.match(css, /\.site-footer \{ padding-bottom: calc\(168px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
 });
 
-test("a new deploy reaches a page that is already open", () => {
-  assert.match(main, /navigator\.serviceWorker\.addEventListener\("controllerchange", reloadIfIdle\)/);
+test("a new deploy reaches a page that is already open without reloading it", () => {
+  // A deploy used to reload the page under whoever was using it. It now waits and offers one line.
+  assert.doesNotMatch(main, /controllerchange", reloadIfIdle/);
+  assert.match(main, /registration\.waiting && navigator\.serviceWorker\.controller/);
+  assert.match(main, /waiting\.postMessage\(\{ type: "SKIP_WAITING" \}\)/);
   assert.match(main, /registration\.update\(\)/);
-  assert.match(main, /if \(typing \|\| state\.modal \|\| state\.psheet\)/);
 });
 
 test("the build tag in the footer matches the service worker version and the progress plan is off", async () => {

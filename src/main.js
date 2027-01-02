@@ -250,7 +250,7 @@ function canSeeRoadmap() {
   return false;
 }
 
-export const BUILD_ID = 252;
+export const BUILD_ID = 253;
 
 // The clinic section is a directory for now: patients are not booking online, so nothing in the section may
 // say they can. Set this false the day the parent confirms booking is live, and the form comes back as it was.
@@ -9893,25 +9893,35 @@ async function init() {
   else await replaySharedQuery();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    // A phone keeps the app alive in memory for days, so a new deploy never reached it: the new worker
-    // took over but the page kept running the old scripts. Now the page asks for the worker file again
-    // every time it comes back to the front, and reloads once when a new worker takes control.
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let reloaded = false;
-    const reloadIfIdle = () => {
-      if (reloaded) return;
-      const el = document.activeElement;
-      const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-      if (typing || state.modal || state.psheet) { window.__waslaReloadPending = true; return; }
-      reloaded = true;
-      location.reload();
+    // A new build never reloads the page under the person using it. It installs, waits, and shows one
+    // line offering the update; the reload happens only when that line is tapped.
+    const showUpdateBar = (registration) => {
+      if (document.getElementById("update-bar")) return;
+      const bar = document.createElement("div");
+      bar.id = "update-bar";
+      bar.className = "update-bar";
+      bar.setAttribute("role", "status");
+      bar.innerHTML = '<span>فيه نسخة جديدة من وصلة</span><button type="button" class="btn btn-primary btn-small" id="update-bar-go">حدّث</button>';
+      bar.querySelector("#update-bar-go").addEventListener("click", () => {
+        const waiting = registration && registration.waiting;
+        if (waiting) { waiting.postMessage({ type: "SKIP_WAITING" }); setTimeout(() => location.reload(), 500); }
+        else location.reload();
+      });
+      document.body.appendChild(bar);
     };
-    if (hadController) navigator.serviceWorker.addEventListener("controllerchange", reloadIfIdle);
     navigator.serviceWorker.register("/sw.js").then((registration) => {
+      if (registration.waiting && navigator.serviceWorker.controller) showUpdateBar(registration);
+      registration.addEventListener("updatefound", () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener("statechange", () => {
+          // "installed" with a controller already in place means a newer build is waiting, not the first one.
+          if (worker.state === "installed" && navigator.serviceWorker.controller) showUpdateBar(registration);
+        });
+      });
       let last = Date.now();
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState !== "visible") return;
-        if (window.__waslaReloadPending) { window.__waslaReloadPending = false; reloadIfIdle(); return; }
         if (Date.now() - last < 60000) return;
         last = Date.now();
         registration.update().catch(() => { /* offline: keep the version on screen */ });

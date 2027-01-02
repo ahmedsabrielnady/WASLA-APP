@@ -3707,3 +3707,23 @@ html[data-theme=dark] .need-block textarea { background: #1c2622; border-color: 
 .npro-refreshing { margin: 0 0 8px; font-size: 12px; color: var(--ds-muted); }
 .need-voice-error { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff1f0; border: 1px solid #f3c6c1; font-size: 12.5px; color: #8a2b20; }
 .need-voice-error .btn { margin-top: 6px; }
+
+/* A new build waits here instead of reloading the page under the person using it. */
+.update-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #0f2f27;
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  font-size: 14px;
+}
+.update-bar .btn { flex: 0 0 auto; }
