@@ -13,3 +13,5 @@ custom_request_alert_text          # formats the owner alert from the arguments 
 support_ticket_alert_text          # formats the ticket alert from the arguments given, pure
 intake_status_line                 # formats one status line from a row the caller already passed
 delivery_request_area_from_address # returns the delivery area for the configured address
+ad_track                           # anonymous ad counter, rate limited per device and per IP
+track_provider_event               # anonymous funnel counter, rate limited per device and per IP

@@ -1792,16 +1792,16 @@ function clinicTicketCard(row) {
 }
 
 // «شاشة الاستقبال»: the clinic's own screen for the day's queue. One clinic, one day, one key.
+// The public board is a display, nothing else: the ticket number and its state, no patient
+// name and no controls. Anyone holding the link sees this, so it must not carry a name and
+// must not be able to cancel or call a ticket. Control lives in queueView, behind a session.
 function boardTicketRow(t) {
   const status = String(t.status || "waiting");
   const isCalled = status === "called";
+  const label = isCalled ? "اتنده" : status === "done" ? "خلص" : "مستني";
   return `<li class="board-row${isCalled ? " is-called" : ""}">
     <span class="board-no" dir="ltr">${escapeHTML(String(t.no))}</span>
-    <div class="board-who"><strong>${escapeHTML(String(t.name || ""))}</strong><span>${escapeHTML(String(t.type || "كشف"))}${isCalled ? " · اتنده" : ""}</span></div>
-    <div class="board-row-actions">
-      <button class="board-mini" type="button" data-action="board-done" data-ticket="${escapeHTML(String(t.id))}">تم</button>
-      <button class="board-mini is-quiet" type="button" data-action="board-cancel" data-ticket="${escapeHTML(String(t.id))}">ملغي</button>
-    </div>
+    <div class="board-who"><span>${escapeHTML(label)}</span></div>
   </li>`;
 }
 
@@ -1842,7 +1842,6 @@ function clinicBoardPage() {
         <div><span>خلص</span><strong dir="ltr">${escapeHTML(String(b.done_count ?? 0))}</strong></div>
       </div>
     </div>
-    <button class="btn btn-primary btn-block board-next" type="button" data-action="board-next" ${state.boardBusy ? "disabled" : ""}>النداء التالي</button>
     ${called.length ? `<h2 class="board-h2">اتنده</h2><ul class="board-list">${called.map(boardTicketRow).join("")}</ul>` : ""}
     <h2 class="board-h2">المستنيين <span dir="ltr">${escapeHTML(String(waiting.length))}</span></h2>
     ${waiting.length ? `<ul class="board-list">${waiting.map(boardTicketRow).join("")}</ul>` : `<p class="board-empty">مفيش حد مستني ${escapeHTML(dayLabel === "النهاردة" ? "دلوقتي" : "في اليوم ده")}.</p>`}

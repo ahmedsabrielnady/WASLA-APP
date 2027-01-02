@@ -41,12 +41,16 @@ test("the board shows the current turn, today's total and who is waiting", () =>
   assert.match(view, /الدور الحالي/);
   assert.match(view, /النهاردة/);
   assert.match(view, /مستني/);
-  assert.match(view, /النداء التالي/);
-  assert.match(view, /data-action="board-next"/);
-  // Each row carries its own «تم» and «ملغي», built by the row helper the list maps over.
+  // The public board is a display only: the link is shared, screenshotted and kept in browser
+  // history, so it carries no patient name and no control. Calling and cancelling happen in
+  // queueView, behind a session.
+  assert.doesNotMatch(view, /النداء التالي/);
+  assert.doesNotMatch(view, /data-action="board-next"/);
   const row = main.slice(main.indexOf("function boardTicketRow("), main.indexOf("function clinicBoardPage()"));
-  assert.match(row, /data-action="board-done"/);
-  assert.match(row, /data-action="board-cancel"/);
+  assert.doesNotMatch(row, /data-action="board-done"/);
+  assert.doesNotMatch(row, /data-action="board-cancel"/);
+  assert.doesNotMatch(row, /t\.name/);
+  assert.match(row, /t\.no/);
   assert.match(view, /boardTicketRow\)/);
 });
 
