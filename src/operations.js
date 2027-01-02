@@ -743,6 +743,14 @@ function renderChannelHealth(health, canWrite) {
     : h.owner_alert.ready
       ? `<p class="ops-muted">تنبيه المالك: شغال${h.owner_alert.last_success_at ? ` — آخر إرسال ${escapeHTML(formatCairoTime(h.owner_alert.last_success_at))}` : ""}</p>`
       : `<p class="ops-muted">تنبيه المالك: <span class="ops-chip-warn">متوقف</span> — السبب: ${escapeHTML(String(h.owner_alert.last_failure_reason || "مفيش اعتماد"))}</p>`;
+  // The number that matters most on this console: approved providers nobody can reach. A live channel
+  // is a linked Telegram or a push subscription; a phone number is a human opening WhatsApp by hand.
+  const noChannel = Number(h?.providers_no_live_channel ?? 0);
+  const noChannelLine = !h || h.providers_no_live_channel === undefined
+    ? ""
+    : noChannel > 0
+      ? `<p class="ops-alert-line">مزوّدين معتمدين من غير قناة حيّة: <strong>${noChannel}</strong> — التنبيه بيدخل للمالك على تيليجرام لحد ما يربطوا.</p>`
+      : '<p class="ops-muted">كل المزوّدين المعتمدين عندهم قناة حيّة.</p>';
   const level = !h?.last_check_at ? "unknown" : String(h.level || (h.ok === true ? "ok" : "failed"));
   const state = level === "unknown"
     ? '<span class="ops-chip-warn">لسه ما اتفحصتش</span>'
@@ -758,6 +766,7 @@ function renderChannelHealth(health, canWrite) {
     : "";
   return `<section class="ops-section" id="channel-health">
     <div class="section-heading"><div><span class="eyebrow">شبكة الأمان</span><h2>صحة التنبيهات</h2></div>${state}</div>
+    ${noChannelLine}
     <p class="ops-muted">${escapeHTML(String(h?.detail || "مفيش فحص لسه. اضغط «افحص القناة دلوقتي»."))}</p>
     ${levelNote}
     <p class="ops-muted">${checked ? `آخر فحص: ${escapeHTML(checked)}` : "لسه ما اتعملش فحص."}</p>
